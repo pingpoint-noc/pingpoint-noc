@@ -6,7 +6,16 @@ Un único fichero que se sobrescribe en cada cierre. No contiene datos de ningú
 
 Di **«quiero seguir»** (o pega esto) en un chat nuevo dentro de este repo:
 
-> Quiero seguir con PingPoint NOC. Lee `AGENTS.md`, `docs/TRASPASO.md` (Estado del 21-11 y Pendiente), y en `ROADMAP.md` la fila G21 y la sección «G20 as built». Comprueba con `git log origin/main..HEAD` qué hay sin subir (al cierre del 21-11 `main` y el CT de referencia estaban al día). No hagas push, etiquetas ni despliegues sin que te lo pida. Antes de dar algo por bueno corre la suite completa, y antes de desplegar mide contra la BD real (solo lectura) lo que toque consultas o vistas pesadas.
+> Quiero seguir con PingPoint NOC. Lee `AGENTS.md`, `docs/TRASPASO.md` (Estado del 24-11 y Pendiente) y `DESIGN.md` (secciones «Alertas: carril, franja y grupos», «Pulso de máquinas», «G21 as built», «Resúmenes por hora» y «Pendiente de diseño: tercer tema Console»). Comprueba con `git log origin/main..HEAD` qué hay sin subir (al cierre del 24-11 hay commits locales sin subir ni desplegar). No hagas push, etiquetas ni despliegues sin que te lo pida. Antes de dar algo por bueno corre la suite completa, y antes de desplegar mide contra la BD real (solo lectura) lo que toque consultas o vistas pesadas.
+
+## Estado (24-11-2026)
+
+Auditoría de la web con `impeccable` y plan por fases aprobado por el mantenedor (mejorar esta web, sin three.js, sin Elastic, sin cambiar de framework). **Todo en local, sin subir ni desplegar** (suite completa en verde salvo los inestables de siempre):
+
+- **Fase 1 (`1763955`):** carril de alertas a la derecha desde 1520 px y franja plegada a su titular fuera de Overview por debajo; grupos por equipo con 4 o más alertas; región `aria-live` que anuncia solo alertas nuevas o resueltas; separadores entre grupos de pestañas; Refresh como botón secundario; píldoras de equipo con las que piden atención primero y con el estado en texto; cambio de tema sin el fundido ilegible de ~1 s. Tests nuevos en `tests/browser/test_browser_alert_rail.py`.
+- **Tablero de pulso (`2800da5`):** panel «Machine Pulse» en el Overview y `GET /api/fleet/pulse` (`api/pulse.py`, `tests/test_pulse.py`, `tests/browser/test_browser_pulse.py`). También: la frase de estado del saludo usa el ancho libre, los botones de las tarjetas del carril quedan alineados y el tablero se desplaza de lado en móvil con celdas de 10 px mínimo.
+- **G21 (`4dd919f`):** botón «History» en cada fila monitorizada de Resources by Machine con CPU, memoria, discos y temperatura de cada disco, límites de alerta dibujados y 1 h / 24 h / 7 d (`api/history.py`, `GET /api/devices/{id}/history`, SVG en línea).
+- **Resúmenes por hora (migración 7):** tabla `device_metrics_hourly` + `metrics_rollup_state`, rellenada por el trabajo de retención, usada por `get_device_metrics_buckets` solo cuando cada tramo dura una hora o más. Medido en sintético (6,4 M de filas, caché caliente): flota a 7 días 0,333 s → 0,022 s. **No medido en la base real.** Código en `storage/sqlite_backend.py` (`rollup_metrics_hourly`, `_buckets_from_hourly`), `storage/migrations.py` (7) y `maintenance/retention.py`; tests en `tests/test_metrics_rollup.py`.
 
 ## Estado (21-11-2026)
 
@@ -51,15 +60,15 @@ Hecho y subido a `main`:
 
 ## Pendiente (en este orden)
 
-1. **Probar el mensaje de prueba de las notificaciones** (Settings): es lo único que falta de la instalación de cero. adguard no necesita agente: es una sonda DNS dentro del CT 100.
-2. **G21, gráficas de historial por máquina** (`ROADMAP.md`): una fila de *Resources by Machine* que se abre en una gráfica grande con selector de 1 h / 24 h / 7 d y los umbrales dibujados; CPU, memoria, disco y temperatura de cada disco (los datos de G20 ya se guardan); recuperar las miniaturas en media pantalla si caben. Las series salen de `get_device_metrics_buckets`. Pensar antes la carga: ver el punto 3.
-3. **Rendimiento que queda** (tras el arreglo de CPU del 21-11): la flota a 7 días (~6 s) y la primera carga de *Capacity* tras reiniciar la API (mide `dbstat`). `device_metrics` tiene 6,4 M de filas y crece; un índice que cubra el valor aceleraría las series largas pero es caro de crear; otra opción es una tabla de resúmenes por hora que escriba el job de retención. Medir siempre con `tools`/scripts de solo lectura sobre la BD real, no con la demo.
-4. **G20 en más equipos:** activarlo con `MININOC_DISK_HEALTH=yes` al repetir `bootstrap.sh` (solo está en el Proxmox de referencia). ZFS y `mdadm` solo se han probado con ficheros de muestra: comprobarlo en cuanto un equipo tenga pools o arrays. Sin desgaste de SSD SATA (los atributos cambian de fabricante a fabricante), sin resultados de autotest de `smartd` ni controladoras RAID por hardware.
-5. Opcional: exportar el Syslog de todos los equipos (hoy la exportación es por equipo y se oculta con «All»).
+1. **Revisar y decidir qué subir y desplegar** de lo del 24-11 (nada está subido). Antes de desplegar: copia de la BD (`/root/ops/backup-pingpoint.sh`) porque la migración 7 sube `user_version` y el código anterior se niega a abrir esa base; y **medir contra la BD real, solo lectura**, la flota a 7 días antes y después de que corra el primer resumen por hora (la primera pasada tarda unos 4 s por cada 80 series en sintético; en la real depende de la caché).
+2. **Fase 3: tercer tema «Console»** (vintage sobrio; ver `DESIGN.md` y la fila del ROADMAP): tokens en `styles.css` (`:root[data-theme="console"]`), `T` rota los tres, `theme-init.js` y el selector aceptan el tercer valor, contrastes medidos (texto ≥ 7:1, componentes ≥ 3:1), estados con icono o texto, sin efectos CRT. Documentar los tokens para copiarlos al SOC.
+3. **Probar el mensaje de prueba de las notificaciones** (Settings): lo único que falta de la instalación de cero.
+4. **G20 en más equipos:** activarlo con `MININOC_DISK_HEALTH=yes` al repetir `bootstrap.sh` (solo está en el Proxmox de referencia); la gráfica de temperatura de disco de G21 solo aparece donde esté activo.
+5. Opcional: exportar el Syslog de todos los equipos; volver a mostrar las miniaturas de la flota en media pantalla si caben (U6).
 6. El resto de ideas G1-G19 de `ROADMAP.md` (escalado de alertas, sondas HTTP/TCP y caducidad TLS, trampas SNMP...). F1: SCTP/TCP, plantillas de opciones, comparar con `nfdump`.
 7. **Fases 7 y 8** del plan (sondas HTTP/TCP, documentación en inglés); PyPI y la imagen de contenedor solo con el OK del mantenedor y tras reestructurar bajo un paquete único.
 
-Hecho y ya no pendiente: U6 (media pantalla, medido también en el NOC real), G20, el ruido de `syslog_burst`, la CPU del NOC al 100 % y las tarjetas del objetivo con ancho fijo.
+Hecho y ya no pendiente: G21, tablero de pulso, carril de alertas, U6 (media pantalla, medido también en el NOC real), G20, el ruido de `syslog_burst`, la CPU del NOC al 100 % y las tarjetas del objetivo con ancho fijo.
 
 ## Reglas de trabajo
 
@@ -74,4 +83,7 @@ Hecho y ya no pendiente: U6 (media pantalla, medido también en el NOC real), G2
 - Tras tocar `web/static/js` ejecutar `python tools/build_bundle.py`: el navegador (y los tests) sirven `app.js`, no los módulos.
 - Al desplegar, reiniciar los `mini-noc-*` por nombre y comprobar que `systemctl show mini-noc-api -p ActiveEnterTimestamp` es de ahora; un bucle con `cut` sobre `list-units` no reinició nada. La copia de la BD de cada despliegue queda en el CT: borrar la propia al acabar.
 - Nunca `sh -x` sobre el agente de telemetría: imprime la cabecera con el token del equipo.
-- Los tests de navegador `refresh_races`, `health_layout`, `topology`, `palette`, `chart_labels` y `settings` fallan a veces bajo carga y pasan solos; si falla otro, o uno que toque lo que has cambiado, es real.
+- Los tests de navegador `refresh_races`, `health_layout`, `topology`, `palette`, `chart_labels` y `settings` fallan a veces bajo carga y pasan solos; si falla otro, o uno que toque lo que has cambiado, es real. Además `test_browser_overview_layout::test_chart_and_top_talkers_start_right_under_the_indicators` mide 333,5 px una vez asentado el diseño contra un límite de 330 (idéntico en el commit `c9ed576`, anterior al trabajo del 24-11): solo pasa si mide antes de que el diseño se asiente, y falla bajo carga; subir el límite o esperar al asentado cuando se toque esa zona.
+- No edites `web/`, `api/`, `storage/` ni `tests/` mientras corre la suite completa: los tests de navegador sirven los ficheros vivos y un cambio a mitad da fallos falsos (el bundle `app.js` y la hoja cambian bajo sus pies). Lanza la suite, espera, y edita después (solo los `.md` son seguros).
+- Las medidas de rendimiento van con caché caliente en sintético y con la BD real en solo lectura; si el lector se salta los resúmenes (fin del rango anterior a `through_utc`) el «después» vuelve a leer filas crudas: consulta con el fin igual a «ahora».
+- En esta web: el SVG de las gráficas se dibuja al ancho real de su caja (1 unidad = 1 px); una escala fija estiró la letra y la dejó enorme. Las medidas de alineación se hacen con `getBoundingClientRect` y están en los tests nuevos, no a ojo.

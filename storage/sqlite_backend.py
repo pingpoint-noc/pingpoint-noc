@@ -3552,6 +3552,9 @@ class SQLiteRepository(StorageRepository):
         start, end, buckets = int(start_ts_utc), int(end_ts_utc), max(1, int(buckets))
         conn = self.open_read()
         try:
+            rolled = self._buckets_from_hourly(conn, device_id, metric_name, start, end, buckets)
+            if rolled is not None:
+                return rolled
             where = "device_id = ? AND metric_name = ? AND ts_utc >= ? AND ts_utc <= ? AND value IS NOT NULL"
             params = (device_id, metric_name, start, end)
             if conn.execute("SELECT COUNT(*) FROM device_metrics WHERE " + where + ";", params).fetchone()[0] <= buckets:
@@ -3566,6 +3569,89 @@ class SQLiteRepository(StorageRepository):
                     params + (start, buckets, end, start),
                 ).fetchall()
             return [dict(row) for row in rows]
+        finally:
+            conn.close()
+
+    ROLLUP_HOUR = 3600
+
+    def _buckets_from_hourly(self, conn, device_id, metric_name, start, end, buckets):
+        """The same averaged slices as the raw query, for slices of an hour or more, from the hourly summaries.
+
+        [start, first whole hour) and [rolled through, end] come from the raw rows, the whole hours in between from the summaries
+        (sum / count, so the mean is exact). None means "use the raw rows": slices shorter than an hour, no summaries yet, a range that
+        ends before they do, or fewer samples than slices (then the raw samples are kept as they are)."""
+        hour = self.ROLLUP_HOUR
+        if (end - start) / float(buckets) < hour:
+            return None
+        try:
+            state = conn.execute("SELECT through_utc FROM metrics_rollup_state WHERE id = 1;").fetchone()
+        except sqlite3.OperationalError:
+            return None
+        if state is None:
+            return None
+        through = int(state[0])
+        first_full = -(-start // hour) * hour
+        if through <= first_full or end < through:
+            return None
+        source = (
+            "WITH src(label, ts, s, n) AS ("
+            "SELECT label, ts_utc, value, 1 FROM device_metrics WHERE device_id = ? AND metric_name = ? AND value IS NOT NULL "
+            "AND ts_utc >= ? AND ts_utc < ? "
+            "UNION ALL SELECT label, hour_utc + 3599, sum_value, n FROM device_metrics_hourly WHERE device_id = ? AND metric_name = ? "
+            "AND hour_utc >= ? AND hour_utc < ? "
+            "UNION ALL SELECT label, ts_utc, value, 1 FROM device_metrics WHERE device_id = ? AND metric_name = ? AND value IS NOT NULL "
+            "AND ts_utc >= ? AND ts_utc <= ?) "
+        )
+        params = (device_id, metric_name, start, first_full, device_id, metric_name, first_full, through,
+                  device_id, metric_name, through, end)
+        total = conn.execute(source + "SELECT COALESCE(SUM(n), 0) FROM src;", params).fetchone()[0]
+        if total <= buckets:
+            return None
+        rows = conn.execute(
+            source + "SELECT label, MAX(ts) AS ts_utc, SUM(s) / SUM(n) AS value FROM src "
+            "GROUP BY label, (ts - ?) * ? / (? - ? + 1) ORDER BY label ASC, ts_utc ASC;",
+            params + (start, buckets, end, start),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def rollup_metrics_hourly(self, now_ts_utc):
+        """Summarise every complete hour of device_metrics that is not summarised yet (the last summarised hour is redone, so a late
+        sample is not lost). One device and metric per transaction: the collectors writing at the same time wait milliseconds, not the
+        minute a single statement over the whole table would take. Idempotent."""
+        hour = self.ROLLUP_HOUR
+        boundary = int(now_ts_utc) // hour * hour
+        conn = self.open_write()
+        try:
+            state = conn.execute("SELECT through_utc FROM metrics_rollup_state WHERE id = 1;").fetchone()
+            if state is None:
+                first = conn.execute("SELECT MIN(ts_utc) FROM device_metrics;").fetchone()[0]
+                if first is None:
+                    return 0
+                since = int(first) // hour * hour
+            else:
+                since = max(0, int(state[0]) - hour)
+            if since >= boundary:
+                return 0
+            pairs = conn.execute(
+                "SELECT DISTINCT device_id, metric_name FROM device_metrics WHERE ts_utc >= ?;", (since,)
+            ).fetchall()
+            for device_id, metric_name in pairs:
+                with write_transaction(conn):
+                    conn.execute(
+                        "INSERT OR REPLACE INTO device_metrics_hourly "
+                        "(device_id, metric_name, label, hour_utc, n, sum_value, min_value, max_value) "
+                        "SELECT device_id, metric_name, label, (ts_utc / ?) * ?, COUNT(*), SUM(value), MIN(value), MAX(value) "
+                        "FROM device_metrics WHERE device_id = ? AND metric_name = ? AND ts_utc >= ? AND ts_utc < ? "
+                        "AND value IS NOT NULL GROUP BY label, (ts_utc / ?) * ?;",
+                        (hour, hour, device_id, metric_name, since, boundary, hour, hour),
+                    )
+            with write_transaction(conn):
+                conn.execute(
+                    "INSERT INTO metrics_rollup_state (id, through_utc) VALUES (1, ?) "
+                    "ON CONFLICT(id) DO UPDATE SET through_utc = excluded.through_utc;",
+                    (boundary,),
+                )
+            return len(pairs)
         finally:
             conn.close()
 
@@ -3610,6 +3696,7 @@ class SQLiteRepository(StorageRepository):
                     (cutoff_utc,),
                 )
                 conn.execute("DELETE FROM device_metrics WHERE ts_utc < ?;", (cutoff_utc,))
+                conn.execute("DELETE FROM device_metrics_hourly WHERE hour_utc < ?;", (cutoff_utc,))
                 conn.execute("DELETE FROM syslog_events WHERE ts_utc < ?;", (cutoff_utc,))
                 if syslog_max_rows_per_source > 0:
                     crowded = conn.execute(

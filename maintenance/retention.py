@@ -45,6 +45,12 @@ def record_capacity_sample(repo, now_ts):
 
 def run_job(repo, now_ts, retention_days, max_db_bytes=0):
     """Run retention once and record the result. Returns True on success."""
+    # Hourly summaries first (they serve the 7 day charts). A failure only costs speed, so it is logged and never fails the run.
+    if hasattr(repo, "rollup_metrics_hourly"):
+        try:
+            repo.rollup_metrics_hourly(now_ts)
+        except Exception as exc:
+            LOGGER.warning("Hourly metric summaries skipped: %s", exc)
     try:
         repo.run_retention(now_ts, retention_days, max_db_bytes=max_db_bytes)
     except Exception as exc:

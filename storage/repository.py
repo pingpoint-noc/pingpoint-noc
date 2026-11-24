@@ -452,6 +452,11 @@ class StorageRepository(ABC):
         """Return ordered list of metric dicts for a metric in [start_ts_utc, end_ts_utc]."""
 
     @abstractmethod
+    def rollup_metrics_hourly(self, now_ts_utc):
+        """Write the hourly summaries (count, sum, min, max) of every complete hour of device_metrics not summarised yet, one
+        device and metric at a time so collectors are never blocked for long. Safe to repeat. Returns how many series it summarised."""
+
+    @abstractmethod
     def get_device_metrics_buckets(self, device_id, metric_name, start_ts_utc, end_ts_utc, buckets):
         """The samples of a metric in [start, end] averaged into at most `buckets` equal slices of time, per label, oldest first:
         a list of {label, ts_utc (the slice's last sample), value}. For miniature charts over long ranges."""

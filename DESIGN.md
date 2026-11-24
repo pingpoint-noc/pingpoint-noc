@@ -49,6 +49,31 @@ página. El logo y el nombre son un enlace a inicio. Primer elemento enfocable: 
 - **Pestañas.** Un filete separa vigilar (Overview, Topology), investigar (Bandwidth … Incident Timeline) y gestionar (Health, Settings) en la barra de una fila; el orden y los atajos 1-8 no cambian. Refresh es un botón secundario: el acento no compite con el rojo de estado.
 - **Píldoras de equipo.** Primero las que piden atención (down, stale, probing), con el estado también en texto.
 - **Cambio de tema.** La clase temporal `theme-switching` anula las transiciones durante el cambio, para que fondo y texto no se crucen a medio fundido.
+- **Saludo del Overview.** La frase de estado junto a «Good afternoon» usa el ancho libre de la fila (antes un tope de 70 caracteres la partía en dos con media fila vacía) y solo se parte cuando no cabe.
+- **Dentro del carril** la tarjeta es vertical: insignia sobre el texto y los botones en una rejilla de dos columnas alineada con el texto (se anula el `margin-left: auto` del diseño horizontal).
+
+## Pulso de máquinas (Overview, 24-11)
+
+- **Qué es.** Panel «Machine Pulse» al final del Overview (con «All machines» queda justo bajo los indicadores): una fila por máquina y una celda por tramo de la ventana (15 m = 30 celdas, 1 h = 60, 24 h = 96). Lo sirve `GET /api/fleet/pulse` (`api/pulse.py`), sin tabla nueva: cada celda se reconstruye con las marcas de vida del equipo (mismos límites que `availability.py`: 300 s con SNMP, 600 s sin él) y con las alertas que estuvieron en marcha en ese tramo. Gana el peor estado: `d` caído, `c` alerta crítica, `w` aviso, `o` bien, `n` sin datos. Antes de que el equipo se viera por primera vez, o si solo responde al ping (que no deja historial), la celda es «sin datos», nunca «bien».
+- **El estado no es solo color.** Bien es una barra baja, aviso una más alta, crítica y caído a todo el alto (caído con rayas), sin datos una línea discontinua; cada celda tiene `aria-label` con la hora y el estado.
+- **Teclado.** Es una rejilla ARIA (`role="grid"`) con un único tope de tabulación (foco itinerante): flechas, Inicio/Fin, Intro abre la línea temporal en ese instante de esa máquina; el nombre selecciona la máquina. Mientras el foco está en la rejilla no se repinta.
+- **Tamaños.** Las celdas nunca bajan de 10 px: en móvil (≤ 700 px) el tablero se desplaza de lado dentro de su caja (la página no), con el nombre fijo y empezando por lo más reciente. En la leyenda los cuadraditos van centrados con su texto; en las celdas la altura de la barra es el estado y va pegada al fondo.
+
+## G21 as built: historial por máquina (24-11)
+
+- **Dónde.** Cada fila monitorizada de *Resources by Machine* (Health & Inventory > Capacity & Trends) tiene un botón «History» que abre, bajo la fila, CPU, memoria, uso de cada disco y temperatura de cada disco (esta solo si algún disco la informa: G20 es opt-in), con selector 1 h / 24 h / 7 d. Lo sirve `GET /api/devices/{id}/history?range=` (`api/history.py`), que adelgaza las series en SQLite (`get_device_metrics_buckets`, 120 puntos) y trae el umbral de cada regla (`host_cpu_pct`, `host_memory_pct`, `host_disk_pct`, `disk_temp_c`) para dibujar la línea que usa la alerta.
+- **SVG en línea, no Chart.js.** La tabla se repinta comparando HTML (`commitRows`); un SVG estático sobrevive a cada refresco, tiene `aria-label` con el último, el mínimo y el máximo, y todos los colores son tokens (los dos temas). Se dibuja al ancho real de su tarjeta (1 unidad = 1 px, así la letra mantiene la escala tipográfica) y se repinta al cambiar el tamaño de la ventana.
+- **Sin inventar.** Un hueco de más de 2,5 tramos (mínimo 300 s) corta la línea; una gráfica vacía dice por qué («no lo informa esta máquina» o «nada en este rango»). Las miniaturas de 48 puntos de la tabla siguen ocultas en media pantalla (U6).
+
+## Resúmenes por hora de las métricas (24-11, migración 7)
+
+- Tabla `device_metrics_hourly` (recuento, suma, mínimo y máximo por equipo, métrica, etiqueta y hora) y tabla de una fila `metrics_rollup_state` con hasta qué hora está resumido. La rellena el trabajo de retención (`rollup_metrics_hourly`, antes de la purga) equipo a equipo y métrica a métrica, cada una en su transacción, para no bloquear a los colectores; la primera vez resume todo lo que hay y después solo las horas nuevas (repite la última por si llegó una muestra tardía). Si falla, solo se registra un aviso: no falla la retención. Los resúmenes caducan con los datos crudos.
+- `get_device_metrics_buckets` los usa solo cuando cada tramo dura una hora o más (7 d en 48 tramos): horas completas de los resúmenes más las muestras crudas de los extremos (media exacta: suma / recuento). Tramos más cortos, sin resúmenes, un rango que termina antes que ellos o menos muestras que tramos siguen leyendo las filas crudas.
+- **Medido (sintético, 6,4 millones de filas, caché caliente):** la vista de flota a 7 días (20 series en 48 tramos) pasó de 0,333 s a 0,022 s, y una serie de 17,6 ms a 1,6 ms; la primera pasada tarda 4 s (80 series) y la horaria 0,3 s. **No medido en la base real**: hay que comprobarlo en solo lectura antes de desplegar. La migración sube `user_version` a 7: el código anterior se niega a abrir esa base, así que hacer copia antes de desplegar.
+
+## Pendiente de diseño: tercer tema «Console» (vintage sobrio)
+
+Decidido el 24-11: va como **tercer tema** (la tecla `T` rotaría claro, oscuro, console), sin sustituir a los actuales. Tokens, contrastes (texto ≥ 7:1, componentes ≥ 3:1) y requisitos en `ROADMAP.md` («Tema vintage sobrio, oscuro»); los tokens se documentarán aquí para copiarlos al SOC (se copian, no se importan). `theme-init.js` y el selector solo aceptan hoy `light` y `dark`.
 
 ## Tipografía
 

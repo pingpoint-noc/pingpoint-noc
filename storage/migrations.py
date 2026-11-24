@@ -63,6 +63,21 @@ def _syslog_time_index(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS idx_syslog_ts ON syslog_events(ts_utc DESC, id DESC);")
 
 
+def _metrics_hourly(conn):
+    """Version 7: hourly summaries of device_metrics (count, sum, min, max per device, metric, label and hour), so a 7 day chart reads
+    ~170 rows per series instead of tens of thousands, and the one-row state of how far they are written."""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS device_metrics_hourly ("
+        "device_id TEXT NOT NULL, metric_name TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', hour_utc INTEGER NOT NULL, "
+        "n INTEGER NOT NULL, sum_value REAL NOT NULL, min_value REAL NOT NULL, max_value REAL NOT NULL, "
+        "PRIMARY KEY (device_id, metric_name, label, hour_utc)) STRICT, WITHOUT ROWID;"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS metrics_rollup_state ("
+        "id INTEGER PRIMARY KEY CHECK (id = 1), through_utc INTEGER NOT NULL) STRICT;"
+    )
+
+
 # (version, description, function(conn)); versions are 1, 2, 3, ... without gaps.
 MIGRATIONS = [
     (1, "baseline schema", _baseline),
@@ -71,6 +86,7 @@ MIGRATIONS = [
     (4, "interface speed change", _interface_speed_change),
     (5, "user token version (server-side logout)", _token_version),
     (6, "syslog index by time", _syslog_time_index),
+    (7, "hourly summaries of device metrics", _metrics_hourly),
 ]
 
 
