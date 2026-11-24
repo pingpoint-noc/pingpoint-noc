@@ -4763,3 +4763,41 @@ body[data-all-machines="1"] #tab-syslog > #logs-panel { display: block; }
   .pulse-axis { grid-template-columns: 5.5rem 1fr 1fr; }
   .pulse-cell { min-height: 1.75rem; }
 }
+
+/* ==========================================================================
+   Resources by Machine: the history drill-down under a row (G21). Inline SVG; every colour is a token, so both themes follow.
+   ========================================================================== */
+.fleet-history-row > td { padding: 0.75rem 1rem 1rem; background: var(--bg-canvas); }
+.fleet-history-head { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.75rem; margin-bottom: 0.7rem; }
+.fleet-history-head .pill-group { margin-left: auto; }
+.fleet-history-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+@media (max-width: 900px) { .fleet-history-grid { grid-template-columns: minmax(0, 1fr); } }
+.fh-card { border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--bg-surface); padding: 0.6rem 0.75rem 0.5rem; min-width: 0; }
+.fh-title { font-size: var(--fs-sm); font-weight: 600; color: var(--text-strong); margin-bottom: 0.3rem; }
+.fh-empty { margin: 0.6rem 0; font-size: var(--fs-sm); }
+.fh-svg { display: block; width: 100%; height: auto; }
+.fh-grid { stroke: var(--chart-grid); stroke-width: 1; }
+.fh-tick { fill: var(--chart-text); font-size: var(--fs-2xs); font-family: var(--font-mono); }
+.fh-line { fill: none; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.fh-threshold { stroke: var(--color-danger); stroke-width: 1; stroke-dasharray: 4 3; }
+.fh-threshold-label { fill: var(--color-danger); font-size: var(--fs-2xs); font-family: var(--font-mono); }
+.fh-s0 { stroke: var(--color-cyan); fill: var(--color-cyan); }
+.fh-s1 { stroke: var(--color-purple); fill: var(--color-purple); }
+.fh-s2 { stroke: var(--color-ok); fill: var(--color-ok); }
+.fh-s3 { stroke: var(--color-warn); fill: var(--color-warn); }
+.fh-s4 { stroke: var(--text-main); fill: var(--text-main); }
+.fh-s5 { stroke: var(--text-muted); fill: var(--text-muted); }
+.fh-line.fh-s0, .fh-line.fh-s1, .fh-line.fh-s2, .fh-line.fh-s3, .fh-line.fh-s4, .fh-line.fh-s5 { fill: none; }
+.fh-legend { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; list-style: none; margin: 0.35rem 0 0; padding: 0; font-size: var(--fs-xs); }
+.fh-legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.fh-swatch { display: inline-block; width: 0.85rem; height: 3px; border-radius: 2px; stroke: none; }
+.fh-swatch.fh-s0 { background: var(--color-cyan); }
+.fh-swatch.fh-s1 { background: var(--color-purple); }
+.fh-swatch.fh-s2 { background: var(--color-ok); }
+.fh-swatch.fh-s3 { background: var(--color-warn); }
+.fh-swatch.fh-s4 { background: var(--text-main); }
+.fh-swatch.fh-s5 { background: var(--text-muted); }
+
+/* The two row actions stay on one line when an open history row makes the table re-fit its columns */
+.fleet-history-btn, .fleet-open { white-space: nowrap; }
+#fleet-panel td[data-label="Open"] { white-space: nowrap; }

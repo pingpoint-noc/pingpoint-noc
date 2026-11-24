@@ -6430,7 +6430,7 @@ function hostHealthServices(dev) {
 
 // One row per device (K113): the former block of cards per device took ~120 px each and the tab 5000 px.
 // 6b. RESOURCES BY MACHINE (/api/resources/fleet): one row per host, hypervisor, virtual machine and container
-var FLEET = { rows: [], sortKey: "cpu", sortDir: -1, healthOpen: {} };
+var FLEET = { rows: [], sortKey: "cpu", sortDir: -1, healthOpen: {}, historyOpen: {}, history: {}, historyRange: "24h" };
 var FLEET_KIND = { host: "HOST", hypervisor: "PROXMOX", vm: "VM", ct: "CT" };
 
 function fleetTone(pct) {
@@ -6502,6 +6502,174 @@ function fleetHealthCell(health, rowKey) {
     "<ul class='fleet-health-list'>" + health.items.map(fleetHealthLine).join("") + "</ul></details></td>";
 }
 
+// G21: the drill-down under a machine row: CPU, memory, disk use and the temperature of each disk over 1 h, 24 h or 7 d, with the
+// line the alert rule uses. Drawn as inline SVG (not Chart.js) so the table can compare and keep the rows on every refresh, and so each
+// chart has a text label. A gap in the data is a gap in the line, and an empty chart says why.
+var FLEET_HISTORY_H = 132;
+var FLEET_HISTORY_POINTS = 120;
+
+// The SVG is drawn at the width its card really has, so one unit is one pixel and the labels keep their size on the type scale in
+// every window (a fixed viewBox stretched with the box and blew the text up). The grid is two columns above 900 px, one below.
+function fleetHistoryWidth() {
+  // Once a card is on screen its real width is the best measure (the estimate below only draws the first one)
+  var shown = document.querySelector(".fleet-history .fh-card");
+  if (shown && shown.clientWidth > 0) {
+    return Math.max(240, Math.min(720, shown.clientWidth - 2 * 12 - 2));
+  }
+  var panel = document.getElementById("fleet-panel");
+  var room = panel ? panel.clientWidth : 800;
+  var columns = window.innerWidth > 900 ? 2 : 1;
+  var card = (room - 2 * 16 - 14.4 * (columns - 1)) / columns - 2 * 12 - 2;
+  return Math.max(240, Math.min(720, Math.floor(card)));
+}
+
+function fleetNum(v) {
+  return Math.abs(v) < 10 ? v.toFixed(1) : v.toFixed(0);
+}
+
+function fleetHistoryDomain(chart) {
+  if (chart.unit === "%") {
+    return [0, 100];
+  }
+  var lo = Infinity;
+  var hi = -Infinity;
+  chart.series.forEach(function (s) {
+    s.points.forEach(function (p) {
+      lo = Math.min(lo, p.value);
+      hi = Math.max(hi, p.value);
+    });
+  });
+  if (chart.threshold !== null && chart.threshold !== undefined) {
+    hi = Math.max(hi, chart.threshold);
+    lo = Math.min(lo, chart.threshold);
+  }
+  lo = Math.floor(lo - 5);
+  hi = Math.ceil(hi + 5);
+  return hi - lo < 10 ? [lo, lo + 10] : [lo, hi];
+}
+
+// Left label of the time axis: a clock time within a day, otherwise the date and time
+function fleetAxisStart(startUtc, spanSeconds) {
+  return spanSeconds <= 86400 ? formatLocalShort(startUtc).slice(0, 5) : formatLocal(startUtc).slice(0, 11);
+}
+
+function fleetHistoryChart(chart, data) {
+  var withData = chart.series.filter(function (s) { return s.points.length > 0; });
+  var head = "<div class='fh-card'><div class='fh-title'>" + escapeHtml(chart.title) + " <span class='text-dim'>(" + escapeHtml(chart.unit) + ")</span></div>";
+  if (withData.length === 0) {
+    var why = data.source_status === "not_collected" ?
+      "This machine does not report it to the NOC." : "Nothing reported in this range.";
+    return head + "<p class='fh-empty text-dim'>" + why + "</p></div>";
+  }
+  var W = fleetHistoryWidth();
+  var H = FLEET_HISTORY_H;
+  var L = 30;
+  var R = 8;
+  var T = 8;
+  var B = 16;
+  var pw = W - L - R;
+  var ph = H - T - B;
+  var t0 = data.start_utc;
+  var t1 = data.generated_utc;
+  var dom = fleetHistoryDomain({ unit: chart.unit, threshold: chart.threshold, series: withData });
+  var x = function (ts) { return L + Math.max(0, Math.min(1, (ts - t0) / (t1 - t0))) * pw; };
+  var y = function (v) { return T + (1 - (v - dom[0]) / (dom[1] - dom[0])) * ph; };
+  var gap = Math.max(300, ((t1 - t0) / FLEET_HISTORY_POINTS) * 2.5);
+  var svg = "";
+  [dom[0], (dom[0] + dom[1]) / 2, dom[1]].forEach(function (v) {
+    svg += "<line class='fh-grid' x1='" + L + "' x2='" + (W - R) + "' y1='" + y(v).toFixed(1) + "' y2='" + y(v).toFixed(1) + "'/>" +
+      "<text class='fh-tick' x='" + (L - 4) + "' y='" + (y(v) + 3).toFixed(1) + "' text-anchor='end'>" + fleetNum(v) + "</text>";
+  });
+  svg += "<text class='fh-tick' x='" + L + "' y='" + (H - 3) + "'>" + escapeHtml(fleetAxisStart(t0, t1 - t0)) + "</text>" +
+    "<text class='fh-tick' x='" + (W - R) + "' y='" + (H - 3) + "' text-anchor='end'>now</text>";
+  if (chart.threshold !== null && chart.threshold !== undefined && chart.threshold >= dom[0] && chart.threshold <= dom[1]) {
+    svg += "<line class='fh-threshold' x1='" + L + "' x2='" + (W - R) + "' y1='" + y(chart.threshold).toFixed(1) + "' y2='" + y(chart.threshold).toFixed(1) + "'/>" +
+      "<text class='fh-threshold-label' x='" + (W - R - 2) + "' y='" + (y(chart.threshold) - 3).toFixed(1) + "' text-anchor='end'>limit " + fleetNum(chart.threshold) + "</text>";
+  }
+  var summary = [];
+  withData.forEach(function (s, i) {
+    var segments = [];
+    var current = [];
+    s.points.forEach(function (p, j) {
+      if (j > 0 && p.ts_utc - s.points[j - 1].ts_utc > gap) {
+        segments.push(current);
+        current = [];
+      }
+      current.push(p);
+    });
+    segments.push(current);
+    segments.forEach(function (seg) {
+      if (seg.length === 1) {
+        svg += "<circle class='fh-dot fh-s" + (i % 6) + "' cx='" + x(seg[0].ts_utc).toFixed(1) + "' cy='" + y(seg[0].value).toFixed(1) + "' r='1.8'/>";
+      } else {
+        svg += "<polyline class='fh-line fh-s" + (i % 6) + "' points='" + seg.map(function (p) {
+          return x(p.ts_utc).toFixed(1) + "," + y(p.value).toFixed(1);
+        }).join(" ") + "'/>";
+      }
+    });
+    var values = s.points.map(function (p) { return p.value; });
+    summary.push(s.label + ": now " + fleetNum(values[values.length - 1]) + ", lowest " + fleetNum(Math.min.apply(null, values)) +
+      ", highest " + fleetNum(Math.max.apply(null, values)) + " " + chart.unit);
+  });
+  var label = chart.title + " over " + data.range + ". " + summary.join("; ") +
+    (chart.threshold !== null && chart.threshold !== undefined ? ". Alert limit " + fleetNum(chart.threshold) + " " + chart.unit : "");
+  var legend = "";
+  if (withData.length > 1 || withData[0].label !== chart.title) {
+    legend = "<ul class='fh-legend'>" + withData.map(function (s, i) {
+      var last = s.points[s.points.length - 1].value;
+      return "<li><span class='fh-swatch fh-s" + (i % 6) + "' aria-hidden='true'></span>" + escapeHtml(s.label) + " <span class='text-dim'>" + fleetNum(last) + " " + escapeHtml(chart.unit) + "</span></li>";
+    }).join("") + "</ul>";
+  }
+  return head + "<svg class='fh-svg' viewBox='0 0 " + W + " " + H + "' role='img' aria-label='" + escapeHtml(label) + "'>" + svg + "</svg>" + legend + "</div>";
+}
+
+function fleetHistoryRow(row, columns) {
+  var data = FLEET.history[row.key];
+  var inner = "";
+  if (!data) {
+    inner = "<p class='text-dim'>Loading the history...</p>";
+  } else if (data.error) {
+    inner = "<p class='text-dim'>Could not load the history: " + escapeHtml(data.error) + "</p>";
+  } else {
+    var order = ["cpu", "memory", "disk", "disk_temp"];
+    inner = "<div class='fleet-history-grid'>" + order.filter(function (k) {
+      // Disk temperature only exists where the agent reports disk health (opt-in): no empty chart for what was never asked for
+      return k !== "disk_temp" || data.charts[k].series.length > 0;
+    }).map(function (k) { return fleetHistoryChart(data.charts[k], data); }).join("") + "</div>";
+  }
+  var pills = ["1h", "24h", "7d"].map(function (r) {
+    return "<button type='button' class='btn-pill" + (FLEET.historyRange === r ? " active" : "") + "' data-hrange='" + r + "' aria-pressed='" +
+      (FLEET.historyRange === r ? "true" : "false") + "'>" + r + "</button>";
+  }).join("");
+  var tr = document.createElement("tr");
+  tr.className = "fleet-history-row";
+  tr.innerHTML = "<td colspan='" + columns + "'><div class='fleet-history' id='fleet-history-" + escapeHtml(row.key) + "'>" +
+    "<div class='fleet-history-head'><strong>" + escapeHtml(row.name) + "</strong><span class='text-dim'> history</span>" +
+    "<div class='pill-group' role='group' aria-label='History range'>" + pills + "</div></div>" + inner + "</div></td>";
+  return tr;
+}
+
+async function loadFleetHistory(rowKey) {
+  var row = FLEET.rows.filter(function (r) { return r.key === rowKey; })[0];
+  if (!row || !row.device_id) {
+    return;
+  }
+  try {
+    FLEET.history[rowKey] = await fetchJson("/api/devices/" + encodeURIComponent(row.device_id) + "/history?range=" + encodeURIComponent(FLEET.historyRange));
+  } catch (err) {
+    FLEET.history[rowKey] = { error: err.message };
+  }
+  renderFleet();
+}
+
+function refreshOpenFleetHistory() {
+  Object.keys(FLEET.historyOpen).forEach(function (k) {
+    if (FLEET.historyOpen[k]) {
+      loadFleetHistory(k);
+    }
+  });
+}
+
 function fleetSortValue(row, key) {
   if (key === "name") {
     return row.name.toLowerCase();
@@ -6542,8 +6710,11 @@ function renderFleet() {
     var machine = "<th><strong>" + escapeHtml(row.name) + "</strong> <span class='badge badge-subtle'>" + (FLEET_KIND[row.kind] || "") + "</span>" +
       (off ? " <span class='badge badge-down'>" + escapeHtml(row.status) + "</span>" : "") +
       (row.vmid ? " <span class='text-dim'>#" + escapeHtml(row.vmid) + "</span>" : "") + "</th>";
+    var historyOn = !!FLEET.historyOpen[row.key];
     var open = row.device_id ?
-      "<td data-label='Open'><button type='button' class='btn btn-ghost btn-small fleet-open' data-device='" + escapeHtml(row.device_id) + "'>Open &rarr;</button></td>" :
+      "<td data-label='Open'><button type='button' class='btn btn-ghost btn-small fleet-history-btn' data-row='" + escapeHtml(row.key) + "' aria-expanded='" +
+      (historyOn ? "true" : "false") + "' aria-controls='fleet-history-" + escapeHtml(row.key) + "'>History</button> " +
+      "<button type='button' class='btn btn-ghost btn-small fleet-open' data-device='" + escapeHtml(row.device_id) + "'>Open &rarr;</button></td>" :
       "<td data-label='Open' class='text-dim'>Not monitored</td>";
     tr.innerHTML = machine +
       fleetCell("CPU", row.cpu_pct, row.cpu_series, row.vcpus ? row.vcpus + " vCPU" : "") +
@@ -6552,6 +6723,9 @@ function renderFleet() {
       (hasHealth ? fleetHealthCell(row.disk_health, row.key) : "") +
       "<td data-label='Source' class='text-dim'>" + escapeHtml(row.source === "proxmox" ? "Proxmox API" : (row.source === "agent" ? "Agent" : "SNMP")) + "</td>" + open;
     holder.appendChild(tr);
+    if (historyOn) {
+      holder.appendChild(fleetHistoryRow(row, hasHealth ? 7 : 6));
+    }
   });
   commitRows(tbody, holder);
   document.querySelectorAll(".fleet-sort").forEach(function (btn) {
@@ -6571,6 +6745,7 @@ async function loadFleetResources() {
     var data = await fetchJson("/api/resources/fleet?range=" + encodeURIComponent(range ? range.value : "24h"));
     FLEET.rows = data.rows;
     renderFleet();
+    refreshOpenFleetHistory();
     if (emptyEl) {
       emptyEl.hidden = data.rows.length > 0;
       emptyEl.textContent = data.rows.length > 0 ? "" :
@@ -6603,6 +6778,24 @@ function wireFleet() {
     var opener = ev.target.closest ? ev.target.closest(".fleet-open") : null;
     if (opener) {
       selectDevice(opener.getAttribute("data-device"));
+      return;
+    }
+    var hist = ev.target.closest ? ev.target.closest(".fleet-history-btn") : null;
+    if (hist) {
+      var rowKey = hist.getAttribute("data-row");
+      FLEET.historyOpen[rowKey] = !FLEET.historyOpen[rowKey];
+      renderFleet();
+      if (FLEET.historyOpen[rowKey]) {
+        loadFleetHistory(rowKey);
+      }
+      return;
+    }
+    var rangePill = ev.target.closest ? ev.target.closest("[data-hrange]") : null;
+    if (rangePill) {
+      FLEET.historyRange = rangePill.getAttribute("data-hrange");
+      FLEET.history = {};
+      renderFleet();
+      refreshOpenFleetHistory();
     }
   });
   // "toggle" does not bubble: listen while it travels down. Remember the choice so a refresh of the rows does not undo it.
@@ -6616,6 +6809,16 @@ function wireFleet() {
   if (range) {
     range.addEventListener("change", loadFleetResources);
   }
+  // The charts are drawn at the width of their box: draw them again when the window changes size
+  var resizeTimer = null;
+  window.addEventListener("resize", function () {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(function () {
+      if (Object.keys(FLEET.historyOpen).some(function (k) { return FLEET.historyOpen[k]; })) {
+        renderFleet();
+      }
+    }, 150);
+  });
 }
 
 async function loadHostHealth() {

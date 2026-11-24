@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 import scenario
-from api import __version__, auth, availability, config_changes, flowstore, pulse, services, setup
+from api import __version__, auth, availability, config_changes, flowstore, history, pulse, services, setup
 from api.netguard import client_host, require_local_for_bootstrap
 from alerts import digest, engine
 from alerts.notify import (
@@ -966,6 +966,19 @@ def create_app(db_path, clock=utc_now):
         if res is None:
             raise HTTPException(status_code=404, detail="unknown device")
         return res
+
+    @app.get("/api/devices/{device_id}/history")
+    def device_history(device_id: str, range: str = "24h"):
+        """CPU, memory, disk use and disk temperature of one machine over the range, with the alert thresholds (G21)."""
+        eff = engine.load_effective_settings(repo)
+        thresholds = {key: eff.get(key) for key in ("host_cpu_pct", "host_memory_pct", "host_disk_pct", "disk_temp_c")}
+        try:
+            view = history.get_device_history_view(repo, device_id, clock(), range, thresholds)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        if view is None:
+            raise HTTPException(status_code=404, detail="unknown device")
+        return view
 
     @app.get("/api/devices/{device_id}/hypervisor")
     def device_hypervisor(device_id: str):
