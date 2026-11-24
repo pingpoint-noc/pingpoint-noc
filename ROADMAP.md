@@ -108,6 +108,18 @@ inglés) en `_notas/PINGPOINT-NOC-PROMPT-SIGUIENTE-CHAT.md` del autor.
 - [x] **Insignia de frescura de un equipo sin SNMP** (K131): dice «Source: n/a · no SNMP on this device» en lugar de «OK».
 - [ ] **Temperatura y tensión del router:** requieren muestras reales (el CHR del laboratorio devuelve ceros).
 
+## Almacenamiento en Elasticsearch (decisión del mantenedor, 24-11-2026; para más adelante, sin empezar)
+
+El mantenedor decidió que el NOC pase de SQLite a Elasticsearch (o OpenSearch) más adelante. Apuntado con lo que se sabe hoy, para que quien lo retome no parta de cero:
+
+- **Mi valoración, por si ayuda a decidir el ritmo (no cambia la decisión).** Con la tabla de resúmenes por hora (migración 7) la flota a 7 días medida en el servidor real pasó de 6,0 s en frío (1,6 s en caliente) a 0,07 s; SQLite con 6,4 millones de filas no es hoy el cuello de botella. Los argumentos reales a favor son otros y ya estaban en `docs/diseno.md` (§ límites de SQLite): **búsqueda de texto libre** en syslog sin índice invertido, **agregar millones de flujos** (top talkers) y **borrar por rotación de índices** en vez de `DELETE` que bloquea escrituras. Para métricas numéricas el beneficio es menor.
+- **Camino recomendado: híbrido, por tablas.** Elasticsearch para lo voluminoso y temporal (`syslog_events`, `flows`, `device_metrics`/`interface_samples`: data streams, retención por ILM o ciclo de vida en vez de `DELETE`), y SQLite para el estado relacional pequeño (equipos, alertas, usuarios, ajustes, silencios, mantenimientos). Todo el acceso pasa por `storage/repository.py` (`StorageRepository`, hoy una sola implementación, `SQLiteRepository`, ~3.500 líneas), así que el cambio cabe detrás de esa interfaz sin tocar colectores ni FastAPI.
+- **Primer paso (medible, antes de escribir el backend):** montar un nodo de pruebas y volcar una copia anonimizada de syslog y flujos para comparar con los mismos criterios que SQLite (búsqueda de texto, top talkers de 24 h, borrado por antigüedad, RAM y disco). Solo con números buenos seguir. Escribir escritura doble (SQLite + Elasticsearch) y comparar antes de leer de Elasticsearch.
+- **Recursos.** Elastic no publica un mínimo universal para un nodo pequeño; la guía de las docs es dejar que el JVM elija el heap o fijarlo a **no más del 50 % de la RAM** y dejar el resto a la caché del sistema de ficheros. El el CT de referencia del NOC tiene 2 GB y ya va justo: haría falta una VM o CT propios (**≥ 4 GB** como punto de partida razonable, a confirmar en la prueba), con disco rápido, sin exponer el puerto 9200 y con autenticación y TLS activados.
+- **Licencia.** Desde agosto de 2024 Elasticsearch se ofrece también bajo **AGPL v3**, además de SSPL y Elastic License 2.0 (no se encontró ningún cambio en 2026). El NOC es MIT y solo *se conecta* a Elasticsearch por red (no lo enlaza ni lo distribuye), así que el repo no se ve afectado, pero hay que decir en el README qué versión y licencia se usa. **OpenSearch** (Apache 2.0, según mi conocimiento, a confirmar) es la alternativa sin esa pregunta; probar ambos con el mismo cliente si la API lo permite.
+- **Qué cuesta.** Los tests usan SQLite directamente (SQL a mano, `open_write`) en muchos sitios: hace falta una capa de tests por backend; el motor de alertas y la API piden consultas concretas (últimas métricas, series por equipo, resúmenes) que habrá que reescribir como agregaciones; y la instalación pasa de «un fichero» a «un servicio más» (documentar en `docs/adaptar-a-otro-escenario.md`).
+- **Fuentes consultadas (24-11):** [Elastic: Elasticsearch is open source again](https://www.elastic.co/blog/elasticsearch-is-open-source-again), [guía de heap de Elasticsearch](https://www.elastic.co/guide/en/elasticsearch/reference/8.4/advanced-configuration.html) y [requisitos de hardware (tercero)](https://shop.zimaspace.com/pages/elasticsearch-hardware-requirements).
+
 ## Descartado
 
 Con su motivo:
@@ -120,7 +132,7 @@ Con su motivo:
 Descartados por criterio de diseño:
 
 - **SNMP SET, Ansible u OpenTofu que escriban en el router o el hipervisor:** un NOC monitoriza, no aprovisiona, y un token de escritura podría parar lo que vigila.
-- **Elastic, Kibana, Fleet y ElastAlert como componentes** (se evita depender de pilas de terceros; sus ideas ya están absorbidas), **Zeek** (RAM y puerto espejo) y **un LLM dentro del producto.**
+- **Kibana, Fleet y ElastAlert como componentes** (se evita depender de pilas de terceros; sus ideas ya están absorbidas), **Zeek** (RAM y puerto espejo) y **un LLM dentro del producto.** (Elasticsearch como *almacén* dejó de estar descartado el 24-11-2026: ver «Almacenamiento en Elasticsearch» más abajo.)
 - **Frontera SOC:** avisar si el `%hostname%` del mensaje no coincide con la IP de origen, «host interno nuevo» tipo `new_term` y pico de consultas DNS por cliente son detección de amenazas, no operación de red.
 - **Fuentes o iconos externos:** el producto no usa CDN; los iconos son SVG en línea.
 - **Indicador de «más pestañas» en móvil:** la barra no hace scroll lateral (envuelve y, por debajo de 1100 px, es un menú; K25).
