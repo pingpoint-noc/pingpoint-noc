@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import time
 from urllib.parse import urlparse
 
 from fastapi import Body, FastAPI, Header, HTTPException, Request, Response
@@ -1188,12 +1189,21 @@ def create_app(db_path, clock=utc_now):
         group = build_notifiers(repo.get_settings(), os.environ)
         return setup.status(repo, clock(), proposals=proposals, destinations=group.names() if group is not None else [])
 
+    pulse_cache = {}
+
     @app.get("/api/fleet/pulse")
     def fleet_pulse(range: str = "1h"):
+        # A cell is 30 s to 15 min wide, so a few seconds of memory costs nothing in accuracy and spares the database a query per open tab
+        ttl = pulse.PULSE_CACHE_SECONDS.get(range, 0)
+        hit = pulse_cache.get(range)
+        if hit is not None and time.monotonic() - hit[0] < ttl:
+            return hit[1]
         try:
-            return pulse.get_fleet_pulse(repo, clock(), range)
+            view = pulse.get_fleet_pulse(repo, clock(), range)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
+        pulse_cache[range] = (time.monotonic(), view)
+        return view
 
     @app.get("/api/resources/fleet")
     def fleet_resources(range: str = "24h"):

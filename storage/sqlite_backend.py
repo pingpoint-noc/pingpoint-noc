@@ -3221,20 +3221,35 @@ class SQLiteRepository(StorageRepository):
         finally:
             conn.close()
 
-    def get_liveness_timestamps(self, device_id, since_utc, internal_ip=None):
+    # Metrics every kind of source writes on each poll: enough to tell a device is alive without scanning all of its metrics
+    HEARTBEAT_METRICS = (
+        "icmp_rtt_avg_ms", "cpu_load_pct", "memory_used_pct", "uptime_seconds", "host_loadavg_1m", "pve_cpu_usage", "pve_mem_used_pct",
+    )
+
+    def get_liveness_timestamps(self, device_id, since_utc, internal_ip=None, fast=False):
         """Sorted distinct second-level timestamps (>= since_utc) at which a device gave a sign of life.
 
         Signs of life: an SNMP poll (interface_samples), a metric that is not a 100 % ICMP loss sample,
         a syslog line and, when `internal_ip` is given (hosts without SNMP), a flow that attributes traffic
         to that address.
         """
-        sql = (
-            "SELECT ts_utc AS ts FROM interface_samples WHERE device_id = ? AND ts_utc >= ? "
-            "UNION SELECT ts_utc FROM device_metrics WHERE device_id = ? AND ts_utc >= ? "
-            "AND NOT (metric_name = 'icmp_loss_pct' AND value >= 100.0) "
-            "UNION SELECT ts_utc FROM syslog_events WHERE device_id = ? AND ts_utc >= ?"
-        )
-        params = [device_id, int(since_utc)] * 3
+        if fast:
+            marks = ",".join("?" * len(self.HEARTBEAT_METRICS))
+            sql = (
+                "SELECT s.ts_utc AS ts FROM interfaces i JOIN interface_samples s "
+                "ON s.device_id = i.device_id AND s.if_index = i.if_index AND s.ts_utc >= ? WHERE i.device_id = ? "
+                "UNION SELECT ts_utc FROM device_metrics WHERE device_id = ? AND metric_name IN (" + marks + ") AND ts_utc >= ? "
+                "UNION SELECT ts_utc FROM syslog_events WHERE device_id = ? AND ts_utc >= ?"
+            )
+            params = [int(since_utc), device_id, device_id] + list(self.HEARTBEAT_METRICS) + [int(since_utc), device_id, int(since_utc)]
+        else:
+            sql = (
+                "SELECT ts_utc AS ts FROM interface_samples WHERE device_id = ? AND ts_utc >= ? "
+                "UNION SELECT ts_utc FROM device_metrics WHERE device_id = ? AND ts_utc >= ? "
+                "AND NOT (metric_name = 'icmp_loss_pct' AND value >= 100.0) "
+                "UNION SELECT ts_utc FROM syslog_events WHERE device_id = ? AND ts_utc >= ?"
+            )
+            params = [device_id, int(since_utc)] * 3
         if internal_ip:
             sql += " UNION SELECT CAST(ts_end_utc AS INTEGER) FROM flows WHERE internal_host = ? AND ts_end_utc >= ?"
             params += [internal_ip, int(since_utc)]

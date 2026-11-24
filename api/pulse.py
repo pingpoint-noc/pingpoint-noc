@@ -9,6 +9,9 @@ Cells are one character each, worst state wins: d down, c critical alert, w warn
 
 from api import availability, services
 
+# seconds an answer may be reused by the endpoint, per range (about a third of a cell)
+PULSE_CACHE_SECONDS = {"15m": 10, "1h": 20, "24h": 120}
+
 # range name -> (seconds, cells); the slice is a whole number of seconds (30 s, 60 s, 15 min)
 PULSE_RANGES = {"15m": (900, 30), "1h": (3600, 60), "24h": (86400, 96)}
 
@@ -58,7 +61,8 @@ def device_pulse(repo, device, alerts, now_ts, start, step, cells):
         begin = int(first_seen)
     has_snmp = bool(device.get("has_snmp", 0))
     limit = availability.SNMP_DOWN_AFTER if has_snmp else availability.PASSIVE_DOWN_AFTER
-    stamps = repo.get_liveness_timestamps(device["id"], begin, None if has_snmp else device.get("ip"))
+    # fast: the pulse runs on every refresh of the Overview, so it reads through the existing indexes only
+    stamps = repo.get_liveness_timestamps(device["id"], begin, None if has_snmp else device.get("ip"), fast=True)
     if stamps:
         down = _down_intervals(stamps, begin, now_ts, limit)
     elif row["now"] == "down":

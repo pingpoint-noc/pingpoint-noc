@@ -11,7 +11,24 @@ from tests.test_digest import DAY, NOW, DigestBase
 HOUR = 3600
 
 
-class PulseTest(DigestBase):
+class RealisticSamples(DigestBase):
+    """Samples come with the interface row the SNMP poller always creates (the fast liveness read goes through it)."""
+
+    def samples(self, device_id, timestamps):
+        conn = self.repo.open_write()
+        try:
+            conn.execute(
+                "INSERT OR IGNORE INTO interfaces (device_id, if_index, if_descr, admin_status, oper_status, speed_bps, updated_utc) "
+                "VALUES (?, 1, 'eth0', 'up', 'up', 0, ?);",
+                (device_id, NOW),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        super().samples(device_id, timestamps)
+
+
+class PulseTest(RealisticSamples):
     def row(self, range_name="1h", device_id="router"):
         data = pulse.get_fleet_pulse(self.repo, NOW, range_name)
         return [r for r in data["rows"] if r["id"] == device_id][0], data
@@ -86,7 +103,7 @@ class PulseTest(DigestBase):
             pulse.get_fleet_pulse(self.repo, NOW, "7d")
 
 
-class PulseEndpointTest(DigestBase):
+class PulseEndpointTest(RealisticSamples):
     def client(self):
         return TestClient(create_app(str(self.repo.db_path), clock=lambda: NOW))
 
@@ -107,3 +124,56 @@ class PulseEndpointTest(DigestBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FastLivenessTest(RealisticSamples):
+    """The pulse reads signs of life through the existing indexes only (the full read scans every metric of the device)."""
+
+    def metric(self, device, name, ts, value=1.0):
+        self.repo.record_device_metrics(device, ts, [{"metric_name": name, "label": "", "value": value}])
+
+    def test_fast_gives_the_same_timestamps_as_the_full_read_for_the_usual_sources(self):
+        self.add_router()
+        self.samples("router", range(NOW - 2 * HOUR, NOW, 60))
+        for ts in range(NOW - 2 * HOUR, NOW, 90):
+            self.metric("router", "cpu_load_pct", ts, 12.0)
+        for ts in range(NOW - 2 * HOUR, NOW, 120):
+            self.metric("router", "icmp_rtt_avg_ms", ts, 3.0)
+        self.syslog("router", range(NOW - HOUR, NOW, 300))
+        since = NOW - HOUR
+        full = self.repo.get_liveness_timestamps("router", since)
+        fast = self.repo.get_liveness_timestamps("router", since, fast=True)
+        self.assertEqual(fast, full)
+
+    def test_fast_ignores_metrics_that_are_not_a_heartbeat_and_full_counts_them(self):
+        self.add_router()
+        self.metric("router", "some_rare_metric", NOW - 600)
+        self.assertEqual(self.repo.get_liveness_timestamps("router", NOW - HOUR, fast=True), [])
+        self.assertEqual(self.repo.get_liveness_timestamps("router", NOW - HOUR), [NOW - 600])
+
+    def test_a_total_icmp_loss_is_not_a_sign_of_life(self):
+        self.add_router()
+        self.metric("router", "icmp_rtt_avg_ms", NOW - 120, 4.0)
+        self.metric("router", "icmp_loss_pct", NOW - 60, 100.0)
+        self.assertEqual(self.repo.get_liveness_timestamps("router", NOW - HOUR, fast=True), [NOW - 120])
+
+    def test_the_endpoint_reuses_a_fresh_answer_instead_of_asking_the_database_again(self):
+        self.add_router()
+        self.samples("router", range(NOW - 2 * HOUR, NOW, 15))
+        calls = []
+        original = pulse.get_fleet_pulse
+
+        def counting(repo, now_ts, range_name="1h"):
+            calls.append(range_name)
+            return original(repo, now_ts, range_name)
+
+        pulse.get_fleet_pulse = counting
+        try:
+            client = TestClient(create_app(str(self.repo.db_path), clock=lambda: NOW))
+            first = client.get("/api/fleet/pulse?range=1h").json()
+            second = client.get("/api/fleet/pulse?range=1h").json()
+            client.get("/api/fleet/pulse?range=15m")
+        finally:
+            pulse.get_fleet_pulse = original
+        self.assertEqual(first, second)
+        self.assertEqual(calls, ["1h", "15m"], "the second 1h request must come from the cache")

@@ -340,8 +340,11 @@ class StorageRepository(ABC):
         """Alerts that fired or resolved at or after since_utc, plus every one still firing."""
 
     @abstractmethod
-    def get_liveness_timestamps(self, device_id, since_utc, internal_ip=None):
-        """Sorted distinct timestamps (>= since_utc) at which a device gave a sign of life (poll, metric, syslog, flow)."""
+    def get_liveness_timestamps(self, device_id, since_utc, internal_ip=None, fast=False):
+        """Sorted distinct timestamps (>= since_utc) at which a device gave a sign of life (poll, metric, syslog, flow).
+
+        `fast` reads only through the indexes that exist (each interface's samples, a fixed set of heartbeat metrics, syslog), so it costs
+        milliseconds on a table of millions of rows; the full answer scans every metric of the device. For views that run on every refresh."""
 
     @abstractmethod
     def get_alert(self, alert_id):
