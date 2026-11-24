@@ -40,7 +40,16 @@ function initTheme() {
     if (document.documentElement.getAttribute("data-theme") === "light") {
       next = "dark";
     }
+    // No colour transitions while the palette swaps: background and text would otherwise cross mid-fade
+    // (light panel with light text for about a second).
+    var root = document.documentElement;
+    root.classList.add("theme-switching");
     applyTheme(next);
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(function () {
+        root.classList.remove("theme-switching");
+      });
+    });
     try {
       localStorage.setItem("mini-noc-theme", next);
     } catch (e) {

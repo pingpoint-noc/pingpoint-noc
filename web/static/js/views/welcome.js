@@ -45,6 +45,8 @@ function renderAvailability(devices) {
     return;
   }
   var stripHolder = beginRows(strip);
+  var pills = [];
+  var PILL_RANK = { down: 0, stale: 1, indeterminate: 2, ok: 3 };
   var okCount = 0;
   var attention = 0;
   var i = 0;
@@ -93,6 +95,14 @@ function renderAvailability(devices) {
     hidden.textContent = ", " + state;
     pill.appendChild(dot);
     pill.appendChild(label);
+    if (state !== "ok") {
+      // The state in words, next to the name (the screen-reader text below says the same)
+      var word = document.createElement("span");
+      word.className = "avail-state";
+      word.setAttribute("aria-hidden", "true");
+      word.textContent = state === "indeterminate" ? "probing" : state;
+      pill.appendChild(word);
+    }
     pill.appendChild(hidden);
     pill.addEventListener("click", function (ev) {
       var select = document.getElementById("device-select");
@@ -101,7 +111,14 @@ function renderAvailability(devices) {
         select.dispatchEvent(new Event("change"));
       }
     });
-    stripHolder.appendChild(pill);
+    pills.push({ el: pill, rank: PILL_RANK[state], pos: i });
+  }
+  // What needs somebody comes first (down, stale, probing), then the rest in the inventory order
+  pills.sort(function (a, b) {
+    return a.rank - b.rank || a.pos - b.pos;
+  });
+  for (i = 0; i < pills.length; i += 1) {
+    stripHolder.appendChild(pills[i].el);
   }
   commitRows(strip, stripHolder);
   STATE.devicesAttention = attention;

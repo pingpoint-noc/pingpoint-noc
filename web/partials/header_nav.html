@@ -49,6 +49,7 @@
       <button type="button" class="nav-tab-btn" id="nav-tab-topology" data-tab="tab-topology">
         <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-topology"></use></svg> Topology
       </button>
+      <span class="nav-sep" aria-hidden="true"></span>
       <button type="button" class="nav-tab-btn" data-tab="tab-bandwidth">
         <svg class="tab-icon" id="nav-tab-bandwidth-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bandwidth"></use></svg> <span id="nav-tab-bandwidth-label">Bandwidth &amp; Interfaces</span>
       </button>
@@ -61,6 +62,7 @@
       <button type="button" class="nav-tab-btn" data-tab="tab-timeline">
         <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-timeline"></use></svg> Incident Timeline
       </button>
+      <span class="nav-sep" aria-hidden="true"></span>
       <button type="button" class="nav-tab-btn" data-tab="tab-health">
         <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-health"></use></svg> Health &amp; Inventory
       </button>
@@ -94,7 +96,7 @@
       </div>
 
       <div class="control-group auto-refresh-group">
-        <button type="button" id="refresh-btn" class="btn btn-primary" title="Refresh all panels immediately">
+        <button type="button" id="refresh-btn" class="btn btn-secondary" title="Refresh all panels immediately">
           <svg class="refresh-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"></path><path d="M21 3v5h-5"></path></svg><span class="refresh-label">Refresh</span>
         </button>
         <div class="countdown-indicator" title="Auto-refresh countdown">
@@ -188,69 +190,3 @@
     </dl>
     <p class="shortcut-help-note">Single keys do nothing while typing in a field or with a menu open, and can be turned off in Settings.</p>
   </aside>
-
-  <!-- Active Alerts Banner (Always at top per assignment §8.4) -->
-  <section id="alerts-section" class="alerts-banner ok" aria-live="polite">
-    <div class="alerts-banner-header">
-      <div class="alerts-headline">
-        <div class="alert-icon-wrap">
-          <span class="alert-icon" aria-hidden="true"></span>
-        </div>
-        <div>
-          <strong id="alerts-title" class="alerts-title">Active Alerts (0 firing)</strong>
-          <span id="alerts-freshness" class="freshness-meta"></span>
-        </div>
-      </div>
-      <button type="button" id="alerts-fold-btn" class="btn btn-secondary btn-small alerts-fold-btn" aria-expanded="false" aria-controls="active-alerts-list">Show alerts</button>
-      <div class="alerts-actions">
-        <button type="button" id="toggle-alert-history-btn" class="btn btn-secondary btn-small">
-          Show Alert History
-        </button>
-        <button type="button" id="export-alert-history" class="btn btn-secondary btn-small" title="Download the alert history as CSV (UTC timestamps)">
-          Export CSV
-        </button>
-        <button type="button" id="export-alert-history-json" class="btn btn-secondary btn-small" title="Download the alert history as JSON (UTC timestamps)">
-          Export JSON
-        </button>
-      </div>
-    </div>
-
-    <!-- Maintenance windows in force (K64): alerts keep showing, notifications are held -->
-    <p id="maintenance-banner" class="maintenance-banner hidden"></p>
-
-    <!-- Active Firing Alerts Cards -->
-    <div id="active-alerts-list" class="active-alerts-list" tabindex="0" role="region" aria-label="Active alerts"></div>
-
-    <!-- Alert Lifecycle History Drawer -->
-    {% macro history_columns() %}<colgroup><col class="hist-col-rule"><col class="hist-col-sev"><col class="hist-col-status"><col class="hist-col-time"><col class="hist-col-time"><col class="hist-col-msg"></colgroup>{% endmacro %}
-    {% macro history_header() %}<tr>
-              <th>Rule &amp; Target</th>
-              <th>Severity</th>
-              <th>Status</th>
-              <th>Fired ({{ tz }})</th>
-              <th>Resolved ({{ tz }})</th>
-              <th>Message</th>
-            </tr>{% endmacro %}
-    <div id="alert-history-box" class="alert-history-box hidden">
-      <!-- The column header is its own strip above the rows (K129), so the scroll bar of the rows never runs beside it.
-           It is hidden from screen readers; the real <thead> stays in the table below, hidden from the eye. -->
-      <div class="table-container alert-history-frame">
-        <div class="alert-history-inner">
-          <div class="alert-history-head" aria-hidden="true">
-            <table class="data-table alert-history-table">
-              {{ history_columns() }}
-              <thead>{{ history_header() }}</thead>
-            </table>
-          </div>
-          <div tabindex="0" role="region" aria-labelledby="alert-history-caption" class="alert-history-body">
-            <table class="data-table alert-history-table">
-              <caption id="alert-history-caption">Alert lifecycle transitions (pending &rarr; firing &rarr; resolved)</caption>
-              {{ history_columns() }}
-              <thead class="visually-hidden">{{ history_header() }}</thead>
-              <tbody id="alert-history-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>

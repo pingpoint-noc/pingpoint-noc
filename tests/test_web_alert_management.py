@@ -28,7 +28,7 @@ class TestAlertManagementAssets(unittest.TestCase):
         ):
             self.assertIn('id="' + element_id + '"', html)
             self.assertIn('"' + element_id + '"', js)
-        self.assertIn('id="maintenance-banner"', read("partials", "header_nav.html"))
+        self.assertIn('id="maintenance-banner"', read("partials", "alerts_banner.html"))
         for label in ("All devices", "All rules", "30 minutes", "1 hour", "4 hours", "24 hours"):
             self.assertIn(label, html)
 

@@ -2461,6 +2461,13 @@ html[data-welcome="compact"] .welcome-more { display: none; }
 :root .bg-amber { background-color: var(--color-warn); }
 :root .bg-rose { background-color: var(--color-danger); }
 
+/* Theme swap: every colour changes at once, never as a fade (see theme.js) */
+:root.theme-switching *,
+:root.theme-switching *::before,
+:root.theme-switching *::after {
+  transition: none !important;
+}
+
 /* Respect the system setting: no animation or smooth scrolling for people who turn it off */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -3191,6 +3198,13 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
   .nav-tab-btn { border-radius: var(--radius-sm); }
   .nav-tab-btn::before { display: none; }
   .nav-tab-btn.active { background: var(--bg-active); }
+}
+
+/* Tab groups: watch (Overview, Topology) | investigate (Bandwidth ... Incident Timeline) | manage (Health, Settings).
+   A hairline between groups on the one-row bar; in the narrow menu list there is no separator. */
+.nav-sep { display: none; }
+@media (min-width: 1101px) {
+  .nav-sep { display: block; align-self: center; width: 1px; height: 1.1rem; margin-inline: 0.35rem; background: var(--border-default); }
 }
 
 /* Phone header: the clock sits on the Target row, at the same height as the controls, not alone on a row of its own. */
@@ -4617,3 +4631,81 @@ body[data-all-machines="1"] #tab-syslog > #logs-panel { display: block; }
 /* The service pills of Device Health: one flex row that wraps with a gap in both directions (inline badges touched when they wrapped). */
 .svc-pills { display: flex; flex-wrap: wrap; gap: 0.35rem 0.4rem; align-items: center; }
 @media (max-width: 700px) { .svc-pills { justify-content: flex-end; } }
+
+/* ==========================================================================
+   Alert rail (>= 1520 px) and folded strip (below)
+   The alerts sit in .noc-shell beside the view. On a wide screen they are a sticky rail at the right, so the view keeps its
+   whole height; below 1520 px they are the strip under the header, folded to one line outside Overview. The content column of the
+   wide layout is never narrower than 1100 px, the width the desktop rules were designed for.
+   ========================================================================== */
+.noc-shell { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+/* Desktop, outside Overview: the strip is a single line until opened (Show alerts); the headline still says how many fire and how bad */
+@media (max-width: 1519px) {
+  body:not([data-active-tab="tab-overview"]) button.btn.alerts-fold-btn { display: inline-flex; }
+  body:not([data-active-tab="tab-overview"]) #alerts-section:has(#alerts-fold-btn[aria-expanded="false"]) :is(.active-alerts-list, .alerts-actions, .alert-history-box, .maintenance-banner) { display: none; }
+  body:not([data-active-tab="tab-overview"]) #alerts-section:has(#alerts-fold-btn[aria-expanded="false"]) { padding-block: 0.45rem; }
+  body:not([data-active-tab="tab-overview"]) #alerts-section .alerts-title { font-size: var(--fs-md); }
+}
+
+@media (min-width: 1520px) {
+  .noc-shell { display: grid; grid-template-columns: minmax(0, 1fr) 23rem; column-gap: 1.25rem; align-items: start; padding-inline: var(--edge); }
+  .noc-shell > .noc-viewport { grid-column: 1; grid-row: 1; padding-inline: 0; min-width: 0; }
+  .noc-shell > #alerts-section {
+    grid-column: 2; grid-row: 1;
+    position: sticky; top: 7.25rem;
+    margin: 1.25rem 0 0;
+    min-height: 0;
+    max-height: calc(100dvh - 8.5rem);
+    overflow-y: auto; overscroll-behavior: contain;
+    padding: 0.85rem 0.9rem;
+  }
+  /* The history table needs the width: while it is open the alerts go back to a full-width banner above the view */
+  .noc-shell:has(#alert-history-box:not(.hidden)) { display: flex; padding-inline: 0; }
+  .noc-shell:has(#alert-history-box:not(.hidden)) > #alerts-section { position: static; max-height: none; margin: 0.85rem var(--edge) 0; padding: 0.75rem 1.15rem; }
+  .noc-shell:has(#alert-history-box:not(.hidden)) > .noc-viewport { padding-inline: var(--edge); }
+
+  /* Header of the rail: title over its freshness, the three actions in a row below */
+  #alerts-section .alerts-banner-header { flex-direction: column; align-items: stretch; gap: 0.6rem; }
+  #alerts-section .alerts-title { font-size: var(--fs-md); line-height: 1.25; }
+  #alerts-section .freshness-meta { display: block; margin: 0.15rem 0 0; }
+  #alerts-section .alerts-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  #alerts-section .active-alerts-list { max-height: none !important; overflow: visible; margin: 0.75rem 0 0; padding-right: 0; }
+
+  /* Cards: stacked, the message first and the actions as a compact grid under it */
+  #alerts-section .alert-item-card { flex-direction: column; align-items: stretch; gap: 0.5rem; padding: 0.6rem 0.7rem; }
+  #alerts-section .alert-item-card .alert-item-left { flex: 0 0 auto; }
+  #alerts-section .alert-item-card .alert-item-left { flex-direction: column; align-items: flex-start; gap: 0.3rem; }
+  #alerts-section .alert-item-time { text-align: left; }
+  #alerts-section .alert-item-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; align-items: stretch; }
+  #alerts-section .alert-item-time { grid-column: 1 / -1; }
+  #alerts-section .alert-item-actions > .btn,
+  #alerts-section select.alert-silence-minutes,
+  #alerts-section .alert-item-actions input.alert-ack-note { width: 100%; min-width: 0; justify-content: center; }
+  #alerts-section .alert-item-actions input.alert-ack-note { grid-column: 1 / -1; order: 9; }
+  #alerts-section .alert-item-actions .alert-silenced-badge { grid-column: 1 / -1; }
+}
+
+/* Alert groups (four or more alerts): one folded block per machine, worst first. The state is in the words ("2 alerts · 1 critical"),
+   the dot only repeats it. */
+.alert-group { border: 1px solid var(--border-default); border-radius: var(--radius-sm); background: var(--bg-surface); }
+.alert-group > summary {
+  display: flex; align-items: center; gap: 0.55rem;
+  padding: 0.45rem 0.7rem; min-height: 2rem;
+  cursor: pointer; list-style: none;
+}
+.alert-group > summary::-webkit-details-marker { display: none; }
+.alert-group > summary::before { content: "\25B8"; color: var(--text-muted); line-height: 1; }
+.alert-group[open] > summary::before { rotate: 90deg; }
+.alert-group > summary:hover { background: var(--bg-hover); }
+.alert-group > summary:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
+.alert-group-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--color-warn); }
+.alert-group.has-critical .alert-group-dot { background: var(--color-danger); }
+.alert-group-name { font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--text-strong); }
+.alert-group-count { margin-left: auto; font-size: var(--fs-xs); color: var(--text-muted); }
+.alert-group-body { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem; border-top: 1px solid var(--border-default); }
+
+/* Device pills that need attention say it in words, in the colour of the state (the dot repeats it) */
+.avail-state { text-box: trim-both cap alphabetic; line-height: 1; font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+.avail-pill.avail-down .avail-state { color: var(--color-danger); }
+.avail-pill.avail-stale .avail-state { color: var(--color-warn); }

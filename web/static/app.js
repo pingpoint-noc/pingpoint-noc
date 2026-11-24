@@ -209,7 +209,16 @@ function initTheme() {
     if (document.documentElement.getAttribute("data-theme") === "light") {
       next = "dark";
     }
+    // No colour transitions while the palette swaps: background and text would otherwise cross mid-fade
+    // (light panel with light text for about a second).
+    var root = document.documentElement;
+    root.classList.add("theme-switching");
     applyTheme(next);
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(function () {
+        root.classList.remove("theme-switching");
+      });
+    });
     try {
       localStorage.setItem("mini-noc-theme", next);
     } catch (e) {
@@ -1501,6 +1510,79 @@ function createAckedGroup() {
   return group;
 }
 
+// From four unacknowledged alerts on, the ones of the same machine share a folded group: "DEMO-NAS: 3 alerts, 1 critical".
+// A machine with a single alert keeps its plain card (the card already names the machine). Which groups start open is decided
+// once, when the machine is first seen, and then kept, as with the guidance folds (K128): open if it has anything critical or if
+// there are few alerts in all (nothing is hidden by default unless the list is long and this machine only has warnings).
+var ALERT_GROUP_MIN_TOTAL = 4;
+var ALERT_GROUP_OPEN_MAX_TOTAL = 12;
+
+function createAlertGroup(device, cards, criticals, total) {
+  STATE.alertGroupOpen = STATE.alertGroupOpen || {};
+  if (!(device in STATE.alertGroupOpen)) {
+    STATE.alertGroupOpen[device] = criticals > 0 || total <= ALERT_GROUP_OPEN_MAX_TOTAL;
+  }
+  var group = document.createElement("details");
+  group.className = "alert-group" + (criticals > 0 ? " has-critical" : "");
+  group.setAttribute("data-device", device);
+  group.open = STATE.alertGroupOpen[device];
+  var label = cards.length + " alerts" + (criticals > 0 ? " · " + criticals + " critical" : "");
+  group.innerHTML = "<summary><span class='alert-group-dot' aria-hidden='true'></span><strong class='alert-group-name'>" +
+    escapeHtml(device) + "</strong><span class='alert-group-count'>" + escapeHtml(label) + "</span></summary>";
+  var body = document.createElement("div");
+  body.className = "alert-group-body";
+  var i = 0;
+  for (i = 0; i < cards.length; i += 1) {
+    body.appendChild(cards[i].card);
+  }
+  group.appendChild(body);
+  group.addEventListener("toggle", function (e) {
+    STATE.alertGroupOpen[e.currentTarget.getAttribute("data-device")] = e.currentTarget.open;
+  });
+  return group;
+}
+
+// pending: [{ card, device, critical }] in the order the API gave them (worst first).
+function flushAlertCards(holder, pending, before) {
+  var i = 0;
+  if (pending.length < ALERT_GROUP_MIN_TOTAL) {
+    for (i = 0; i < pending.length; i += 1) {
+      holder.insertBefore(pending[i].card, before);
+    }
+    return;
+  }
+  var byDevice = {};
+  var order = [];
+  for (i = 0; i < pending.length; i += 1) {
+    var key = pending[i].device;
+    if (!byDevice[key]) {
+      byDevice[key] = { device: key, cards: [], criticals: 0, first: order.length };
+      order.push(byDevice[key]);
+    }
+    byDevice[key].cards.push(pending[i]);
+    if (pending[i].critical) {
+      byDevice[key].criticals += 1;
+    }
+  }
+  // Machines with something critical first, then the busiest, then the order the API gave
+  order.sort(function (a, b) {
+    if ((b.criticals > 0) !== (a.criticals > 0)) {
+      return b.criticals > 0 ? 1 : -1;
+    }
+    if (b.cards.length !== a.cards.length) {
+      return b.cards.length - a.cards.length;
+    }
+    return a.first - b.first;
+  });
+  for (i = 0; i < order.length; i += 1) {
+    if (order[i].cards.length < 2) {
+      holder.insertBefore(order[i].cards[0].card, before);
+    } else {
+      holder.insertBefore(createAlertGroup(order[i].device, order[i].cards, order[i].criticals, pending.length), before);
+    }
+  }
+}
+
 // "3 FIRING: 1 CRITICAL, 2 WARNING, 1 ACKNOWLEDGED". The total always counts every firing alert (an acknowledged
 // one is still a problem); the parts say how many are critical and how many somebody already has.
 // "1 critical", "2 warnings" or "1 critical · 2 warnings": every kind that is firing is named, none is hidden in a total
@@ -1546,6 +1628,48 @@ function firingBreakdown(active) {
     parts.push(acked + " ACKNOWLEDGED");
   }
   return active.length + " FIRING: " + parts.join(", ");
+}
+
+// Screen readers: say it when an alert appears or resolves, not on every refresh. The first load says nothing (the badge,
+// the title and the headline already carry the state); later loads compare with the previous list.
+function announceAlertChanges(active) {
+  var now = {};
+  var i = 0;
+  for (i = 0; i < active.length; i += 1) {
+    var al = active[i];
+    now[al.rule_id + "|" + al.target + "|" + al.device_id + "|" + al.fired_utc] = al;
+  }
+  var prev = STATE.announcedAlerts;
+  STATE.announcedAlerts = now;
+  var live = document.getElementById("alerts-live");
+  if (!prev || !live) {
+    return;
+  }
+  var added = [];
+  var gone = 0;
+  var key = "";
+  for (key in now) {
+    if (Object.prototype.hasOwnProperty.call(now, key) && !(key in prev)) {
+      added.push(now[key]);
+    }
+  }
+  for (key in prev) {
+    if (Object.prototype.hasOwnProperty.call(prev, key) && !(key in now)) {
+      gone += 1;
+    }
+  }
+  var parts = [];
+  if (added.length === 1) {
+    parts.push("New " + String(added[0].severity).toLowerCase() + " alert: " + added[0].rule_id + " on " + added[0].target);
+  } else if (added.length > 1) {
+    parts.push(added.length + " new alerts");
+  }
+  if (gone > 0) {
+    parts.push(gone + (gone === 1 ? " alert" : " alerts") + " resolved");
+  }
+  if (parts.length > 0) {
+    live.textContent = parts.join(". ");
+  }
 }
 
 // 1. ALERTS
@@ -1627,12 +1751,14 @@ async function loadAlerts() {
     }
     var listHolder = null;
     var ackedGroup = null;
+    var pendingCards = [];
     if (listEl) {
       listHolder = beginRows(listEl);
     }
 
     renderMaintenanceBanner(data.maintenance);
     STATE.cacheActiveAlerts = data.active || [];
+    announceAlertChanges(data.active || []);
     notifyFiringChange(data.active_count);
     updateWelcomeStatus(data);
 
@@ -1755,9 +1881,12 @@ async function loadAlerts() {
             ackedGroup.appendChild(card);
             ackedGroup.querySelector(".alerts-acked-count").textContent = String(ackedGroup.querySelectorAll(".alert-item-card").length);
           } else {
-            listHolder.insertBefore(card, ackedGroup);
+            pendingCards.push({ card: card, device: al.device_id, critical: isCritical });
           }
         }
+      }
+      if (listHolder) {
+        flushAlertCards(listHolder, pendingCards, ackedGroup);
       }
     } else if (data.engine && data.engine.status !== "ok") {
       // Nothing firing is not good news when nobody is evaluating the rules.
@@ -10500,6 +10629,8 @@ function renderAvailability(devices) {
     return;
   }
   var stripHolder = beginRows(strip);
+  var pills = [];
+  var PILL_RANK = { down: 0, stale: 1, indeterminate: 2, ok: 3 };
   var okCount = 0;
   var attention = 0;
   var i = 0;
@@ -10548,6 +10679,14 @@ function renderAvailability(devices) {
     hidden.textContent = ", " + state;
     pill.appendChild(dot);
     pill.appendChild(label);
+    if (state !== "ok") {
+      // The state in words, next to the name (the screen-reader text below says the same)
+      var word = document.createElement("span");
+      word.className = "avail-state";
+      word.setAttribute("aria-hidden", "true");
+      word.textContent = state === "indeterminate" ? "probing" : state;
+      pill.appendChild(word);
+    }
     pill.appendChild(hidden);
     pill.addEventListener("click", function (ev) {
       var select = document.getElementById("device-select");
@@ -10556,7 +10695,14 @@ function renderAvailability(devices) {
         select.dispatchEvent(new Event("change"));
       }
     });
-    stripHolder.appendChild(pill);
+    pills.push({ el: pill, rank: PILL_RANK[state], pos: i });
+  }
+  // What needs somebody comes first (down, stale, probing), then the rest in the inventory order
+  pills.sort(function (a, b) {
+    return a.rank - b.rank || a.pos - b.pos;
+  });
+  for (i = 0; i < pills.length; i += 1) {
+    stripHolder.appendChild(pills[i].el);
   }
   commitRows(strip, stripHolder);
   STATE.devicesAttention = attention;

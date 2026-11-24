@@ -52,7 +52,10 @@
   <!-- Top Navigation Header -->
 {% include "partials/header_nav.html" %}
 
-  <!-- Main Multi-Tab Viewport -->
+  <!-- Shell: alerts (a rail on wide screens, a strip above the view otherwise) and the Multi-Tab Viewport -->
+  <div class="noc-shell">
+{% include "partials/alerts_banner.html" %}
+
   <main class="noc-viewport" id="main-content" tabindex="-1">
     <h1 class="visually-hidden">PingPoint NOC operations dashboard</h1>
 {% include "partials/tab_overview.html" %}
@@ -64,6 +67,7 @@
 {% include "partials/tab_health.html" %}
 {% include "partials/tab_settings.html" %}
   </main>
+  </div>
 
 {% include "partials/modals.html" %}
 

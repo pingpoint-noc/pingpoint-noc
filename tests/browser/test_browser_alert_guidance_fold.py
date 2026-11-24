@@ -18,6 +18,9 @@ class AlertGuidanceFoldTest(BrowserTestCase):
         page.route("**/api/alerts", handler)
 
     def guidance_open(self, page):
+        # Outside Overview the alert strip is folded to its headline: open it to reach the cards
+        if page.is_visible("#alerts-fold-btn") and page.get_attribute("#alerts-fold-btn", "aria-expanded") == "false":
+            page.click("#alerts-fold-btn")
         page.wait_for_selector("#active-alerts-list .alert-item-card details.alert-item-guidance")
         return page.evaluate("document.querySelector('#active-alerts-list details.alert-item-guidance').open")
 

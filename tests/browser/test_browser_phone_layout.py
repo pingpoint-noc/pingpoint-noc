@@ -82,7 +82,7 @@ class PhoneLayoutTest(BrowserTestCase):
             self.assertTrue(shown(page, fold), fold)
             self.assertEqual(button.get_attribute("aria-expanded"), "true", fold)
 
-    def test_a_desktop_is_unchanged(self):
+    def test_a_desktop_keeps_the_overview_and_folds_the_alert_strip_elsewhere(self):
         context = self.browser.new_context(viewport={"width": 1440, "height": 900})
         self.addCleanup(context.close)
         page = context.new_page()
@@ -97,6 +97,10 @@ class PhoneLayoutTest(BrowserTestCase):
         self.assertTrue(shown(page, "overview-logs-list"))
         page.keyboard.press("5")
         page.wait_for_function("document.getElementById('tab-syslog').classList.contains('active')")
+        # Outside Overview the strip is its headline until opened ("Show alerts"); the headline still says how many fire
+        self.assertTrue(page.is_visible("#alerts-fold-btn"))
+        self.assertFalse(shown(page, "active-alerts-list"))
+        page.click("#alerts-fold-btn")
         self.assertTrue(shown(page, "active-alerts-list"))
 
 

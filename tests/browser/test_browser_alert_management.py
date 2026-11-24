@@ -74,7 +74,7 @@ class AcknowledgeTest(AlertManagementBase):
         # It leaves the main list for the folded "Acknowledged" group; the group is closed until opened.
         group = page.locator(".alerts-acked")
         group.wait_for()
-        self.assertEqual(page.locator("#active-alerts-list > .alert-item-card", has_text="if:77").count(), 0)
+        self.assertEqual(page.locator("#active-alerts-list .alert-item-card:not(.alerts-acked .alert-item-card)", has_text="if:77").count(), 0)
         self.assertEqual(group.locator(".alerts-acked-count").inner_text(), "1")
         self.assertFalse(group.evaluate("el => el.open"))
         group.locator("> summary").click()
@@ -89,7 +89,7 @@ class AcknowledgeTest(AlertManagementBase):
         self.card(page).locator(".alert-unack-btn").click()
         page.wait_for_function("document.querySelectorAll('.alert-item-ack').length === 0")
         # Back in the main list, and the empty group is gone.
-        self.assertEqual(page.locator("#active-alerts-list > .alert-item-card", has_text="if:77").locator(".alert-ack-btn").count(), 1)
+        self.assertEqual(page.locator("#active-alerts-list .alert-item-card:not(.alerts-acked .alert-item-card)", has_text="if:77").locator(".alert-ack-btn").count(), 1)
         self.assertEqual(page.locator(".alerts-acked").count(), 0)
 
     def test_enter_in_the_note_field_acknowledges(self):

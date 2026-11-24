@@ -41,6 +41,15 @@ Las siete pestañas van en una fila desde 1101 px de ancho. Desde 1100 px hacia 
 actual y abre la lista debajo (sin scroll lateral y sin ocultar ninguna vista; Escape o un clic fuera la cierran); nunca ensanchan la
 página. El logo y el nombre son un enlace a inicio. Primer elemento enfocable: «Skip to content».
 
+## Alertas: carril, franja y grupos (24-11)
+
+- **Dónde viven.** `partials/alerts_banner.html` va dentro de `.noc-shell`, junto a `<main>`. Desde **1520 px** es un **carril fijo a la derecha** (23 rem, con scroll propio) en todas las vistas: la vista conserva todo su alto y nunca es más estrecha de ~1100 px, el ancho para el que se diseñó el escritorio. Con el historial abierto, el aviso vuelve a ser una franja a todo el ancho (la tabla necesita sitio). Por debajo de 1520 px es la franja bajo la cabecera; **fuera de Overview está plegada a su titular** («Show alerts» la abre; el titular dice cuántas y cuán graves).
+- **Grupos por equipo.** Con 4 o más alertas sin reconocer, las de un mismo equipo (2 o más) van en un `<details>` con «N alerts · M critical», las críticas primero. Un equipo con una sola alerta mantiene su tarjeta. Los grupos empiezan abiertos salvo en listas de más de 12 alertas sin críticas; la elección se recuerda.
+- **Lectores de pantalla.** La sección ya no es `aria-live`: `#alerts-live` anuncia solo alertas nuevas o resueltas (la primera carga no dice nada).
+- **Pestañas.** Un filete separa vigilar (Overview, Topology), investigar (Bandwidth … Incident Timeline) y gestionar (Health, Settings) en la barra de una fila; el orden y los atajos 1-8 no cambian. Refresh es un botón secundario: el acento no compite con el rojo de estado.
+- **Píldoras de equipo.** Primero las que piden atención (down, stale, probing), con el estado también en texto.
+- **Cambio de tema.** La clase temporal `theme-switching` anula las transiciones durante el cambio, para que fondo y texto no se crucen a medio fundido.
+
 ## Tipografía
 
 Fuentes del sistema (`-apple-system`, `Segoe UI`, `Roboto`…) y monoespaciada del sistema para datos. Sin fuentes remotas.
