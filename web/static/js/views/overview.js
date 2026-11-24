@@ -244,6 +244,7 @@ async function loadOverviewAndDevice() {
     }
 
     applyAllMachinesUi();
+    loadPulse();
     if (!STATE.deviceId) {
       return;
     }

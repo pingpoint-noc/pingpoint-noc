@@ -110,6 +110,22 @@ class AlertRailTest(BrowserTestCase):
         page.wait_for_function("!document.documentElement.classList.contains('theme-switching')")
         self.assertNotEqual(page.evaluate("document.documentElement.getAttribute('data-theme')"), before)
 
+    def test_the_rail_card_controls_line_up_with_the_text_of_the_card(self):
+        page = self.page_at(1680)
+        page.wait_for_selector("#active-alerts-list .alert-item-card")
+        rows = page.evaluate(
+            """() => [...document.querySelectorAll('#alerts-section .alert-item-card')].map(card => {
+                const c = card.getBoundingClientRect();
+                const a = card.querySelector('.alert-item-actions').getBoundingClientRect();
+                const t = card.querySelector('.alert-item-left').getBoundingClientRect();
+                return { left: a.left - c.left, right: c.right - a.right, text: t.left - c.left };
+            })"""
+        )
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertLess(abs(row["left"] - row["right"]), 2, "controls off-centre in the card: %r" % row)
+            self.assertLess(abs(row["left"] - row["text"]), 2, "controls not aligned with the text: %r" % row)
+
     def test_screen_readers_hear_only_alert_changes(self):
         page = self.page_at(1400)
         state = {"drop": False}

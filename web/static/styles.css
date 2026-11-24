@@ -2387,9 +2387,10 @@ tr.if-row.selected-row { background-color: var(--bg-active); }
 }
 /* The greeting and the one-sentence status share a line; the tips button sits at the far end. */
 .welcome-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-.welcome-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.2rem 0.9rem; min-width: 0; }
+.welcome-line { display: flex; align-items: baseline; flex: 1 1 24rem; flex-wrap: wrap; gap: 0.2rem 0.9rem; min-width: 0; }
 .welcome-title { font-size: var(--fs-xl); letter-spacing: -0.01em; }
-.welcome-status { color: var(--text-muted); max-width: 70ch; }
+/* One sentence beside the greeting: it takes the free width of the row and only wraps when the row is full (a 70ch cap broke it in two with half the line empty) */
+.welcome-status { color: var(--text-muted); flex: 1 1 18rem; min-width: 0; }
 .welcome-status.firing { color: var(--text-danger-soft); }
 .welcome-ask { font-weight: 600; margin-bottom: 0.5rem; }
 .welcome-tasks { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -4677,7 +4678,7 @@ body[data-all-machines="1"] #tab-syslog > #logs-panel { display: block; }
   #alerts-section .alert-item-card .alert-item-left { flex: 0 0 auto; }
   #alerts-section .alert-item-card .alert-item-left { flex-direction: column; align-items: flex-start; gap: 0.3rem; }
   #alerts-section .alert-item-time { text-align: left; }
-  #alerts-section .alert-item-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; align-items: stretch; }
+  #alerts-section .alert-item-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; align-items: stretch; margin-left: 0; width: 100%; }
   #alerts-section .alert-item-time { grid-column: 1 / -1; }
   #alerts-section .alert-item-actions > .btn,
   #alerts-section select.alert-silence-minutes,
@@ -4709,3 +4710,56 @@ body[data-all-machines="1"] #tab-syslog > #logs-panel { display: block; }
 .avail-state { text-box: trim-both cap alphabetic; line-height: 1; font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
 .avail-pill.avail-down .avail-state { color: var(--color-danger); }
 .avail-pill.avail-stale .avail-state { color: var(--color-warn); }
+
+/* ==========================================================================
+   Machine Pulse (Overview): a row per machine, a cell per slice of the window.
+   State is never only a colour: ok is a short bar, a warning a taller one, critical and down are full height (down is hatched),
+   no data is a dashed hairline.
+   ========================================================================== */
+.pulse-panel { margin-top: 1rem; --pulse-n: 60; } /* the script sets the real number of slices on each row */
+.pulse-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; list-style: none; margin: 0 0 0.7rem; padding: 0; font-size: var(--fs-xs); color: var(--text-muted); }
+.pulse-legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.pulse-key { display: inline-block; width: 0.75rem; height: 1.1rem; }
+.pulse-board { display: flex; flex-direction: column; gap: 3px; }
+.pulse-row { display: grid; grid-template-columns: minmax(7rem, 11rem) repeat(var(--pulse-n, 60), minmax(0, 1fr)) 3.5rem; column-gap: 2px; align-items: stretch; }
+.pulse-head { display: flex; align-items: center; min-width: 0; padding-right: 0.5rem; }
+.pulse-name {
+  min-width: 0; max-width: 100%; padding: 0.15rem 0.3rem; border: 0; background: transparent; color: var(--text-main);
+  font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  border-radius: var(--radius-sm);
+}
+.pulse-name:hover { background: var(--bg-hover); color: var(--text-strong); }
+.pulse-name:focus-visible, .pulse-cell:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
+.pulse-cell, .pulse-key { position: relative; display: flex; align-items: flex-end; min-height: 1.5rem; }
+.pulse-cell { cursor: pointer; }
+.pulse-cell > span, .pulse-key > span { display: block; width: 100%; border-radius: 1px; }
+.pulse-cell:hover { background: var(--bg-hover); }
+.pulse-c-o > span { height: 38%; background: var(--color-ok); }
+.pulse-c-w > span { height: 68%; background: var(--color-warn); }
+.pulse-c-c > span { height: 100%; background: var(--color-danger); }
+.pulse-c-d > span {
+  height: 100%;
+  background: repeating-linear-gradient(135deg, var(--color-danger) 0 3px, transparent 3px 6px);
+  outline: 1px solid var(--color-danger); outline-offset: -1px;
+}
+.pulse-c-n > span { height: 0; border-top: 1px dashed var(--text-dim); align-self: center; }
+/* In the legend the swatches sit on the text's centre line (in the board the bars hang from the bottom: their height is the state) */
+.pulse-key { align-items: center; }
+.pulse-now { align-self: center; padding-left: 0.5rem; font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-ok); }
+.pulse-now-down { color: var(--color-danger); }
+.pulse-now-unknown { color: var(--text-muted); }
+.pulse-axis { display: grid; grid-template-columns: minmax(7rem, 11rem) 1fr 1fr 3.5rem; column-gap: 2px; margin-top: 0.25rem; font-size: var(--fs-2xs); color: var(--text-dim); font-family: var(--font-mono); }
+.pulse-axis-from { grid-column: 2; text-align: left; }
+.pulse-axis-now { grid-column: 3; text-align: right; }
+.pulse-empty { margin: 0; color: var(--text-muted); font-size: var(--fs-sm); }
+/* Phones: a cell never gets narrower than a finger-sized 10 px; the board scrolls sideways inside its box (the page does not),
+   with the machine name pinned at the left, and the "now" word gives way to the name column */
+@media (max-width: 700px) {
+  .pulse-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+  .pulse-board, .pulse-axis { min-width: calc(5.5rem + var(--pulse-n, 60) * 10px); }
+  .pulse-row { grid-template-columns: 5.5rem repeat(var(--pulse-n, 60), minmax(10px, 1fr)); }
+  .pulse-head { position: sticky; left: 0; z-index: 1; background: var(--bg-surface); }
+  .pulse-now { display: none; }
+  .pulse-axis { grid-template-columns: 5.5rem 1fr 1fr; }
+  .pulse-cell { min-height: 1.75rem; }
+}

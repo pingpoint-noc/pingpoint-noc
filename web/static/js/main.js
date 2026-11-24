@@ -308,6 +308,7 @@ function initDashboard() {
   initSettings();
   initAuthBox();
   initWelcome();
+  initPulse();
   initNavMenu();
   initScrollHints();
   initTopologyControls();

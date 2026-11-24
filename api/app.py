@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 import scenario
-from api import __version__, auth, availability, config_changes, flowstore, services, setup
+from api import __version__, auth, availability, config_changes, flowstore, pulse, services, setup
 from api.netguard import client_host, require_local_for_bootstrap
 from alerts import digest, engine
 from alerts.notify import (
@@ -1174,6 +1174,13 @@ def create_app(db_path, clock=utc_now):
             proposals = []
         group = build_notifiers(repo.get_settings(), os.environ)
         return setup.status(repo, clock(), proposals=proposals, destinations=group.names() if group is not None else [])
+
+    @app.get("/api/fleet/pulse")
+    def fleet_pulse(range: str = "1h"):
+        try:
+            return pulse.get_fleet_pulse(repo, clock(), range)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
     @app.get("/api/resources/fleet")
     def fleet_resources(range: str = "24h"):

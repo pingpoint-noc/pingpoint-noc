@@ -493,6 +493,31 @@
           </div>
         </div>
       </div>
+
+      <!-- Pulse: every machine over the window, one cell per slice (api/pulse.py) -->
+      <section id="pulse-panel" class="panel pulse-panel" aria-labelledby="pulse-title">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 id="pulse-title">Machine Pulse</h3>
+            <span id="pulse-subtitle" class="panel-subtitle">One row per machine, one cell per slice of the window. Open a cell to see that moment on the Incident Timeline.</span>
+          </div>
+          <div class="panel-actions">
+            <span id="pulse-freshness" class="freshness-badge">Loading...</span>
+          </div>
+        </div>
+        <ul class="pulse-legend" aria-label="Legend">
+          <li><span class="pulse-key pulse-c-o" aria-hidden="true"><span></span></span>ok</li>
+          <li><span class="pulse-key pulse-c-w" aria-hidden="true"><span></span></span>warning alert</li>
+          <li><span class="pulse-key pulse-c-c" aria-hidden="true"><span></span></span>critical alert</li>
+          <li><span class="pulse-key pulse-c-d" aria-hidden="true"><span></span></span>down (no sign of life past the limit)</li>
+          <li><span class="pulse-key pulse-c-n" aria-hidden="true"><span></span></span>no data</li>
+        </ul>
+        <div class="pulse-scroll">
+          <div id="pulse-board" class="pulse-board" role="grid" aria-labelledby="pulse-title"></div>
+          <div id="pulse-axis" class="pulse-axis hidden" aria-hidden="true"><span class="pulse-axis-from"></span><span class="pulse-axis-now">now</span></div>
+        </div>
+        <p id="pulse-empty" class="pulse-empty hidden">No machines are monitored yet.</p>
+      </section>
     </div>
 
     <!-- ============================================================== -->
