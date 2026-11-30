@@ -875,6 +875,11 @@ async function loadDeviceTuning(keepMessage) {
     if (guestSelect) {
       guestSelect.value = view.overrides.guest_override || "";
     }
+    var webUrls = document.getElementById("tune-web-urls");
+    if (webUrls) {
+      webUrls.value = view.overrides.web_urls || "";
+      renderWebSuggestions(view.web_urls_suggested || [], webUrls);
+    }
     var detected = document.getElementById("tune-guest-detected");
     var virt = view.detected && view.detected.virt;
     if (detected && virt) {
@@ -893,6 +898,34 @@ async function loadDeviceTuning(keepMessage) {
   }
 }
 
+// Addresses the server thinks are worth a link (never saved on their own): a click adds the line to the field.
+function renderWebSuggestions(suggestions, field) {
+  var box = document.getElementById("tune-web-suggestions");
+  if (!box) {
+    return;
+  }
+  box.innerHTML = "";
+  var shown = 0;
+  suggestions.forEach(function (item) {
+    var line = item.label + "|" + item.url;
+    if (field.value.indexOf(item.url) !== -1) {
+      return;  // already there
+    }
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn-secondary btn-small";
+    button.textContent = "Add " + item.label + " (" + item.url + ")";
+    button.addEventListener("click", function () {
+      field.value = (field.value.trim() ? field.value.trim() + "\n" : "") + line;
+      button.remove();
+      box.classList.toggle("hidden", box.children.length === 0);
+    });
+    box.appendChild(button);
+    shown += 1;
+  });
+  box.classList.toggle("hidden", shown === 0);
+}
+
 async function saveDeviceTuning() {
   var select = document.getElementById("tune-device");
   var latency = document.getElementById("tune-icmp-latency");
@@ -907,7 +940,8 @@ async function saveDeviceTuning() {
     ignored_interfaces: ignored.value.trim(),
     bw_threshold_bps: bwLimit ? bwLimit.value.trim() : "",
     syslog_burst_ignore: syslogIgnoreField ? syslogIgnoreField.value.trim() : "",
-    guest_override: document.getElementById("tune-guest") ? document.getElementById("tune-guest").value : ""
+    guest_override: document.getElementById("tune-guest") ? document.getElementById("tune-guest").value : "",
+    web_urls: document.getElementById("tune-web-urls") ? document.getElementById("tune-web-urls").value.trim() : ""
   };
   try {
     await sendSettingsRequest("PUT", "/api/devices/" + encodeURIComponent(select.value) + "/settings", payload);

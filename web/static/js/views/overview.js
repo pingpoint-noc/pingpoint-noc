@@ -303,6 +303,8 @@ async function loadOverviewAndDevice() {
     }
     syncNavMenu();
 
+    renderWebLinks(document.getElementById("target-web-links"), detail.web_urls);
+
     var targetSecTag = document.getElementById("target-section-tag");
     var targetSecDesc = document.getElementById("target-section-desc");
     if (targetSecTag) {

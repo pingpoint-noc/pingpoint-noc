@@ -3918,7 +3918,17 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
   padding: 1rem 1.25rem;
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-card);
+  display: grid;
+  gap: 0.6rem;
 }
+
+/* Links to a machine's own web interface: the label opens it here, the arrow in a new tab (joined like one control). */
+.web-links { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.web-link { display: inline-flex; }
+.web-link .web-link-open { border-top-right-radius: 0; border-bottom-right-radius: 0; text-decoration: none; }
+.web-link .web-link-tab { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; text-decoration: none; }
+.web-link a { min-height: 2rem; display: inline-flex; align-items: center; }
+@media (max-width: 700px) { .web-link a { min-height: 40px; } }
 
 
 .topo-node.node-dimmed {

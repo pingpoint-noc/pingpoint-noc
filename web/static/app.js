@@ -660,6 +660,47 @@ function explainP95Reason(stats) {
 }
 // --- END: formatters.js ---
 
+// --- BEGIN: components/web_links.js ---
+// ==========================================================================
+// Links to a machine's own web interface (Proxmox :8006, a router page, Home Assistant...). Each link has two buttons:
+// the label opens it in this tab, the arrow in a new one. They are plain anchors, so middle click, copy link and the
+// installed app's own handling of outside addresses all work. The server only stores http(s) addresses; the page
+// checks again before it writes one into the DOM.
+// ==========================================================================
+
+function webLinksHtml(links) {
+  var html = "";
+  var i = 0;
+  if (!Array.isArray(links)) {
+    return html;
+  }
+  for (i = 0; i < links.length; i += 1) {
+    var link = links[i];
+    if (!link || typeof link.url !== "string" || !/^https?:\/\//i.test(link.url)) {
+      continue;
+    }
+    var label = escapeHtml(link.label || "Web UI");
+    var href = escapeHtml(link.url);
+    html += "<span class='web-link'>" +
+      "<a class='btn btn-secondary btn-small web-link-open' href='" + href + "' rel='noopener noreferrer'>" + label + "</a>" +
+      "<a class='btn btn-secondary btn-small web-link-tab' href='" + href + "' target='_blank' rel='noopener noreferrer'" +
+      " title='Open " + label + " in a new tab' aria-label='Open " + label + " in a new tab'>&#8599;</a>" +
+      "</span>";
+  }
+  return html;
+}
+
+// Fills (and shows or hides) a container with the links of one machine.
+function renderWebLinks(container, links) {
+  if (!container) {
+    return;
+  }
+  var html = webLinksHtml(links);
+  container.innerHTML = html;
+  container.classList.toggle("hidden", html === "");
+}
+// --- END: components/web_links.js ---
+
 // --- BEGIN: components/charts.js ---
 // ==========================================================================
 // High-Resolution Interactive Canvas Chart Engine
@@ -2336,6 +2377,8 @@ async function loadOverviewAndDevice() {
       bwJump.textContent = navBwLabel.textContent + " →";
     }
     syncNavMenu();
+
+    renderWebLinks(document.getElementById("target-web-links"), detail.web_urls);
 
     var targetSecTag = document.getElementById("target-section-tag");
     var targetSecDesc = document.getElementById("target-section-desc");
@@ -4173,6 +4216,8 @@ function selectTopologyNode(nodeId) {
       alertsList.innerHTML = aHtml;
     }
   }
+
+  renderWebLinks(document.getElementById("drawer-web-links"), node.web_urls);
 
   // Inspect in Overview Button
   if (viewOverviewBtn) {
@@ -9888,6 +9933,11 @@ async function loadDeviceTuning(keepMessage) {
     if (guestSelect) {
       guestSelect.value = view.overrides.guest_override || "";
     }
+    var webUrls = document.getElementById("tune-web-urls");
+    if (webUrls) {
+      webUrls.value = view.overrides.web_urls || "";
+      renderWebSuggestions(view.web_urls_suggested || [], webUrls);
+    }
     var detected = document.getElementById("tune-guest-detected");
     var virt = view.detected && view.detected.virt;
     if (detected && virt) {
@@ -9906,6 +9956,34 @@ async function loadDeviceTuning(keepMessage) {
   }
 }
 
+// Addresses the server thinks are worth a link (never saved on their own): a click adds the line to the field.
+function renderWebSuggestions(suggestions, field) {
+  var box = document.getElementById("tune-web-suggestions");
+  if (!box) {
+    return;
+  }
+  box.innerHTML = "";
+  var shown = 0;
+  suggestions.forEach(function (item) {
+    var line = item.label + "|" + item.url;
+    if (field.value.indexOf(item.url) !== -1) {
+      return;  // already there
+    }
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn-secondary btn-small";
+    button.textContent = "Add " + item.label + " (" + item.url + ")";
+    button.addEventListener("click", function () {
+      field.value = (field.value.trim() ? field.value.trim() + "\n" : "") + line;
+      button.remove();
+      box.classList.toggle("hidden", box.children.length === 0);
+    });
+    box.appendChild(button);
+    shown += 1;
+  });
+  box.classList.toggle("hidden", shown === 0);
+}
+
 async function saveDeviceTuning() {
   var select = document.getElementById("tune-device");
   var latency = document.getElementById("tune-icmp-latency");
@@ -9920,7 +9998,8 @@ async function saveDeviceTuning() {
     ignored_interfaces: ignored.value.trim(),
     bw_threshold_bps: bwLimit ? bwLimit.value.trim() : "",
     syslog_burst_ignore: syslogIgnoreField ? syslogIgnoreField.value.trim() : "",
-    guest_override: document.getElementById("tune-guest") ? document.getElementById("tune-guest").value : ""
+    guest_override: document.getElementById("tune-guest") ? document.getElementById("tune-guest").value : "",
+    web_urls: document.getElementById("tune-web-urls") ? document.getElementById("tune-web-urls").value.trim() : ""
   };
   try {
     await sendSettingsRequest("PUT", "/api/devices/" + encodeURIComponent(select.value) + "/settings", payload);

@@ -10,6 +10,7 @@ MODULES = [
     "state.js",
     "components/theme.js",
     "formatters.js",
+    "components/web_links.js",
     "components/charts.js",
     "views/alerts.js",
     "views/overview.js",

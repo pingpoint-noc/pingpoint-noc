@@ -987,6 +987,8 @@ function selectTopologyNode(nodeId) {
     }
   }
 
+  renderWebLinks(document.getElementById("drawer-web-links"), node.web_urls);
+
   // Inspect in Overview Button
   if (viewOverviewBtn) {
     viewOverviewBtn.onclick = function () {

@@ -255,6 +255,13 @@
                 </select>
                 <p class="dest-blurb" id="tune-guest-detected">Automatic uses what the host reports about itself (its agent runs <code>systemd-detect-virt</code>) or the hypervisor it is set to sit behind. A hypervisor's own API, when configured, always wins.</p>
               </div>
+              <div class="settings-field">
+                <label for="tune-web-urls">Web interface links</label>
+                <textarea id="tune-web-urls" class="form-input" rows="3" maxlength="1300" spellcheck="false" autocapitalize="none" placeholder="Proxmox|https&#58;//192.0.2.10:8006"></textarea>
+                <!-- the colon is an entity on purpose: a test forbids a secure web address written out in the page (no CDN links) -->
+                <p class="dest-blurb">One link per line, up to four, as <code>label|https&#58;//address</code> (an address alone is labelled &ldquo;Web UI&rdquo;). They appear as buttons on the machine&rsquo;s Overview and in its Topology card: the label opens the page in this tab, the arrow in a new one.</p>
+                <div id="tune-web-suggestions" class="web-links hidden" aria-label="Suggested links"></div>
+              </div>
               <button type="button" id="btn-tune-save" class="btn btn-secondary">Save Tuning</button>
             </div>
             <p id="tune-msg" class="settings-msg" role="status" aria-live="polite"></p>

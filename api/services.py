@@ -13,6 +13,7 @@ import ipaddress
 import json
 import re
 import time
+from urllib.parse import urlsplit
 
 import scenario
 from api import capacity
@@ -416,6 +417,7 @@ def get_device_detail(repo, device_id, now_ts, p95_range="1h"):
         return None
     collectors = collector_views(repo, device_id, now_ts)
     detail = device_summary(device, collectors, now_ts)
+    detail["web_urls"] = parse_web_urls(repo.get_device_settings(device_id).get("web_urls", ""))
 
     raw_interfaces = repo.get_device_interfaces(device_id)
     latest_poll_utc = None
@@ -2540,12 +2542,111 @@ def validate_dependency(repo, device_id, parent_id):
     return parent_id
 
 
-DEVICE_SETTING_KEYS = ("icmp_latency_ms", "ignored_interfaces", "bw_threshold_bps", "syslog_burst_ignore", "guest_override")
+DEVICE_SETTING_KEYS = (
+    "icmp_latency_ms", "ignored_interfaces", "bw_threshold_bps", "syslog_burst_ignore", "guest_override", "web_urls",
+)
+
+# Links to a machine's own web interface (Proxmox :8006, a router's page, Home Assistant...), shown as buttons next to it.
+# Stored as lines "label|https://address"; a line that is only an address gets the label "Web UI".
+MAX_WEB_URLS = 4
+MAX_WEB_URL_LENGTH = 300
+MAX_WEB_LABEL_LENGTH = 40
+DEFAULT_WEB_LABEL = "Web UI"
+
+
+def _split_web_url_line(line):
+    text = line.strip()
+    if re.match(r"(?i)https?://", text):
+        return DEFAULT_WEB_LABEL, text
+    label, bar, address = text.partition("|")
+    if not bar:
+        return DEFAULT_WEB_LABEL, text
+    return (label.strip() or DEFAULT_WEB_LABEL), address.strip()
+
+
+def _check_web_url(address):
+    """The address as it will be stored, or ValueError. Only http and https, a host, no credentials in the address."""
+    if len(address) > MAX_WEB_URL_LENGTH:
+        raise ValueError("a web address is limited to %d characters" % MAX_WEB_URL_LENGTH)
+    if re.search(r"[\s\x00-\x1f\x7f]", address):
+        raise ValueError("a web address cannot contain spaces or control characters")
+    try:
+        parts = urlsplit(address)
+        port = parts.port  # raises ValueError for a port that is not a number or out of range
+    except ValueError:
+        raise ValueError("%r is not a valid web address" % address[:80])
+    if parts.scheme not in ("http", "https"):
+        raise ValueError("web addresses must start with http:// or https://")
+    if not parts.hostname:
+        raise ValueError("a web address needs a host name or an IP address")
+    if parts.username is not None or parts.password is not None:
+        raise ValueError("a web address cannot carry a user name or password")
+    del port
+    return address
+
+
+def normalize_web_urls(raw):
+    """Validate what the operator typed (text with one `label|address` per line, or a list of {label, url}) and return the
+    text to store. Raises ValueError with a message the page can show."""
+    if isinstance(raw, (list, tuple)):
+        pairs = []
+        for item in raw:
+            if not isinstance(item, dict):
+                raise ValueError("each web link must be an object with label and url")
+            pairs.append((str(item.get("label") or "").strip() or DEFAULT_WEB_LABEL, str(item.get("url") or "").strip()))
+    else:
+        pairs = [_split_web_url_line(line) for line in str(raw).splitlines() if line.strip()]
+    if len(pairs) > MAX_WEB_URLS:
+        raise ValueError("at most %d web links per machine" % MAX_WEB_URLS)
+    lines = []
+    for label, address in pairs:
+        if len(label) > MAX_WEB_LABEL_LENGTH:
+            raise ValueError("a link label is limited to %d characters" % MAX_WEB_LABEL_LENGTH)
+        if "|" in label or re.search(r"[\x00-\x1f\x7f]", label):
+            raise ValueError("a link label cannot contain | or control characters")
+        lines.append(label + "|" + _check_web_url(address))
+    return "\n".join(lines)
+
+
+def parse_web_urls(text):
+    """The stored links as [{"label", "url"}]. A malformed stored line is skipped, never shown."""
+    links = []
+    for line in str(text or "").splitlines():
+        label, address = _split_web_url_line(line)
+        try:
+            links.append({"label": label, "url": _check_web_url(address)})
+        except ValueError:
+            continue
+        if len(links) >= MAX_WEB_URLS:
+            break
+    return links
+
+
+def suggest_web_urls(device):
+    """Addresses worth offering (never saved on their own): the hypervisor's console on 8006, a DNS service's own API address."""
+    ip = (device.get("ip") or "").strip()
+    suggestions = []
+    if device.get("device_type") == "proxmox" and ip:
+        suggestions.append({"label": "Proxmox", "url": "https://%s:8006" % ip})
+    try:
+        config = json.loads(device.get("poll_config_json") or "{}")
+    except ValueError:
+        config = {}
+    api_url = config.get("api_url") if isinstance(config, dict) else None
+    if isinstance(api_url, str):
+        try:
+            suggestions.append({"label": "Web UI", "url": _check_web_url(api_url.strip())})
+        except ValueError:
+            pass
+    elif device.get("device_type") in ("router", "switch") and ip:
+        suggestions.append({"label": "Web UI", "url": "http://%s" % ip})
+    return suggestions
 
 
 def get_device_settings_view(repo, device_id):
     """The per-device overrides next to the values they replace, so the UI can show "default" or "custom"."""
-    if repo.get_device_status(device_id) is None:
+    device = repo.get_device_status(device_id)
+    if device is None:
         return None
     from alerts.engine import DEFAULT_ICMP_LATENCY_MS  # local: the engine imports this module
 
@@ -2554,6 +2655,7 @@ def get_device_settings_view(repo, device_id):
     return {
         "device_id": device_id,
         "overrides": {key: stored[key] for key in DEVICE_SETTING_KEYS if key in stored},
+        "web_urls_suggested": suggest_web_urls(device),
         "detected": {"virt": stored.get("virt", "")},
         "global": {
             "icmp_latency_ms": globals_.get("alert_icmp_latency_ms", DEFAULT_ICMP_LATENCY_MS),
@@ -2597,6 +2699,8 @@ def update_device_settings(repo, device_id, payload, now_ts):
             if choice not in GUEST_OVERRIDES:
                 raise ValueError("guest_override must be guest or host")
             values[key] = choice
+        elif key == "web_urls":
+            values[key] = normalize_web_urls(raw) or None
         else:
             pattern = str(raw).strip()
             if len(pattern) > 200:
@@ -3470,6 +3574,7 @@ def get_network_topology(repo, now_ts):
             "is_suppressed": is_suppressed,
             "suppressed_by": suppressed_by,
             "metrics": metrics_summary,
+            "web_urls": parse_web_urls(device_settings.get(dev_id, {}).get("web_urls", "")),
         }
 
         node_services = repo.list_host_services(dev_id)
