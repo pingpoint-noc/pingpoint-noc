@@ -188,6 +188,14 @@ function topologyHostsPerRow() {
   return Math.max(2, Math.min(8, Math.floor((w - 100) / 198)));
 }
 
+// Cards: the height and where the three lines of text sit inside (type with its status dot, name, address). The text is
+// centred in the card with the same room above the first line as below the last.
+var TOPO_CARD_H = 80;
+var TOPO_CARD_TEXT_X = 16;
+var TOPO_CARD_BADGE_Y = 23;
+var TOPO_CARD_TITLE_Y = 47;
+var TOPO_CARD_SUB_Y = 66;
+
 function computeTopologyLayout(nodes, links) {
   var positions = {};
   var layers = {
@@ -217,15 +225,20 @@ function computeTopologyLayout(nodes, links) {
   var Y_HOST = 300;
   var Y_GUEST = 450;
 
-  var CARD_ROUTER_W = 180;
-  var CARD_ROUTER_H = 66;
-  var CARD_SUBNET_W = 150;
-  var CARD_SUBNET_H = 66;
-  var CARD_HOST_W = 170;
-  var CARD_HOST_H = 66;
-  var CARD_GUEST_W = 150;
-  var CARD_GUEST_H = 66;
-  var GAP_X = 28;
+  // The cards are 80 px tall so the three lines (type, name, address) have room above and below; the text is placed in
+  // renderTopologyGraph (TOPO_CARD_TEXT_*).
+  var CARD_ROUTER_W = 190;
+  var CARD_ROUTER_H = TOPO_CARD_H;
+  var CARD_SUBNET_W = 160;
+  var CARD_SUBNET_H = TOPO_CARD_H;
+  var CARD_HOST_W = 180;
+  var CARD_HOST_H = TOPO_CARD_H;
+  var CARD_GUEST_W = 164;
+  var CARD_GUEST_H = TOPO_CARD_H;
+  var GAP_X = 32;
+  var ROW_GAP = 40;  // between two rows of cards
+  var NEW_GROUP_GAP = 64;  // before the block of machines nothing monitors yet (it holds its caption and divider)
+  var captions = [];
 
   // The host row is the widest layer: routers and subnets are centred over it so the links fan out evenly
   var perRow = topologyHostsPerRow();
@@ -239,7 +252,7 @@ function computeTopologyLayout(nodes, links) {
   // Odd rows are shifted half a card so the lines to the second row pass through the gaps of the first, not behind its cards
   var rowStagger = hostRows > 1 ? (CARD_HOST_W + GAP_X) / 2 : 0;
   hostRowW += rowStagger;
-  var ROW_STEP = CARD_HOST_H + 34;
+  var ROW_STEP = CARD_HOST_H + ROW_GAP;
 
   // 1. Position Routers
   var totalRouterW = layers.routers.length * (CARD_ROUTER_W + GAP_X) - GAP_X;
@@ -308,27 +321,42 @@ function computeTopologyLayout(nodes, links) {
   for (parentId in guestsByParent) {
     if (Object.prototype.hasOwnProperty.call(guestsByParent, parentId)) {
       var pPos = positions[parentId];
-      var gList = guestsByParent[parentId];
-      // Guests wrap in balanced rows like the hosts (a phone gets two per row), centred under their hypervisor
-      var guestRows = Math.max(1, Math.ceil(gList.length / topologyHostsPerRow()));
-      var perGuestRow = Math.max(1, Math.ceil(gList.length / guestRows));
       var parentMid = pPos.x + pPos.width / 2;
-
-      var k = 0;
-      for (k = 0; k < gList.length; k += 1) {
-        var guest = gList[k];
-        var gRow = Math.floor(k / perGuestRow);
-        var gCol = k % perGuestRow;
-        var inRow = Math.min(perGuestRow, gList.length - gRow * perGuestRow);
-        var rowW = inRow * (CARD_GUEST_W + GAP_X) - GAP_X;
-        positions[guest.id] = {
-          x: parentMid - rowW / 2 + gCol * (CARD_GUEST_W + GAP_X),
-          y: guestY + gRow * (CARD_GUEST_H + 34),
-          width: CARD_GUEST_W,
-          height: CARD_GUEST_H,
-          node: guest
-        };
-      }
+      // Machines nothing monitors yet go in a block of their own below the monitored ones (a divider and a caption are
+      // drawn between the two), so they do not look like children of the containers above them.
+      var monitored = guestsByParent[parentId].filter(function (x) { return !x.unmonitored; });
+      var fresh = guestsByParent[parentId].filter(function (x) { return x.unmonitored; });
+      var nextY = guestY;
+      [monitored, fresh].forEach(function (gList, groupIndex) {
+        if (gList.length === 0) {
+          return;
+        }
+        if (groupIndex === 1) {
+          if (monitored.length > 0) {
+            nextY += NEW_GROUP_GAP - ROW_GAP + 6;
+          }
+          captions.push({ parent: parentId, y: nextY - 30, text: "NOT MONITORED YET", rowsTop: nextY });
+        }
+        // Guests wrap in balanced rows like the hosts (a phone gets two per row), centred under their hypervisor
+        var guestRows = Math.max(1, Math.ceil(gList.length / topologyHostsPerRow()));
+        var perGuestRow = Math.max(1, Math.ceil(gList.length / guestRows));
+        var k = 0;
+        for (k = 0; k < gList.length; k += 1) {
+          var guest = gList[k];
+          var gRow = Math.floor(k / perGuestRow);
+          var gCol = k % perGuestRow;
+          var inRow = Math.min(perGuestRow, gList.length - gRow * perGuestRow);
+          var rowW = inRow * (CARD_GUEST_W + GAP_X) - GAP_X;
+          positions[guest.id] = {
+            x: parentMid - rowW / 2 + gCol * (CARD_GUEST_W + GAP_X),
+            y: nextY + gRow * (CARD_GUEST_H + ROW_GAP),
+            width: CARD_GUEST_W,
+            height: CARD_GUEST_H,
+            node: guest
+          };
+        }
+        nextY += guestRows * (CARD_GUEST_H + ROW_GAP);
+      });
     }
   }
 
@@ -402,6 +430,7 @@ function computeTopologyLayout(nodes, links) {
 
   return {
     positions: positions,
+    captions: captions,
     bounds: { width: maxX, height: maxY }
   };
 }
@@ -535,6 +564,15 @@ function renderTopologyGraph() {
         bdGroup.innerHTML =
           '<rect class="topo-backdrop-rect" x="' + minX + '" y="' + minY + '" width="' + bdW + '" height="' + bdH + '" rx="10"></rect>' +
           '<text class="topo-backdrop-label" x="' + (minX + 22) + '" y="' + (minY + 20) + '">PROXMOX CLUSTER / ' + escapeHtml((pve.meta && pve.meta.node_name) || pve.label) + '</text>';
+        // The block of machines nothing monitors yet: a divider across the cluster and its caption
+        (layout.captions || []).forEach(function (cap) {
+          if (cap.parent !== pve.id) {
+            return;
+          }
+          bdGroup.innerHTML +=
+            '<line class="topo-backdrop-divider" x1="' + (minX + 22) + '" y1="' + (cap.y - 18) + '" x2="' + (maxX - 22) + '" y2="' + (cap.y - 18) + '"></line>' +
+            '<text class="topo-backdrop-label" x="' + (minX + 22) + '" y="' + (cap.y + 2) + '">' + escapeHtml(cap.text) + '</text>';
+        });
         layerBackdrops.appendChild(bdGroup);
       }
     }
@@ -563,7 +601,7 @@ function renderTopologyGraph() {
 
       var pathEl = document.createElementNS("http://www.w3.org/2000/svg", "path");
       pathEl.setAttribute("d", d);
-      var linkClass = "topo-link link-" + (link.type || "interface");
+      var linkClass = "topo-link link-" + (link.type || "interface") + (tPos.node && tPos.node.unmonitored ? " link-new" : "");
       pathEl.setAttribute("class", linkClass);
       pathEl.setAttribute("data-source", link.source);
       pathEl.setAttribute("data-target", link.target);
@@ -602,7 +640,7 @@ function renderTopologyGraph() {
         subText = node.ip || (node.meta && node.meta.interface) || "Subnet Bus";
       }
       // Text never leaves its card: cut with an ellipsis (about 6.4 px per character) and keep the full text as a tooltip
-      var maxChars = Math.max(6, Math.floor((pos.width - 30) / 6.4));
+      var maxChars = Math.max(6, Math.floor((pos.width - 2 * TOPO_CARD_TEXT_X - 4) / 6.4));
       var fitText = function (t) { t = String(t || ""); return t.length > maxChars ? t.slice(0, maxChars - 1) + "…" : t; };
 
       var alertBadgeSvg = "";
@@ -620,13 +658,36 @@ function renderTopologyGraph() {
 
       var cardInner =
         '<rect class="topo-node-card" x="' + pos.x + '" y="' + pos.y + '" width="' + pos.width + '" height="' + pos.height + '" rx="6" ry="6"></rect>' +
-        '<circle class="topo-node-dot" cx="' + (pos.x + 17) + '" cy="' + (pos.y + 17) + '" r="4.5" fill="' + stColor + '"></circle>' +
-        '<text x="' + (pos.x + 30) + '" y="' + (pos.y + 17) + '" class="topo-node-badge" fill="var(--text-muted)">' + escapeHtml(badgeText) + '</text>' +
-        '<text x="' + (pos.x + 14) + '" y="' + (pos.y + 38) + '" class="topo-node-title">' + escapeHtml(fitText(titleText)) + '</text>' +
-        '<text x="' + (pos.x + 14) + '" y="' + (pos.y + 54) + '" class="topo-node-sub">' + escapeHtml(fitText(subText)) + '</text>' +
+        '<circle class="topo-node-dot" cx="' + (pos.x + TOPO_CARD_TEXT_X + 3) + '" cy="' + (pos.y + TOPO_CARD_BADGE_Y) + '" r="4.5" fill="' + stColor + '"></circle>' +
+        '<text x="' + (pos.x + TOPO_CARD_TEXT_X + 17) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y) + '" class="topo-node-badge" fill="var(--text-muted)">' + escapeHtml(badgeText) + '</text>' +
+        '<text x="' + (pos.x + TOPO_CARD_TEXT_X) + '" y="' + (pos.y + TOPO_CARD_TITLE_Y) + '" class="topo-node-title">' + escapeHtml(fitText(titleText)) + '</text>' +
+        '<text x="' + (pos.x + TOPO_CARD_TEXT_X) + '" y="' + (pos.y + TOPO_CARD_SUB_Y) + '" class="topo-node-sub">' + escapeHtml(fitText(subText)) + '</text>' +
         alertBadgeSvg;
 
-      nodeGroup.innerHTML = '<title>' + escapeHtml(node.label + (node.ip ? " · " + node.ip : "")) + '</title>' + cardInner;
+      // A machine that has a console gets a ">_" shortcut on its card: one click opens the terminal, no drawer in between
+      var termSvg = "";
+      var canTerminal = !!(node.console && window.PingPointConsole && window.PingPointConsole.isAvailable());
+      if (canTerminal) {
+        termSvg =
+          '<g class="topo-node-term" role="button" aria-label="Open a terminal on ' + escapeHtml(node.label) + '">' +
+          '<title>Open a terminal on ' + escapeHtml(node.label) + '</title>' +
+          '<rect x="' + (pos.x + pos.width - 42) + '" y="' + (pos.y + 11) + '" width="30" height="22" rx="5"></rect>' +
+          '<text x="' + (pos.x + pos.width - 27) + '" y="' + (pos.y + 22) + '">&gt;_</text></g>';
+      }
+
+      nodeGroup.innerHTML = '<title>' + escapeHtml(node.label + (node.ip ? " · " + node.ip : "")) + '</title>' + cardInner + termSvg;
+      if (canTerminal) {
+        (function (consoleTarget) {
+          var termEl = nodeGroup.querySelector(".topo-node-term");
+          ["pointerdown", "mousedown", "touchstart", "dblclick"].forEach(function (name) {
+            termEl.addEventListener(name, function (ev) { ev.stopPropagation(); });
+          });
+          termEl.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            window.PingPointConsole.openOverlay(consoleTarget);
+          });
+        })(node.console);
+      }
 
       // Event listener for selection
       (function (nid) {
@@ -777,6 +838,8 @@ function applyTopologyFilters() {
     if (filter === "router") matchFilter = n.type === "router";
     else if (filter === "proxmox") matchFilter = n.type === "hypervisor";
     else if (filter === "guest") matchFilter = n.type === "guest";
+    else if (filter === "lxc") matchFilter = n.type === "guest" && (n.meta && (n.meta.guest_type === "lxc" || n.meta.guest_type === "ct"));
+    else if (filter === "vm") matchFilter = n.type === "guest" && (n.meta && (n.meta.guest_type === "qemu" || n.meta.guest_type === "vm"));
     else if (filter === "host") matchFilter = n.type === "server";
 
     var matchIssues = true;

@@ -3711,6 +3711,19 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
   stroke-width: 1.5;
 }
 
+/* Cables to machines nothing monitors yet: fainter and dotted, so they do not read as coming out of the cards they cross */
+.topo-link.link-new {
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+
+.topo-backdrop-divider {
+  stroke: var(--border-subtle);
+  stroke-dasharray: 4 4;
+  stroke-width: 1;
+}
+
 .topo-link.highlighted {
   stroke: var(--color-cyan);
   stroke-width: 3;
@@ -3738,6 +3751,13 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
   stroke: var(--color-cyan);
   stroke-width: 2.5;
 }
+
+/* The >_ shortcut on a card that has a console */
+.topo-node-term { cursor: pointer; }
+.topo-node-term rect { fill: var(--bg-inset); stroke: var(--border-default); stroke-width: 1; transition: stroke 0.15s ease, fill 0.15s ease; }
+.topo-node-term text { fill: var(--text-muted); font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.topo-node-term:hover rect { stroke: var(--color-cyan); fill: var(--bg-card-hover); }
+.topo-node-term:hover text { fill: var(--color-cyan); }
 
 .topo-node-title {
   fill: var(--text-main);

@@ -110,12 +110,20 @@ class TestInterfaceDownRule(AlertEngineTestCase):
         self.assertEqual(resolved[0]["resolved_utc"], NOW + 60)
 
     def test_an_interface_disabled_by_the_administrator_still_alerts(self):
-        # A1 monitors operational status, including ports already disabled at the first poll.
+        # A1 monitors operational status: a port that worked and is then disabled alerts.
+        self.poll_if(NOW - 45, if_index=5, descr="ether4", oper="up", admin="up")
         self.poll_if(NOW - 30, if_index=5, descr="ether4", oper="down", admin="down")
         engine.evaluate_once(self.repo, NOW)
 
         self.assertEqual(self.repo.count_active_alerts(), 1)
         self.assertIsNotNone(self.repo.get_open_alert(DEVICE, "interface_down", "if:5"))
+
+    def test_a_freshly_plugged_adapter_that_was_never_configured_does_not_alert(self):
+        # A new USB NIC appears administratively down and without carrier: nothing was lost.
+        self.poll_if(NOW - 30, if_index=92, descr="enx0", oper="down", admin="down")
+        engine.evaluate_once(self.repo, NOW)
+
+        self.assertEqual(self.repo.count_active_alerts(), 0)
 
     def test_an_enabled_port_that_was_up_and_lost_its_link_alerts(self):
         # Enabled but down (cable out, peer off) is a fault once the port has worked.
@@ -172,6 +180,9 @@ class TestInterfaceDownRule(AlertEngineTestCase):
         for if_index in (5, 9):
             self.assertEqual(interfaces[if_index]["admin"], "down")
             self.assertEqual(interfaces[if_index]["oper"], "down")
+        # They worked before they were disabled (a port never seen up does not alert).
+        working = {k: dict(v, admin="up", oper="up") for k, v in interfaces.items()}
+        self.repo.record_snmp_poll(DEVICE, NOW - 30, uptime - 3000, working)
         self.repo.record_snmp_poll(DEVICE, NOW - 15, uptime, interfaces)
         with mock.patch.object(engine, "RESOLVE_CYCLES", 2):
             engine.evaluate_once(self.repo, NOW)
@@ -200,7 +211,16 @@ class TestInterfaceDownRule(AlertEngineTestCase):
         self.assertIsNone(self.repo.get_open_alert(DEVICE, "interface_down", "if:10"))
 
     def test_recreating_interface_with_new_ifindex_resolves_old_alert_and_tracks_new_ifindex(self):
-        # if:10 (test-down) is down while if:3 is up -> fires interface_down for if:10
+        # if:10 (test-down) worked, then went down while if:3 stayed up -> fires interface_down for if:10
+        self.repo.record_snmp_poll(
+            DEVICE,
+            NOW - 30,
+            9_000,
+            {
+                3: {"descr": "lan88", "admin": "up", "oper": "up", "speed_bps": 0, "in_octets": 50, "out_octets": 50},
+                10: {"descr": "test-down", "admin": "up", "oper": "up", "speed_bps": 0, "in_octets": 0, "out_octets": 0},
+            },
+        )
         self.repo.record_snmp_poll(
             DEVICE,
             NOW - 15,

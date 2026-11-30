@@ -124,6 +124,13 @@ class ConsoleApiTest(unittest.TestCase):
                         {"kind": "lxc", "hypervisor_id": "hv"}, {}):
             self.assertEqual(self.session(payload).status_code, 400, payload)
 
+    def test_the_list_of_consoles_has_the_shell_and_the_fresh_containers_but_not_vms(self):
+        targets = self.client.get("/api/console/targets").json()["targets"]
+        self.assertEqual(sorted((t["kind"], t["vmid"]) for t in targets), [("lxc", 190), ("node", None)])
+        self.assertTrue(all(t["label"] and t["machine"] == "Hypervisor" for t in targets))
+        with mock.patch.dict(os.environ, {"MININOC_PVE_CONSOLE_SECRET": ""}):
+            self.assertEqual(self.client.get("/api/console/targets").json(), {"targets": []})
+
     def test_a_node_name_that_would_change_the_proxmox_url_is_refused(self):
         for bad in ("pve/../x", "pve?x=1", "pve#frag", "a b", "x" * 65):
             conn = self.repo.open_write()

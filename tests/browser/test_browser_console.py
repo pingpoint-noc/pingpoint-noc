@@ -93,7 +93,7 @@ class ConsoleBrowserTest(BrowserTestCase):
             page.locator('.topo-node[data-node-id="hv"]').click()
         button = page.locator("#drawer-terminal .web-link-open")
         button.wait_for(state="visible")
-        self.assertEqual(button.inner_text(), "Terminal")
+        self.assertEqual(button.inner_text(), ">_ Terminal")
         button.click()
         page.locator("#console-overlay .xterm").wait_for(state="visible")
         page.locator("#console-overlay .pp-console-state", has_text="Connected").wait_for()
@@ -144,6 +144,45 @@ class ConsoleBrowserTest(BrowserTestCase):
             time.sleep(0.1)
         self.assertIn(b"0:1:\x1b", self.harness.upstreams[0].sent)  # the Esc button
         self.assertIn(b"0:1:\x03", self.harness.upstreams[0].sent)  # Ctrl armed, then "c": Ctrl+C
+
+    def test_the_back_button_closes_the_terminal_and_stays_in_the_app(self):
+        page = self.page_signed_in()
+        self.open_terminal_of_the_hypervisor(page)
+        url_before = page.url
+        page.go_back()
+        page.locator("#console-overlay").wait_for(state="detached")
+        self.assertEqual(page.url, url_before)  # still on the NOC, not on the page before it
+        self.assertTrue(page.locator("#topology-drawer").is_visible())  # and where the person was
+        deadline = time.time() + 10
+        while not self.harness.upstreams[0].closed and time.time() < deadline:
+            time.sleep(0.1)
+        self.assertTrue(self.harness.upstreams[0].closed)
+
+    def test_closing_with_the_button_leaves_no_extra_step_in_the_history(self):
+        page = self.page_signed_in()
+        self.open_terminal_of_the_hypervisor(page)
+        page.locator("#console-overlay").get_by_text("Close", exact=True).click()
+        page.locator("#console-overlay").wait_for(state="detached")
+        page.wait_for_timeout(500)
+        self.assertFalse(page.evaluate("!!(history.state && history.state.ppConsole)"))
+
+    def test_a_card_with_a_console_has_a_shortcut_that_opens_it_directly(self):
+        page = self.page_signed_in()
+        open_topology(page)
+        shortcut = page.locator('.topo-node[data-node-id="hv"] .topo-node-term')
+        shortcut.wait_for(state="attached", timeout=20000)
+        shortcut.click()
+        page.locator("#console-overlay .pp-console-state", has_text="Connected").wait_for()
+        self.assertFalse(page.locator("#topology-drawer").is_visible())  # no drawer in between
+
+    def test_the_command_palette_lists_the_terminals(self):
+        page = self.page_signed_in()
+        page.wait_for_timeout(2500)  # the page learns which consoles exist a moment after the sign-in
+        page.keyboard.press("Control+k")
+        page.fill("#cmd-palette-input", "terminal hyp")
+        page.locator("#cmd-palette-modal .palette-item, #cmd-palette-modal [role='option']", has_text="Terminal: Hypervisor").first.wait_for()
+        page.keyboard.press("Enter")
+        page.locator("#console-overlay .pp-console-state", has_text="Connected").wait_for()
 
     def test_closing_the_layer_closes_the_console(self):
         page = self.page_signed_in()

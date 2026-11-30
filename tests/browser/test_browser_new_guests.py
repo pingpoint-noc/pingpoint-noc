@@ -28,6 +28,38 @@ class NewGuestsTest(BrowserTestCase):
         page.locator('.topo-node[data-node-id="%s"]' % NODE).click()
         page.locator("#drawer-new-guest").wait_for(state="visible")
 
+    def test_new_machines_sit_in_their_own_block_apart_from_the_monitored_ones(self):
+        from storage import create_repository
+
+        self.seed_guests()
+        repo = create_repository("sqlite", self.server.db_path)
+        repo.ensure_device("web", "Web", "192.0.2.80", device_type="linux", has_snmp=0)
+        repo.upsert_proxmox_guest(hypervisor_id="hv-test", vmid=120, guest_type="lxc", name="web", status="running",
+                                  ip_addresses="192.0.2.80", matched_device_id="web", updated_utc=int(time.time()))
+        page = self.open_page()
+        open_topology(page)
+        self.assertEqual(page.locator(".topo-backdrop-label", has_text="NOT MONITORED YET").count(), 1)
+        self.assertEqual(page.locator(".topo-backdrop-divider").count(), 1)
+        monitored = page.locator('.topo-node[data-node-id="web"] .topo-node-card').bounding_box()
+        fresh = page.locator('.topo-node[data-node-id="%s"] .topo-node-card' % NODE).bounding_box()
+        scale = monitored["height"] / 80.0  # the map may be zoomed to fit: compare in map units
+        self.assertGreaterEqual((fresh["y"] - (monitored["y"] + monitored["height"])) / scale, 60)  # a clear gap, not a next row
+        self.assertIn("link-new", page.locator('.topo-link[data-target="%s"]' % NODE).get_attribute("class"))
+        self.assertNotIn("link-new", page.locator('.topo-link[data-target="web"]').get_attribute("class"))
+
+    def test_the_type_filters_tell_containers_from_vms(self):
+        self.seed_guests()
+        page = self.open_page()
+        open_topology(page)
+        page.click('[data-topo-filter="lxc"]')
+        shown = page.evaluate("Array.from(document.querySelectorAll('.topo-node')).filter(n => !n.classList.contains('node-dimmed')).map(n => n.dataset.nodeId)")
+        self.assertIn(NODE, shown)
+        self.assertNotIn("pvguest:hv-test:101", shown)
+        page.click('[data-topo-filter="vm"]')
+        shown = page.evaluate("Array.from(document.querySelectorAll('.topo-node')).filter(n => !n.classList.contains('node-dimmed')).map(n => n.dataset.nodeId)")
+        self.assertIn("pvguest:hv-test:101", shown)
+        self.assertNotIn(NODE, shown)
+
     def test_a_visitor_who_is_not_signed_in_is_told_an_administrator_adds_it(self):
         self.seed_guests()
         page = self.open_page()

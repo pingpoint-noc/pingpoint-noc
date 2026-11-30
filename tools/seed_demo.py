@@ -85,8 +85,11 @@ def seed_demo_database(db_path="data/demo.db", samples_dir=SAMPLES_DIR, now_ts=N
             step_row = dict(row1)
             if step_row.get("descr") == "ether4":
                 # In the real sample ether4 is switched off on purpose (admin down), which is not an incident (K73).
-                # The demo shows a real fault instead: the port is enabled and has no link.
+                # The demo shows a real fault instead: the port is enabled and lost its link. It worked at first: a port that
+                # was never seen up (a NIC waiting for its cable) does not alert.
                 step_row["admin"] = "up"
+                if step < 3:
+                    step_row["oper"] = "up"
             step_row["in_octets"] = row1["in_octets"] + step * d_in
             step_row["out_octets"] = row1["out_octets"] + step * d_out
             ifs_step[if_index] = step_row

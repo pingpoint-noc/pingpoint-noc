@@ -1834,7 +1834,7 @@ def export_dataset(
 # "why" = what the alert means; "check" = what to look at first (a view of this same dashboard).
 ALERT_GUIDANCE = {
     "interface_down": {
-        "why": "An interface that has worked reports oper status down: traffic through it has stopped. A port that was never seen up (a NIC waiting for its cable) does not alert unless the administrator disabled it.",
+        "why": "An interface that has worked reports oper status down: traffic through it has stopped. A port that was never seen up (a NIC waiting for its cable or its configuration) does not alert.",
         "check": "Bandwidth & Interfaces: which interface and since when; Syslog: a link-down line around that time.",
         "links": [{"view": "bandwidth", "anchor": "device-panel"}, {"view": "syslog", "anchor": "logs-panel"}],
     },

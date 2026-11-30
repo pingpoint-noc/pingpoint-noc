@@ -241,6 +241,19 @@ function getPaletteCommands() {
     } });
   });
 
+  // A terminal is a few keystrokes away: Ctrl+K, "term", the machine, Enter (administrators, when consoles are set up)
+  if (window.PingPointConsole) {
+    window.PingPointConsole.targets().forEach(function (target) {
+      list.push({
+        category: "Terminal",
+        title: "Terminal: " + target.label,
+        desc: "Open a console on " + (target.kind === "node" ? "the hypervisor" : "a container of " + target.machine),
+        words: "console shell login cli " + (target.kind === "node" ? "proxmox hypervisor host" : "lxc container ct"),
+        action: function () { window.PingPointConsole.openOverlay(target); }
+      });
+    });
+  }
+
   (STATE.cacheDevices || []).forEach(function (dev) {
     var kind = dev.has_snmp ? "Router (SNMP)" : "Host (IPFIX/Syslog)";
     list.push({

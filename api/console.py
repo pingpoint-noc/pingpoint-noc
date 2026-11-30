@@ -88,6 +88,26 @@ def target_for_guest(guest):
             "label": "%s (container %d)" % (guest["name"], int(guest["vmid"]))}
 
 
+def list_targets(repo, now_ts):
+    """Every console the NOC could open right now: each active hypervisor's shell and each container it reported lately.
+    Feeds the quick launchers (the command palette) so a terminal is a few keystrokes away."""
+    targets = []
+    for device in repo.list_inventory_devices():
+        if device.get("device_type") != "proxmox" or device.get("status") != "active":
+            continue
+        node = target_for_device(repo, device)
+        if node is not None:
+            targets.append(dict(node, machine=device.get("name") or device["id"]))
+        for guest in repo.list_proxmox_guests(device["id"]):
+            if now_ts - int(guest.get("updated_utc") or 0) > 600:
+                continue  # gone from the hypervisor
+            target = target_for_guest({"hypervisor_id": device["id"], "vmid": guest["vmid"], "guest_type": guest["guest_type"],
+                                       "name": guest["name"]})
+            if target is not None:
+                targets.append(dict(target, machine=device.get("name") or device["id"], running=guest.get("status") == "running"))
+    return targets
+
+
 def resolve_target(repo, kind, hypervisor_id, vmid):
     """Validate what the page asked for and return it with the address of the hypervisor. ValueError for a bad request."""
     if kind not in KINDS:
@@ -383,6 +403,13 @@ def attach_console(app, *, repo, authorize_admin, record_audit, clock, connector
     def console_status():
         """Whether consoles are set up (the page shows the Terminal buttons only then)."""
         return {"configured": settings_now().configured}
+
+    @app.get("/api/console/targets")
+    def console_targets():
+        """The consoles that could be opened (empty when none is set up). Opening one still needs an administrator."""
+        if not settings_now().configured:
+            return {"targets": []}
+        return {"targets": list_targets(repo, clock())}
 
     @app.websocket("/api/console/ws")
     async def console_ws(websocket: WebSocket):

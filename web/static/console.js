@@ -77,9 +77,11 @@
     return headers;
   }
 
-  // The Terminal buttons only appear when the NOC has console credentials (GET /api/console/status).
+  // The Terminal buttons only appear when the NOC has console credentials (GET /api/console/status) and the person is an admin.
+  var knownAvailable = false;
   function available() {
     if (typeof canEditSettings === "function" && !canEditSettings()) {
+      knownAvailable = false;
       return Promise.resolve(false);
     }
     if (!statusPromise) {
@@ -87,7 +89,25 @@
         return response.ok ? response.json() : { configured: false };
       }).then(function (body) { return !!body.configured; }, function () { return false; });
     }
-    return statusPromise;
+    return statusPromise.then(function (ok) { knownAvailable = ok; return ok; });
+  }
+
+  // The consoles that could be opened, kept fresh for the command palette and the cards of the map (a minute at most).
+  var targetList = [];
+  var targetsFetchedAt = 0;
+  function refreshTargets() {
+    return available().then(function (ok) {
+      if (!ok) {
+        targetList = [];
+        return targetList;
+      }
+      if (Date.now() - targetsFetchedAt < 30000) {
+        return targetList;
+      }
+      targetsFetchedAt = Date.now();
+      return fetch("/api/console/targets").then(function (response) { return response.ok ? response.json() : { targets: [] }; })
+        .then(function (body) { targetList = body.targets || []; return targetList; }, function () { return targetList; });
+    });
   }
 
   function tabUrl(target) {
@@ -300,18 +320,32 @@
     return { close: shut };
   }
 
-  // A full-screen layer over the dashboard.
+  // A full-screen layer over the dashboard. It takes one step in the browser history, so the Back button (or a phone's Back
+  // gesture) closes the layer and returns to the page, instead of leaving the NOC or changing the view underneath it.
   function openOverlay(target) {
     var layer = el("div", "pp-console-full");
     layer.id = "console-overlay";
     document.body.appendChild(layer);
     document.body.classList.add("console-open");
-    return openConsole(layer, target, {
+    var instance = null;
+    var onBack = function () {
+      if (instance) {
+        instance.close();  // the history entry is already gone: onClose must not go back again
+      }
+    };
+    window.history.pushState({ ppConsole: true }, "", window.location.href);
+    window.addEventListener("popstate", onBack);
+    instance = openConsole(layer, target, {
       onClose: function () {
+        window.removeEventListener("popstate", onBack);
         layer.remove();
         document.body.classList.remove("console-open");
+        if (window.history.state && window.history.state.ppConsole) {
+          window.history.back();  // closed with the button: take the step we added back out of the history
+        }
       }
     });
+    return instance;
   }
 
   // Fills `container` with the Terminal button (this tab) and the arrow (new tab) when this machine has a console and the
@@ -331,7 +365,7 @@
       }
       container.innerHTML = "";
       var group = el("span", "web-link");
-      var open = el("button", "btn btn-secondary btn-small web-link-open", "Terminal");
+      var open = el("button", "btn btn-primary btn-small web-link-open", ">_ Terminal");
       open.type = "button";
       open.title = "Open a terminal on " + (target.label || "this machine");
       open.addEventListener("click", function () { openOverlay(target); });
@@ -347,7 +381,36 @@
     });
   }
 
-  window.PingPointConsole = { open: openConsole, openOverlay: openOverlay, renderButtons: renderButtons, available: available };
+  // Find out whether consoles are set up (and which), so the map's cards and the palette can offer them. Asked again whenever the
+  // map is drawn and nothing is known yet while the person looks like an administrator (a sign-in just happened), and every minute.
+  var lastLearn = 0;
+  function learn() {
+    lastLearn = Date.now();
+    return refreshTargets().then(function () {
+      if (knownAvailable && typeof TOPOLOGY_STATE !== "undefined" && TOPOLOGY_STATE.data && typeof renderTopologyGraph === "function") {
+        renderTopologyGraph();  // the cards get their >_ shortcut
+      }
+    });
+  }
+
+  window.PingPointConsole = {
+    open: openConsole, openOverlay: openOverlay, renderButtons: renderButtons, available: available,
+    refreshTargets: refreshTargets, targets: function () { return targetList; },
+    isAvailable: function () {
+      if (!knownAvailable && Date.now() - lastLearn > 5000 && typeof canEditSettings === "function" && canEditSettings()) {
+        window.setTimeout(learn, 0);
+      }
+      return knownAvailable;
+    }
+  };
+
+  document.addEventListener("DOMContentLoaded", function () {
+    if (document.body.hasAttribute("data-console-page")) {
+      return;
+    }
+    window.setTimeout(learn, 1500);  // after the sign-in check of the page
+    window.setInterval(learn, 60000);
+  });
 
   // /static/console.html: the same terminal filling the whole tab, taken from the address.
   document.addEventListener("DOMContentLoaded", function () {
