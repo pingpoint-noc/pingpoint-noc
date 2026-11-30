@@ -989,6 +989,9 @@ function selectTopologyNode(nodeId) {
   }
 
   renderWebLinks(document.getElementById("drawer-web-links"), node.web_urls);
+  if (window.PingPointConsole) {
+    window.PingPointConsole.renderButtons(document.getElementById("drawer-terminal"), node.console);
+  }
 
   // A machine the hypervisor reports and nothing monitors: the card offers to add it (or ignore it) instead of an Overview
   var newGuestBox = document.getElementById("drawer-new-guest");

@@ -3922,6 +3922,24 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
   gap: 0.6rem;
 }
 
+/* The terminal (static/console.js): a full-screen layer over the dashboard, or the whole tab of console.html. The layer's height
+   follows the visible part of the screen (script), so the on-screen keyboard never covers the cursor. */
+.pp-console { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--bg-canvas); color: var(--text-main); }
+.pp-console-full { position: fixed; inset: 0; z-index: 200; height: 100dvh; }  /* above the sticky header (100) */
+.pp-console-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; background: var(--bg-nav); border-bottom: 1px solid var(--border-default); }
+.pp-console-title { flex: 1 1 8rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-console-state { font-size: var(--fs-xs); color: var(--text-muted); }
+.pp-console-error { color: var(--color-danger); }
+.pp-console-term { flex: 1 1 auto; min-height: 0; padding: 0.25rem 0.35rem; background: var(--bg-inset); overflow: hidden; }
+.pp-console-term .xterm { height: 100%; }
+.pp-console-keys { display: none; flex-wrap: wrap; gap: 0.35rem; padding: 0.4rem 0.5rem; background: var(--bg-nav); border-top: 1px solid var(--border-default); }
+.pp-console-keys .btn { min-width: 2.6rem; min-height: 40px; }
+.pp-key-armed { background: var(--accent-solid); color: var(--on-accent); }
+@media (pointer: coarse), (max-width: 700px) { .pp-console-keys { display: flex; } }
+body.console-open { overflow: hidden; }
+html:has(body.console-open) { overflow: hidden; scrollbar-gutter: auto; }  /* no blank strip beside the layer where the page keeps room for its scroll bar */
+body.console-page { display: block; min-height: 100dvh; }
+
 /* A machine the hypervisor reports and nothing monitors yet: dashed outline, dimmer, with the form in its card */
 .topo-node-unmonitored .topo-node-card { stroke-dasharray: 6 4; fill-opacity: 0.55; }
 .new-guest { display: grid; gap: 0.6rem; }

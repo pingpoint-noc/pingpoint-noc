@@ -19,6 +19,7 @@ import scenario
 from api import capacity
 from alerts.holds import HoldContext
 from alerts.notify import KNOWN_RULE_IDS
+from api.console import target_for_device, target_for_guest
 from storage.repository import StorageRepository
 
 
@@ -418,6 +419,7 @@ def get_device_detail(repo, device_id, now_ts, p95_range="1h"):
     collectors = collector_views(repo, device_id, now_ts)
     detail = device_summary(device, collectors, now_ts)
     detail["web_urls"] = parse_web_urls(repo.get_device_settings(device_id).get("web_urls", ""))
+    detail["console"] = target_for_device(repo, device)  # what a terminal on this machine would open (None: none)
 
     raw_interfaces = repo.get_device_interfaces(device_id)
     latest_poll_utc = None
@@ -3692,6 +3694,7 @@ def get_network_topology(repo, now_ts):
             "suppressed_by": suppressed_by,
             "metrics": metrics_summary,
             "web_urls": parse_web_urls(device_settings.get(dev_id, {}).get("web_urls", "")),
+            "console": target_for_device(repo, dev),
         }
 
         node_services = repo.list_host_services(dev_id)
@@ -3767,6 +3770,8 @@ def get_network_topology(repo, now_ts):
             "suppressed_by": None,
             "metrics": {},
             "web_urls": [],
+            "console": target_for_guest({"hypervisor_id": guest["hypervisor_id"], "vmid": guest["vmid"], "guest_type": kind,
+                                         "name": guest["name"]}),
             "unmonitored": True,
             "guest_info": {
                 "hypervisor_id": guest["hypervisor_id"], "vmid": guest["vmid"], "guest_type": kind,

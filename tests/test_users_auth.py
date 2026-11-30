@@ -298,6 +298,15 @@ class LongSessionTest(ApiBase):
         self.login("alice", "pass-alice-1")
         self.assertEqual(self.client.get("/api/auth-status").json()["session"], {"username": "alice", "role": "admin"})
 
+    def test_a_bare_logout_from_another_site_does_not_sign_the_person_out_everywhere(self):
+        other_device = self.bearer()  # a session on another device
+        self.login("alice", "pass-alice-1")
+        self.client.post("/api/logout")  # the cookie travels, the page's own header does not
+        self.assertEqual(self.client.get("/api/me", headers=other_device).status_code, 200)
+        self.login("alice", "pass-alice-1")
+        self.client.post("/api/logout", headers=PAGE)  # the page itself: everywhere
+        self.assertEqual(self.client.get("/api/me", headers=other_device).status_code, 401)
+
     def test_login_and_logout_are_audited(self):
         self.login("alice", "pass-alice-1")
         self.client.post("/api/logout", headers=PAGE)

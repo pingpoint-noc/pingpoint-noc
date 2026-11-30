@@ -304,6 +304,9 @@ async function loadOverviewAndDevice() {
     syncNavMenu();
 
     renderWebLinks(document.getElementById("target-web-links"), detail.web_urls);
+    if (window.PingPointConsole) {
+      window.PingPointConsole.renderButtons(document.getElementById("target-terminal"), detail.console);
+    }
 
     var targetSecTag = document.getElementById("target-section-tag");
     var targetSecDesc = document.getElementById("target-section-desc");

@@ -8,6 +8,18 @@ Di **«quiero seguir»** (o pega esto) en un chat nuevo dentro de este repo:
 
 > Quiero seguir con PingPoint NOC. Lee `AGENTS.md`, `docs/TRASPASO.md` (Estado del 24-11 y Pendiente) y `DESIGN.md` (secciones «Alertas: carril, franja y grupos», «Pulso de máquinas», «G21 as built», «Resúmenes por hora» y «Pendiente de diseño: tercer tema Console»). Comprueba con `git log origin/main..HEAD` qué hay sin subir (al cierre del 24-11 hay commits locales sin subir ni desplegar). No hagas push, etiquetas ni despliegues sin que te lo pida. Antes de dar algo por bueno corre la suite completa, y antes de desplegar mide contra la BD real (solo lectura) lo que toque consultas o vistas pesadas.
 
+## Estado (30-11-2026)
+
+Cinco bloques, cada uno con su commit y la suite completa en verde (unos 2200 tests):
+
+- **Alertas reales y regla «nunca up» (migración 8).** Las 2 `interface_down` críticas eran un adaptador USB y un puente de captura (`vmbr1`) sin cable. `interface_down` ya no salta para un puerto habilitado que nunca estuvo «up» (`interfaces.last_up_utc`, relleno al migrar); un puerto deshabilitado por el administrador sigue avisando.
+- **Sesión.** Cookie `mn_session` que se renueva mientras se usa (12 h sin uso, tope 7 días), compartida entre pestañas y con la app instalada; casilla «Keep me signed in on this device» (90 días, tope 180; marcada de entrada en la app instalada). La cookie también abre escrituras, pero solo con la cabecera `X-PingPoint-Request: 1`. Inicios y cierres de sesión en el registro de cambios. Variables `MININOC_SESSION_*` en `docs/ajustes-y-notificaciones.md`.
+- **Enlaces a la web de cada equipo** (`web_urls`, hasta 4, misma pestaña o nueva) en Overview y Topología.
+- **Máquinas nuevas en Proxmox.** Invitados vistos y no vigilados: tarjeta discontinua *NEW* en Topología y paso en Getting started; *Add to monitoring* (crea el equipo, lo ata con `pve_guest`, que el poller respeta) o *Ignore*. Falta el aviso informativo por el notificador (evento `guest_new`).
+- **Terminales en el navegador** (`api/console.py`, `web/static/console.js`, `console.html`): consola de contenedores LXC y shell del nodo por la API de Proxmox (`termproxy`), con xterm.js vendido. Comprobado a mano en PVE 9.2: el token de API sirve para termproxy y vncwebsocket (también `vncproxy` de una VM). Pide un token que solo abre consolas (`MININOC_PVE_CONSOLE_TOKEN_ID` y `MININOC_PVE_CONSOLE_SECRET`); sin él no aparecen los botones. Auditoría de seguridad hecha: nada crítico; arreglados la revalidación de la sesión con la consola abierta, la validación del nombre de nodo y el logout con cookie.
+
+**Pendiente de este bloque:** (1) consola gráfica de las VMs con noVNC (el protocolo ya está probado); (2) SSH para equipos fuera de Proxmox (opt-in desde `bootstrap.sh`); (3) aviso `guest_new` por el notificador con interruptor; (4) restaurar un invitado descartado desde la web (hoy solo `POST .../dismiss` con `{"restore": true}`); (5) enlaces a la web también en Resources by Machine; (6) verificar el TLS del hipervisor (`MININOC_PVE_CONSOLE_VERIFY_TLS=1` + CA): por defecto va sin verificar, igual que el poller; (7) sacar los secretos de `devices.poll_config_json` al entorno; (8) probar la sesión recordada en el móvil (en iOS la app instalada tiene su propio almacén de cookies: iniciar sesión una vez dentro de la app).
+
 ## Estado (24-11-2026)
 
 Auditoría de la web con `impeccable` y plan por fases aprobado por el mantenedor (mejorar esta web, sin three.js, sin cambiar de framework). **Desplegado en el CT de referencia el 24-11 (`a93e466`, `.deployed-sha`); no subido a GitHub.** Suite completa en verde salvo los inestables de siempre:
@@ -62,14 +74,15 @@ Hecho y subido a `main`:
 
 ## Pendiente (en este orden)
 
-1. **Decidir si subir a GitHub** lo del 24-11 (desplegado en el CT de referencia pero sin push). La migración 7 ya está aplicada en esa base; volver a un código anterior a `86f4283` (el de la migración 7) exige restaurar antes una copia previa (`/root/ops/backups/pingpoint/`, la de las 15:11 del 24-11 o la de las 03:30), porque el código viejo se niega a abrir una base en versión 7.
+1. **Volver atrás:** la base está en la migración 8 desde el despliegue del 30-11. Un código anterior a la migración 8 (o 7) se niega a abrirla: antes hay que restaurar una copia previa (`/root/ops/backups/pingpoint/`, la del 30-11 anterior al despliegue o la diaria de las 03:30).
 2. **Elasticsearch (decisión del mantenedor, para más adelante):** ver «Almacenamiento en Elasticsearch» en `ROADMAP.md`. Primer paso: nodo de pruebas y comparar syslog, flujos y borrado por antigüedad con números; híbrido por tablas (por consistencia, no por RAM); VM propia con holgura (8-16 GB y NVMe como punto de partida), porque el mantenedor prefiere lo mejor posible a ahorrar recursos.
 3. **Fase 3: tercer tema «Console»** (vintage sobrio; ver `DESIGN.md` y la fila del ROADMAP): tokens en `styles.css` (`:root[data-theme="console"]`), `T` rota los tres, `theme-init.js` y el selector aceptan el tercer valor, contrastes medidos (texto ≥ 7:1, componentes ≥ 3:1), estados con icono o texto, sin efectos CRT. Documentar los tokens para copiarlos al SOC.
 4. **Probar el mensaje de prueba de las notificaciones** (Settings): lo único que falta de la instalación de cero.
 5. **G20 en más equipos:** activarlo con `MININOC_DISK_HEALTH=yes` al repetir `bootstrap.sh` (solo está en el Proxmox de referencia); la gráfica de temperatura de disco de G21 solo aparece donde esté activo.
 6. Opcional: exportar el Syslog de todos los equipos; volver a mostrar las miniaturas de la flota en media pantalla si caben (U6).
 7. El resto de ideas G1-G19 de `ROADMAP.md` (escalado de alertas, sondas HTTP/TCP y caducidad TLS, trampas SNMP...). F1: SCTP/TCP, plantillas de opciones, comparar con `nfdump`.
-8. **Fases 7 y 8** del plan (sondas HTTP/TCP, documentación en inglés); PyPI y la imagen de contenedor solo con el OK del mantenedor y tras reestructurar bajo un paquete único.
+8. **Terminales: lo que falta** (hecho el 30-11: LXC y shell del nodo por la API de Proxmox): noVNC para VMs, SSH para equipos fuera de Proxmox, gestión de Proxmox desde el NOC (arrancar/parar invitados: hoy el NOC solo abre consolas y lee). Ver «Pendiente de este bloque» arriba.
+9. **Fases 7 y 8** del plan (sondas HTTP/TCP, documentación en inglés); PyPI y la imagen de contenedor solo con el OK del mantenedor y tras reestructurar bajo un paquete único.
 
 Hecho y ya no pendiente: G21, tablero de pulso, carril de alertas, U6 (media pantalla, medido también en el NOC real), G20, el ruido de `syslog_burst`, la CPU del NOC al 100 % y las tarjetas del objetivo con ancho fijo.
 

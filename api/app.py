@@ -24,6 +24,7 @@ from fastapi.templating import Jinja2Templates
 
 import scenario
 from api import __version__, auth, availability, config_changes, flowstore, history, pulse, services, setup
+from api.console import attach_console
 from api.netguard import client_host, require_local_for_bootstrap
 from alerts import digest, engine
 from alerts.notify import (
@@ -515,7 +516,7 @@ def settings_view(repo):
 CAPACITY_SOURCES_MAX_AGE_SECONDS = 60
 
 
-def create_app(db_path, clock=utc_now):
+def create_app(db_path, clock=utc_now, console_connector=None):
     """Build the app. `clock` returns the current UTC epoch seconds (replaced in tests)."""
     # The interactive documentation lists every endpoint and loads Swagger UI from a CDN: off unless asked for (MININOC_API_DOCS=1).
     docs_on = docs_enabled()
@@ -747,9 +748,9 @@ def create_app(db_path, clock=utc_now):
     def logout(request: Request, authorization: str | None = Header(default=None)):
         # A valid session is also ended on the server: its user's token_version goes up, so a copy of the token that was
         # stolen stops working (this signs the user out everywhere).
+        # The cookie counts only with the page's own header (session_user), like every other change: a plain request from a
+        # sibling site could otherwise sign the person out everywhere.
         user = session_user(authorization)
-        if user is None and request.cookies.get(SESSION_COOKIE):
-            user = session_user("Bearer " + request.cookies[SESSION_COOKIE])
         if user is not None:
             repo.bump_token_version(user["username"])
             record_audit(user["username"], "auth.logout", [])
@@ -1730,5 +1731,9 @@ def create_app(db_path, clock=utc_now):
         return {"ok": all(sent["results"].values()), "results": sent["results"], "verdict": sent["verdict"]}
 
     app.include_router(create_bootstrap_router(repo, clock, authorize_admin, record_audit))
+    attach_console(
+        app, repo=repo, authorize_admin=authorize_admin, record_audit=record_audit, clock=clock,
+        **({"connector": console_connector} if console_connector is not None else {}),
+    )
 
     return app

@@ -22,6 +22,8 @@ dependencies = [
     "cryptography>=42",
     # Time zone database: Windows and minimal containers do not ship one.
     "tzdata>=2026.6",
+    # WebSocket for the in-browser terminal (uvicorn serves it, and the NOC talks to Proxmox with the same library).
+    "websockets>=15",
 ]
 
 [project.optional-dependencies]

@@ -2575,6 +2575,9 @@ async function loadOverviewAndDevice() {
     syncNavMenu();
 
     renderWebLinks(document.getElementById("target-web-links"), detail.web_urls);
+    if (window.PingPointConsole) {
+      window.PingPointConsole.renderButtons(document.getElementById("target-terminal"), detail.console);
+    }
 
     var targetSecTag = document.getElementById("target-section-tag");
     var targetSecDesc = document.getElementById("target-section-desc");
@@ -4415,6 +4418,9 @@ function selectTopologyNode(nodeId) {
   }
 
   renderWebLinks(document.getElementById("drawer-web-links"), node.web_urls);
+  if (window.PingPointConsole) {
+    window.PingPointConsole.renderButtons(document.getElementById("drawer-terminal"), node.console);
+  }
 
   // A machine the hypervisor reports and nothing monitors: the card offers to add it (or ignore it) instead of an Overview
   var newGuestBox = document.getElementById("drawer-new-guest");
