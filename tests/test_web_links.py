@@ -150,21 +150,21 @@ class DefaultLinksTest(unittest.TestCase):
         self.assertEqual(self.urls("dns"), {"Web UI": "http://192.0.2.70:3000"})
         self.assertEqual(self.nodes["nas"]["web_urls"], [])  # nothing to go on: it needs to be saved by hand
 
-    def test_a_vm_opens_its_graphical_console_inside_proxmox(self):
-        link = self.urls("ha")["VM console"]
-        self.assertTrue(link.startswith("https://192.0.2.10:8006/?"))
-        for part in ("console=kvm", "novnc=1", "vmid=109", "vmname=haos", "node=pve"):
-            self.assertIn(part, link)
+    def test_a_vm_links_to_its_page_in_proxmox_not_to_the_bare_console(self):
+        # the bare console address answers "Error 401" to a browser with no Proxmox session; the VM's page asks for the login
+        link = self.urls("ha")["VM in Proxmox"]
+        self.assertEqual(link, "https://192.0.2.10:8006/#v1:0:=qemu%2F109")
+        self.assertNotIn("console=kvm", link)
 
     def test_a_machine_nothing_monitors_yet_has_the_console_link_too(self):
-        link = self.urls("pvguest:hv:108")["VM console"]
-        self.assertIn("vmid=108", link)
+        link = self.urls("pvguest:hv:108")["VM in Proxmox"]
+        self.assertTrue(link.endswith("qemu%2F108"))
 
     def test_saved_links_replace_the_suggestions_but_the_vm_console_stays(self):
         self.repo.set_device_settings("ha", {"web_urls": "HA|http://192.0.2.81:8123"}, NOW)
         nodes = {n["id"]: n for n in services.get_network_topology(self.repo, NOW)["nodes"]}
         links = nodes["ha"]["web_urls"]
-        self.assertEqual([l["label"] for l in links], ["HA", "VM console"])
+        self.assertEqual([l["label"] for l in links], ["HA", "VM in Proxmox"])
         self.assertNotIn("suggested", links[0])
         self.repo.set_device_settings("hv", {"web_urls": "PVE|https://pve.example:8006"}, NOW)
         nodes = {n["id"]: n for n in services.get_network_topology(self.repo, NOW)["nodes"]}
@@ -172,7 +172,7 @@ class DefaultLinksTest(unittest.TestCase):
 
     def test_the_device_detail_has_the_same_links(self):
         detail = services.get_device_detail(self.repo, "ha", NOW)
-        self.assertEqual([l["label"] for l in detail["web_urls"]], ["VM console"])
+        self.assertEqual([l["label"] for l in detail["web_urls"]], ["VM in Proxmox"])
         self.assertEqual([l["label"] for l in services.get_device_detail(self.repo, "gw", NOW)["web_urls"]], ["Web UI"])
 
 

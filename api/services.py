@@ -2648,26 +2648,25 @@ def suggest_web_urls(device):
 
 
 def proxmox_vm_console_url(hypervisor, vmid, name):
-    """The graphical console of a VM inside Proxmox's own web page (noVNC there; the browser asks for the Proxmox login).
-    None when the hypervisor has no node name configured."""
+    """The page of a VM in Proxmox's own web interface (it asks for the Proxmox login if there is none, and its Console button
+    opens the graphical console). The standalone console address (?console=kvm...) is not used: it does not ask for a login and
+    answers "Error 401" to a browser that has no Proxmox session. None when the hypervisor has no address."""
     try:
         config = json.loads(hypervisor.get("poll_config_json") or "{}")
     except ValueError:
         config = {}
-    if not isinstance(config, dict) or not config.get("node_name") or not hypervisor.get("ip"):
+    if not isinstance(config, dict) or not hypervisor.get("ip"):
         return None
     try:
         port = int(config.get("port") or 8006)
     except (TypeError, ValueError):
         port = 8006
-    query = urlencode({"console": "kvm", "novnc": 1, "vmid": int(vmid), "vmname": str(name or ""),
-                       "node": str(config["node_name"]), "resize": "off", "cmd": ""})
-    return "https://%s:%d/?%s" % (hypervisor["ip"], port, query)
+    return "https://%s:%d/#v1:0:=qemu%%2F%d" % (hypervisor["ip"], port, int(vmid))
 
 
 def effective_web_urls(device, stored_text, guest=None, hypervisor=None):
     """The links shown for a machine: the ones an administrator saved, or, when there are none, what can be worked out by
-    itself (Proxmox on :8006, a router's page, a DNS service's own address); plus, for a VM, its graphical console in Proxmox.
+    itself (Proxmox on :8006, a router's page, a DNS service's own address); plus, for a VM, its page in Proxmox (where the graphical console is).
     Links that were not saved carry `"suggested": true`."""
     links = parse_web_urls(stored_text)
     if not links:
@@ -2675,7 +2674,7 @@ def effective_web_urls(device, stored_text, guest=None, hypervisor=None):
     if guest is not None and hypervisor is not None and guest.get("guest_type") == "qemu":
         url = proxmox_vm_console_url(hypervisor, guest["vmid"], guest.get("name"))
         if url is not None and len(url) <= 600:
-            links.append({"label": "VM console", "url": url, "suggested": True})
+            links.append({"label": "VM in Proxmox", "url": url, "suggested": True})
     return links
 
 
