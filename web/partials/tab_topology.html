@@ -28,6 +28,13 @@
       </div>
 
       <div class="topology-toolbar-group">
+        <div class="pill-group" role="group" aria-label="Show the machines as" id="topology-view-toggle">
+          <button type="button" class="btn-pill active" data-topo-view="map" aria-pressed="true">Map</button>
+          <button type="button" class="btn-pill" data-topo-view="list" aria-pressed="false">List</button>
+        </div>
+      </div>
+
+      <div class="topology-toolbar-group">
         <span class="toolbar-label">Filter:</span>
         <div class="pill-group" role="group" aria-label="Device type filter">
           <button type="button" class="btn-pill active" data-topo-filter="all" aria-pressed="true">All</button>
@@ -69,6 +76,8 @@
     <!-- Map and detail drawer share one positioned box: the drawer is absolute, so without it it was anchored to the document
          (hidden under the header, or above the screen on a phone) instead of to the map. -->
     <div class="topology-stage">
+    <!-- The same machines as a list (the default on a phone): grouped by hypervisor, one tap for the detail -->
+    <div id="topology-list" class="topology-list hidden" role="region" aria-label="Machines as a list"></div>
     <!-- Topology Canvas Viewport -->
     <div id="topology-viewport" class="topology-viewport" tabindex="0" role="region" aria-label="Network topology diagram">
       <div id="topology-empty" class="empty-reason-card hidden">
@@ -81,11 +90,11 @@
       </div>
       <svg id="topology-svg" class="topology-svg">
         <defs>
-          <!-- Arrow marker for directed dependency lines -->
-          <marker id="topo-arrow-dep" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <!-- Arrow marker for directed dependency lines. Fixed size (userSpaceOnUse): by default a marker grows with the line, and a selected line is 3 px wide, which made the arrowhead huge -->
+          <marker id="topo-arrow-dep" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
             <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="var(--color-warn)"></path>
           </marker>
-          <marker id="topo-arrow-hyp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <marker id="topo-arrow-hyp" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
             <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="var(--color-cyan)"></path>
           </marker>
         </defs>

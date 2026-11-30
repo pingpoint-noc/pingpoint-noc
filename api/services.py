@@ -13,7 +13,7 @@ import ipaddress
 import json
 import re
 import time
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 import scenario
 from api import capacity
@@ -418,7 +418,9 @@ def get_device_detail(repo, device_id, now_ts, p95_range="1h"):
         return None
     collectors = collector_views(repo, device_id, now_ts)
     detail = device_summary(device, collectors, now_ts)
-    detail["web_urls"] = parse_web_urls(repo.get_device_settings(device_id).get("web_urls", ""))
+    guest_row = repo.find_proxmox_guest_by_matched_device(device_id)
+    hypervisor_row = repo.get_device_status(guest_row["hypervisor_id"]) if guest_row else None
+    detail["web_urls"] = effective_web_urls(device, repo.get_device_settings(device_id).get("web_urls", ""), guest_row, hypervisor_row)
     detail["console"] = target_for_device(repo, device)  # what a terminal on this machine would open (None: none)
 
     raw_interfaces = repo.get_device_interfaces(device_id)
@@ -2645,6 +2647,38 @@ def suggest_web_urls(device):
     return suggestions
 
 
+def proxmox_vm_console_url(hypervisor, vmid, name):
+    """The graphical console of a VM inside Proxmox's own web page (noVNC there; the browser asks for the Proxmox login).
+    None when the hypervisor has no node name configured."""
+    try:
+        config = json.loads(hypervisor.get("poll_config_json") or "{}")
+    except ValueError:
+        config = {}
+    if not isinstance(config, dict) or not config.get("node_name") or not hypervisor.get("ip"):
+        return None
+    try:
+        port = int(config.get("port") or 8006)
+    except (TypeError, ValueError):
+        port = 8006
+    query = urlencode({"console": "kvm", "novnc": 1, "vmid": int(vmid), "vmname": str(name or ""),
+                       "node": str(config["node_name"]), "resize": "off", "cmd": ""})
+    return "https://%s:%d/?%s" % (hypervisor["ip"], port, query)
+
+
+def effective_web_urls(device, stored_text, guest=None, hypervisor=None):
+    """The links shown for a machine: the ones an administrator saved, or, when there are none, what can be worked out by
+    itself (Proxmox on :8006, a router's page, a DNS service's own address); plus, for a VM, its graphical console in Proxmox.
+    Links that were not saved carry `"suggested": true`."""
+    links = parse_web_urls(stored_text)
+    if not links:
+        links = [dict(item, suggested=True) for item in suggest_web_urls(device)]
+    if guest is not None and hypervisor is not None and guest.get("guest_type") == "qemu":
+        url = proxmox_vm_console_url(hypervisor, guest["vmid"], guest.get("name"))
+        if url is not None and len(url) <= 600:
+            links.append({"label": "VM console", "url": url, "suggested": True})
+    return links
+
+
 def get_device_settings_view(repo, device_id):
     """The per-device overrides next to the values they replace, so the UI can show "default" or "custom"."""
     device = repo.get_device_status(device_id)
@@ -3693,9 +3727,10 @@ def get_network_topology(repo, now_ts):
             "is_suppressed": is_suppressed,
             "suppressed_by": suppressed_by,
             "metrics": metrics_summary,
-            "web_urls": parse_web_urls(device_settings.get(dev_id, {}).get("web_urls", "")),
+            "web_urls": [],  # filled below, once the guest it may be is known
             "console": target_for_device(repo, dev),
         }
+        stored_links = device_settings.get(dev_id, {}).get("web_urls", "")
 
         node_services = repo.list_host_services(dev_id)
         if node_services:
@@ -3740,6 +3775,9 @@ def get_network_topology(repo, now_ts):
                 node_data["meta"]["guest_type"] = kind
                 node_data["meta"]["guest_source"] = source
 
+        hypervisor_dev = next((d for d in devices if d["id"] == guest_match["hypervisor_id"]), None) if guest_match else None
+        node_data["web_urls"] = effective_web_urls(dev, stored_links, guest_match, hypervisor_dev)
+
         nodes.append(node_data)
         node_by_id[dev_id] = node_data
 
@@ -3769,7 +3807,8 @@ def get_network_topology(repo, now_ts):
             "is_suppressed": False,
             "suppressed_by": None,
             "metrics": {},
-            "web_urls": [],
+            "web_urls": effective_web_urls({}, "", {"guest_type": kind, "vmid": guest["vmid"], "name": guest["name"]},
+                                           next((d for d in devices if d["id"] == guest["hypervisor_id"]), None)),
             "console": target_for_guest({"hypervisor_id": guest["hypervisor_id"], "vmid": guest["vmid"], "guest_type": kind,
                                          "name": guest["name"]}),
             "unmonitored": True,

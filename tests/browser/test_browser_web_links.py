@@ -36,11 +36,12 @@ class WebLinksTest(BrowserTestCase):
         page = self.open_page()
         self.check_buttons(page, "#target-web-links")
 
-    def test_a_machine_without_links_shows_no_buttons(self):
+    def test_a_machine_with_no_saved_links_shows_the_one_that_can_be_worked_out(self):
+        # the demo's first machine is a router: its own web page is offered without anybody typing it
         page = self.open_page()
-        page.wait_for_selector("#target-section-tag")
-        page.wait_for_function("document.getElementById('target-section-tag').textContent.indexOf('Target:') === 0")
-        self.assertTrue(page.locator("#target-web-links").evaluate("el => el.classList.contains('hidden')"))
+        link = page.locator("#target-web-links a").first
+        link.wait_for(state="visible")
+        self.assertTrue(link.get_attribute("href").startswith("http://"))
 
     def test_the_topology_card_drawer_shows_the_links(self):
         machine = self.give_links()

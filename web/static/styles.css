@@ -3729,6 +3729,11 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
   stroke-width: 3;
 }
 
+/* A selected dependency keeps its own colour, so its (yellow) arrowhead and its line agree */
+.topo-link.link-dependency.highlighted {
+  stroke: var(--color-warn);
+}
+
 .topo-node {
   cursor: pointer;
   outline: none;
@@ -4863,3 +4868,49 @@ body[data-all-machines="1"] #tab-syslog > #logs-panel { display: block; }
 /* The two row actions stay on one line when an open history row makes the table re-fit its columns */
 .fleet-history-btn, .fleet-open { white-space: nowrap; }
 #fleet-panel td[data-label="Open"] { white-space: nowrap; }
+
+/* ===== Topology as a list (the default on a touch screen) ===== */
+.topology-as-list .topology-viewport,
+.topology-as-list .topo-zoom-controls,
+.topology-as-list #topo-no-match { display: none; }
+.topology-list { display: grid; gap: 1rem; padding: 0.25rem 0 0.75rem; }
+.topo-section { display: grid; gap: 0.4rem; }
+.topo-section-title { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); padding-inline: 0.15rem; }
+.topo-rows { list-style: none; display: grid; gap: 0.4rem; padding: 0; margin: 0; }
+.topo-row { display: flex; align-items: stretch; gap: 0.4rem; }
+.topo-row-main {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 0.75rem; text-align: left;
+  min-height: 3.5rem; padding: 0.6rem 0.85rem; background: var(--bg-card); color: var(--text-main);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-md); font: inherit; cursor: pointer;
+}
+.topo-row.selected .topo-row-main { border-color: var(--color-cyan); }
+.topo-row-new .topo-row-main { border-style: dashed; background: var(--bg-body); }
+.topo-row-dot { flex: none; width: 0.7rem; height: 0.7rem; border-radius: 50%; }
+.topo-row-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 0.1rem; }
+.topo-row-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topo-row-sub { font-size: var(--fs-xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topo-row-alerts { flex: none; min-width: 1.4rem; padding: 0.1rem 0.4rem; text-align: center; font-size: var(--fs-xs); font-weight: 700; background: var(--color-danger); color: var(--on-accent); border-radius: 999px; }
+.topo-row-term {
+  flex: none; min-width: 3.25rem; background: var(--bg-inset); color: var(--text-muted); font-family: var(--font-mono);
+  font-weight: 700; border: 1px solid var(--border-default); border-radius: var(--radius-md); cursor: pointer;
+}
+.topo-list-empty { padding: 1rem; color: var(--text-muted); text-align: center; }
+
+/* Touch screens and narrow windows: the detail is a sheet at the bottom of the screen, not a strip over the map */
+@media (max-width: 700px) {
+  .topology-drawer {
+    position: fixed; top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: none; height: auto; max-height: 82dvh;
+    border-left: 0; border-top: 1px solid var(--border-default); border-radius: var(--radius-lg) var(--radius-lg) 0 0; z-index: 120;
+  }
+}
+
+/* Touch screens and narrow windows: nothing inside the page scrolls on its own. A box with its own scrolling keeps the swipe that
+   starts on it, so on a narrow phone, where such a box takes half the screen, going down the page gets stuck. The boxes grow with
+   their content instead and the whole page scrolls; sideways scrolling of a wide table is left alone. The map lets one finger scroll
+   the page vertically (it is dragged sideways, and zoomed with two fingers). */
+@media (pointer: coarse), (max-width: 700px) {
+  .active-alerts-list, .alert-history-body, .table-container.compact, .log-console-container,
+  .timeline-event-list, .timeline-hosts-list { max-height: none; overflow-y: visible; overscroll-behavior: auto; }
+  .table-container { overscroll-behavior-x: contain; }
+  .topology-viewport { touch-action: pan-y; }
+}

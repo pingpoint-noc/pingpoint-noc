@@ -3443,6 +3443,8 @@ var TOPOLOGY_STATE = {
   dragStartY: 0,
   selectedNodeId: null,
   filterType: "all",
+  view: "map",  // "map" or "list" (the list is the default on a phone)
+  lastMatching: null,
   onlyIssues: false,
   searchQuery: "",
   nodePositions: {},
@@ -3615,6 +3617,184 @@ function topologyHostsPerRow() {
   // From a laptop up everything goes in one row (the map is fitted to the panel anyway); a phone gets two
   if (w >= 900) return 8;
   return Math.max(2, Math.min(8, Math.floor((w - 100) / 198)));
+}
+
+// ---- The same machines as a list ------------------------------------------------------------------------------------------
+// A map with pan and zoom is hard to use with a thumb, and it keeps the page from scrolling under the finger. On a touch screen the
+// default is this list instead: grouped by hypervisor, the machines nothing monitors yet apart, one tap for the detail.
+var TOPOLOGY_VIEW_KEY = "mininoc.topology.view";
+
+function defaultTopologyView() {
+  try {
+    var saved = window.localStorage.getItem(TOPOLOGY_VIEW_KEY);
+    if (saved === "map" || saved === "list") {
+      return saved;
+    }
+  } catch (err) {
+    // storage blocked: use the default below
+  }
+  return window.matchMedia && window.matchMedia("(pointer: coarse) and (max-width: 900px)").matches ? "list" : "map";
+}
+
+function setTopologyView(view, remember) {
+  TOPOLOGY_STATE.view = view === "list" ? "list" : "map";
+  if (remember) {
+    try {
+      window.localStorage.setItem(TOPOLOGY_VIEW_KEY, TOPOLOGY_STATE.view);
+    } catch (err) {
+      // not remembered, still applied
+    }
+  }
+  var pane = document.getElementById("tab-topology");
+  if (pane) {
+    pane.classList.toggle("topology-as-list", TOPOLOGY_STATE.view === "list");
+  }
+  var buttons = document.querySelectorAll("[data-topo-view]");
+  var b = 0;
+  for (b = 0; b < buttons.length; b += 1) {
+    var on = buttons[b].getAttribute("data-topo-view") === TOPOLOGY_STATE.view;
+    buttons[b].classList.toggle("active", on);
+    buttons[b].setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  var list = document.getElementById("topology-list");
+  if (list) {
+    list.classList.toggle("hidden", TOPOLOGY_STATE.view !== "list");
+  }
+  if (TOPOLOGY_STATE.view === "list") {
+    renderTopologyList();
+  } else if (TOPOLOGY_STATE.data) {
+    window.setTimeout(fitTopologyView, 60);  // the map was hidden: it has a size again
+  }
+}
+
+function topologyRowSubtitle(node) {
+  var parts = [];
+  if (node.ip) {
+    parts.push(node.ip);
+  } else if (node.meta && node.meta.vmid) {
+    parts.push("VMID " + node.meta.vmid);
+  }
+  parts.push((node.unmonitored ? "NEW " : "") + getNodeTypeBadge(node.type, node.meta));
+  return parts.join(" · ");
+}
+
+function topologyListRow(node) {
+  var row = document.createElement("li");
+  row.className = "topo-row" + (node.unmonitored ? " topo-row-new" : "") + (TOPOLOGY_STATE.selectedNodeId === node.id ? " selected" : "");
+  row.setAttribute("data-node-id", node.id);
+  var main = document.createElement("button");
+  main.type = "button";
+  main.className = "topo-row-main";
+  main.setAttribute("aria-label", "Details of " + node.label);
+  var dot = document.createElement("span");
+  dot.className = "topo-row-dot";
+  dot.style.background = getNodeStatusColor(node.status);
+  var text = document.createElement("span");
+  text.className = "topo-row-text";
+  var name = document.createElement("strong");
+  name.textContent = node.label;
+  var sub = document.createElement("span");
+  sub.className = "topo-row-sub";
+  sub.textContent = topologyRowSubtitle(node);
+  text.appendChild(name);
+  text.appendChild(sub);
+  main.appendChild(dot);
+  main.appendChild(text);
+  if (node.active_alerts_count) {
+    var alerts = document.createElement("span");
+    alerts.className = "topo-row-alerts";
+    alerts.textContent = String(node.active_alerts_count);
+    alerts.setAttribute("aria-label", node.active_alerts_count + " active alerts");
+    main.appendChild(alerts);
+  }
+  main.addEventListener("click", function () { selectTopologyNode(node.id); });
+  row.appendChild(main);
+  if (node.console && window.PingPointConsole && window.PingPointConsole.isAvailable()) {
+    var term = document.createElement("button");
+    term.type = "button";
+    term.className = "topo-row-term";
+    term.textContent = ">_";
+    term.setAttribute("aria-label", "Open a terminal on " + node.label);
+    term.addEventListener("click", function () { window.PingPointConsole.openOverlay(node.console); });
+    row.appendChild(term);
+  }
+  return row;
+}
+
+function topologyListSection(title, nodes) {
+  var section = document.createElement("section");
+  section.className = "topo-section";
+  var heading = document.createElement("h3");
+  heading.className = "topo-section-title";
+  heading.textContent = title;
+  var items = document.createElement("ul");
+  items.className = "topo-rows";
+  nodes.forEach(function (node) { items.appendChild(topologyListRow(node)); });
+  section.appendChild(heading);
+  section.appendChild(items);
+  return section;
+}
+
+function renderTopologyList() {
+  var box = document.getElementById("topology-list");
+  if (!box || !TOPOLOGY_STATE.data) {
+    return;
+  }
+  var nodes = TOPOLOGY_STATE.data.nodes || [];
+  var pieces = [];
+  var placed = {};
+  var network = nodes.filter(function (n) { return n.type === "router" || n.type === "server"; });
+  network.forEach(function (n) { placed[n.id] = true; });
+  if (network.length) {
+    pieces.push(topologyListSection("Network and hosts", network));
+  }
+  nodes.filter(function (n) { return n.type === "hypervisor"; }).forEach(function (hv) {
+    placed[hv.id] = true;
+    var guests = nodes.filter(function (n) { return n.type === "guest" && n.parent_id === hv.id; });
+    guests.forEach(function (g) { placed[g.id] = true; });
+    var monitored = guests.filter(function (g) { return !g.unmonitored; });
+    var fresh = guests.filter(function (g) { return g.unmonitored; });
+    pieces.push(topologyListSection("Proxmox " + (hv.label || hv.id), [hv].concat(monitored)));
+    if (fresh.length) {
+      pieces.push(topologyListSection("Not monitored yet on " + (hv.label || hv.id), fresh));
+    }
+  });
+  var rest = nodes.filter(function (n) { return !placed[n.id] && n.type !== "subnet"; });
+  if (rest.length) {
+    pieces.push(topologyListSection("Other machines", rest));
+  }
+  var empty = document.createElement("p");
+  empty.className = "topo-list-empty hidden";
+  empty.setAttribute("role", "status");
+  empty.textContent = "No machine matches the search or the filter.";
+  box.replaceChildren.apply(box, pieces.concat([empty]));
+  applyTopologyListFilter(TOPOLOGY_STATE.lastMatching);
+}
+
+// The search, the type filter and "only issues" apply to the list too (the same test as the map's).
+function applyTopologyListFilter(matching) {
+  TOPOLOGY_STATE.lastMatching = matching;
+  var box = document.getElementById("topology-list");
+  if (!box) {
+    return;
+  }
+  var visible = 0;
+  var rows = box.querySelectorAll(".topo-row");
+  var r = 0;
+  for (r = 0; r < rows.length; r += 1) {
+    var show = !matching || matching[rows[r].getAttribute("data-node-id")] === true;
+    rows[r].classList.toggle("hidden", !show);
+    if (show) {
+      visible += 1;
+    }
+  }
+  box.querySelectorAll(".topo-section").forEach(function (section) {
+    section.classList.toggle("hidden", section.querySelectorAll(".topo-row:not(.hidden)").length === 0);
+  });
+  var empty = box.querySelector(".topo-list-empty");
+  if (empty) {
+    empty.classList.toggle("hidden", visible > 0 || rows.length === 0);
+  }
 }
 
 // Cards: the height and where the three lines of text sit inside (type with its status dot, name, address). The text is
@@ -4162,6 +4342,9 @@ function renderTopologyGraph() {
   if (TOPOLOGY_STATE.selectedNodeId) {
     selectTopologyNode(TOPOLOGY_STATE.selectedNodeId);
   }
+  if (TOPOLOGY_STATE.view === "list") {
+    renderTopologyList();
+  }
 }
 
 // U2: arriving in Topology, the card of the selected machine pulses for a second and is brought into view (with reduced motion it is
@@ -4298,6 +4481,10 @@ function applyTopologyFilters() {
   }
 
   updateTopologyNoMatch(nodes, matchingNodeIds, query);
+  TOPOLOGY_STATE.lastMatching = matchingNodeIds;
+  if (TOPOLOGY_STATE.view === "list") {
+    applyTopologyListFilter(matchingNodeIds);
+  }
 
   for (i = 0; i < linkEls.length; i += 1) {
     var lEl = linkEls[i];
@@ -4317,6 +4504,9 @@ function selectTopologyNode(nodeId) {
   var nodeEls = document.querySelectorAll(".topo-node");
   var linkEls = document.querySelectorAll(".topo-link");
   var drawer = document.getElementById("topology-drawer");
+  document.querySelectorAll(".topo-row").forEach(function (row) {
+    row.classList.toggle("selected", !!nodeId && row.getAttribute("data-node-id") === nodeId);
+  });
 
   if (!nodeId) {
     if (drawer) drawer.classList.add("hidden");
@@ -4528,6 +4718,12 @@ function initTopologyControls() {
   var refreshBtn = document.getElementById("topology-refresh-btn");
   var closeDrawerBtn = document.getElementById("drawer-close-btn");
   watchTopologyResize(viewport);
+
+  // Map or list: a touch screen starts on the list; the choice is remembered
+  document.querySelectorAll("[data-topo-view]").forEach(function (button) {
+    button.addEventListener("click", function () { setTopologyView(button.getAttribute("data-topo-view"), true); });
+  });
+  setTopologyView(defaultTopologyView(), false);
 
   var zoomInBtn = document.getElementById("topo-zoom-in");
   var zoomOutBtn = document.getElementById("topo-zoom-out");

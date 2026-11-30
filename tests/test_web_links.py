@@ -83,7 +83,9 @@ class WebLinksApiTest(unittest.TestCase):
         expected = [{"label": "Panel", "url": "http://192.0.2.20:8080"}]
         nodes = {n["id"]: n for n in self.client.get("/api/topology").json()["nodes"]}
         self.assertEqual(nodes["box"]["web_urls"], expected)
-        self.assertEqual(nodes["hv"]["web_urls"], [])
+        # nothing saved for the hypervisor: its own console address is offered by default
+        self.assertEqual(nodes["hv"]["web_urls"], [{"label": "Proxmox", "url": "https://192.0.2.10:8006", "suggested": True}])
+        self.assertNotIn("suggested", nodes["box"]["web_urls"][0])
         self.assertEqual(self.client.get("/api/devices/box").json()["web_urls"], expected)
 
     def test_a_bad_link_is_refused_with_a_message_and_nothing_is_saved(self):
@@ -115,6 +117,63 @@ class WebLinksApiTest(unittest.TestCase):
         )
         conn.close()
         self.assertNotIn("s3cr3t-value", self.client.get("/api/devices/hv/settings").text)
+
+
+class DefaultLinksTest(unittest.TestCase):
+    """A machine whose address can be worked out gets its link without anybody typing it."""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp_dir.cleanup)
+        db_path = Path(self.temp_dir.name) / "t.db"
+        self.repo = create_repository("sqlite", db_path)
+        self.repo.init_storage()
+        self.repo.ensure_device("hv", "Hypervisor", "192.0.2.10", device_type="proxmox",
+                                poll_config_json='{"node_name": "pve", "port": 8006}')
+        self.repo.ensure_device("gw", "Router", "192.0.2.1", device_type="router", has_snmp=0)
+        self.repo.ensure_device("dns", "AdGuard", "192.0.2.70", device_type="dns", has_snmp=0,
+                                poll_config_json='{"dns_type": "adguard", "api_url": "http://192.0.2.70:3000"}')
+        self.repo.ensure_device("nas", "NAS", "192.0.2.71", device_type="server", has_snmp=0)
+        self.repo.ensure_device("ha", "Home Assistant", "192.0.2.81", device_type="server", has_snmp=0)
+        self.repo.upsert_proxmox_guest(hypervisor_id="hv", vmid=109, guest_type="qemu", name="haos", status="running",
+                                       ip_addresses="", matched_device_id="ha", updated_utc=NOW)
+        self.repo.upsert_proxmox_guest(hypervisor_id="hv", vmid=108, guest_type="qemu", name="sensor", status="stopped",
+                                       ip_addresses="", updated_utc=NOW)
+        self.nodes = {n["id"]: n for n in services.get_network_topology(self.repo, NOW)["nodes"]}
+
+    def urls(self, node_id):
+        return {link["label"]: link["url"] for link in self.nodes[node_id]["web_urls"]}
+
+    def test_the_hypervisor_the_router_and_a_dns_service_have_a_link_by_default(self):
+        self.assertEqual(self.urls("hv"), {"Proxmox": "https://192.0.2.10:8006"})
+        self.assertEqual(self.urls("gw"), {"Web UI": "http://192.0.2.1"})
+        self.assertEqual(self.urls("dns"), {"Web UI": "http://192.0.2.70:3000"})
+        self.assertEqual(self.nodes["nas"]["web_urls"], [])  # nothing to go on: it needs to be saved by hand
+
+    def test_a_vm_opens_its_graphical_console_inside_proxmox(self):
+        link = self.urls("ha")["VM console"]
+        self.assertTrue(link.startswith("https://192.0.2.10:8006/?"))
+        for part in ("console=kvm", "novnc=1", "vmid=109", "vmname=haos", "node=pve"):
+            self.assertIn(part, link)
+
+    def test_a_machine_nothing_monitors_yet_has_the_console_link_too(self):
+        link = self.urls("pvguest:hv:108")["VM console"]
+        self.assertIn("vmid=108", link)
+
+    def test_saved_links_replace_the_suggestions_but_the_vm_console_stays(self):
+        self.repo.set_device_settings("ha", {"web_urls": "HA|http://192.0.2.81:8123"}, NOW)
+        nodes = {n["id"]: n for n in services.get_network_topology(self.repo, NOW)["nodes"]}
+        links = nodes["ha"]["web_urls"]
+        self.assertEqual([l["label"] for l in links], ["HA", "VM console"])
+        self.assertNotIn("suggested", links[0])
+        self.repo.set_device_settings("hv", {"web_urls": "PVE|https://pve.example:8006"}, NOW)
+        nodes = {n["id"]: n for n in services.get_network_topology(self.repo, NOW)["nodes"]}
+        self.assertEqual([l["url"] for l in nodes["hv"]["web_urls"]], ["https://pve.example:8006"])
+
+    def test_the_device_detail_has_the_same_links(self):
+        detail = services.get_device_detail(self.repo, "ha", NOW)
+        self.assertEqual([l["label"] for l in detail["web_urls"]], ["VM console"])
+        self.assertEqual([l["label"] for l in services.get_device_detail(self.repo, "gw", NOW)["web_urls"]], ["Web UI"])
 
 
 if __name__ == "__main__":
