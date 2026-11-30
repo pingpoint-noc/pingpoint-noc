@@ -4117,6 +4117,23 @@ class SQLiteRepository(StorageRepository):
         finally:
             conn.close()
 
+    def link_proxmox_guest(self, hypervisor_id, vmid, device_id):
+        """Tie a guest to a monitored device now (the poller would do it within a cycle): the device sits behind the
+        hypervisor and depends on it unless it already depends on something else."""
+        conn = self.open_write()
+        try:
+            with write_transaction(conn):
+                conn.execute(
+                    "UPDATE proxmox_guests SET matched_device_id = ? WHERE hypervisor_id = ? AND vmid = ?;",
+                    (device_id, hypervisor_id, int(vmid)),
+                )
+                conn.execute(
+                    "UPDATE devices SET parent_device_id = ?, depends_on = COALESCE(depends_on, ?) WHERE id = ?;",
+                    (hypervisor_id, hypervisor_id, device_id),
+                )
+        finally:
+            conn.close()
+
     def find_proxmox_guest_by_matched_device(self, device_id):
         """Find the hypervisor and guest record for a monitored device (reverse lookup)."""
         conn = self.open_read()

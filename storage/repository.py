@@ -512,6 +512,10 @@ class StorageRepository(ABC):
     def list_proxmox_guests(self, hypervisor_id):
         """List all virtual guests hosted on a Proxmox hypervisor."""
 
+    def link_proxmox_guest(self, hypervisor_id, vmid, device_id):
+        """Tie a guest to a monitored device (and put the device behind the hypervisor)."""
+        raise NotImplementedError
+
     @abstractmethod
     def find_proxmox_guest_by_matched_device(self, device_id):
         """Find the hypervisor and guest record for a monitored device (reverse lookup)."""

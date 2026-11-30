@@ -199,4 +199,19 @@ def status(repo, now_ts, suggestions=None, proposals=None, destinations=None, en
                      "destinations": names, "tested_utc": int(tested) if str(tested or "").isdigit() else None}
 
     steps = [networks, found, learning, notifications]
+
+    # W5: only where a hypervisor is monitored. A machine created later on it reopens the guide, so a new VM is noticed.
+    if any(d.get("device_type") == "proxmox" and d.get("status") == "active" for d in devices):
+        from api import services  # local: keeps this module importable without the whole service layer
+
+        new_guests = services.list_new_guests(repo, now_ts)
+        steps.append({
+            "id": "guests", "title": "New machines on Proxmox",
+            "state": "attention" if new_guests else "done",
+            "detail": ("%d machine%s on a hypervisor %s not monitored yet. Add each one, or ignore it." %
+                       (len(new_guests), "" if len(new_guests) == 1 else "s", "is" if len(new_guests) == 1 else "are"))
+            if new_guests else "Every virtual machine and container on the hypervisors is monitored or ignored.",
+            "guests": new_guests[:MAX_LISTED],
+            "total": len(new_guests),
+        })
     return {"steps": steps, "complete": all(step["state"] == "done" for step in steps)}

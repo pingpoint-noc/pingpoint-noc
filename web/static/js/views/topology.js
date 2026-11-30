@@ -586,14 +586,14 @@ function renderTopologyGraph() {
     if (pos) {
       var nodeGroup = document.createElementNS("http://www.w3.org/2000/svg", "g");
       var isSelected = TOPOLOGY_STATE.selectedNodeId === node.id;
-      nodeGroup.setAttribute("class", "topo-node" + (isSelected ? " selected" : ""));
+      nodeGroup.setAttribute("class", "topo-node" + (isSelected ? " selected" : "") + (node.unmonitored ? " topo-node-unmonitored" : ""));
       nodeGroup.setAttribute("data-node-id", node.id);
       nodeGroup.setAttribute("tabindex", "0");
       nodeGroup.setAttribute("role", "button");
       nodeGroup.setAttribute("aria-label", node.label + " (" + node.type + ")");
 
       var stColor = getNodeStatusColor(node.status);
-      var badgeText = getNodeTypeBadge(node.type, node.meta);
+      var badgeText = (node.unmonitored ? "NEW · " : "") + getNodeTypeBadge(node.type, node.meta);
       var subText = node.ip || (node.meta && node.meta.vmid ? "VMID " + node.meta.vmid : "");
       var titleText = node.label;
       if (node.type === "subnet") {
@@ -900,6 +900,7 @@ function selectTopologyNode(nodeId) {
     else if (node.status === "firing") stDesc.textContent = (node.active_alerts_count || 1) + " alert(s) currently firing on this target.";
     else if (node.status === "maintenance") stDesc.textContent = "Target is under a scheduled maintenance window.";
     else if (node.status === "degraded") stDesc.textContent = "Metrics or dependent upstream services degraded.";
+    else if (node.status === "unmonitored") stDesc.textContent = "The hypervisor reports this machine, but nothing monitors it yet.";
     else stDesc.textContent = "Status unknown or target not actively polled.";
   }
 
@@ -988,6 +989,26 @@ function selectTopologyNode(nodeId) {
   }
 
   renderWebLinks(document.getElementById("drawer-web-links"), node.web_urls);
+
+  // A machine the hypervisor reports and nothing monitors: the card offers to add it (or ignore it) instead of an Overview
+  var newGuestBox = document.getElementById("drawer-new-guest");
+  if (newGuestBox) {
+    newGuestBox.classList.toggle("hidden", !node.unmonitored);
+    // The map redraws itself on every refresh and selects the card again: keep the form (and what is typed in it) while it is
+    // still the same machine.
+    var sameForm = node.unmonitored && newGuestBox.getAttribute("data-node") === node.id && newGuestBox.firstChild;
+    if (!sameForm) {
+      newGuestBox.innerHTML = "";
+      newGuestBox.removeAttribute("data-node");
+      if (node.unmonitored && node.new_guest) {
+        newGuestBox.appendChild(newGuestPanel(node.new_guest, refreshAfterGuestChange));
+        newGuestBox.setAttribute("data-node", node.id);
+      }
+    }
+  }
+  if (viewOverviewBtn) {
+    viewOverviewBtn.classList.toggle("hidden", !!node.unmonitored);
+  }
 
   // Inspect in Overview Button
   if (viewOverviewBtn) {

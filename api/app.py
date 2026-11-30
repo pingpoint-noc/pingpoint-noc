@@ -930,6 +930,47 @@ def create_app(db_path, clock=utc_now):
             raise HTTPException(status_code=404, detail="unknown device")
         return view
 
+    @app.get("/api/guests/new")
+    def new_guests():
+        """VMs and containers a Proxmox hypervisor reports that nothing monitors yet (and nobody dismissed)."""
+        return {"guests": services.list_new_guests(repo, clock())}
+
+    @app.post("/api/guests/{hypervisor_id}/{vmid}/adopt")
+    def adopt_guest(
+        hypervisor_id: str,
+        vmid: int,
+        payload: dict = Body(default={}),
+        x_admin_token: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ):
+        actor = authorize_admin(x_admin_token, authorization)
+        try:
+            result = services.adopt_guest(
+                repo, hypervisor_id, vmid, clock(), name=payload.get("name"), ip=payload.get("ip"),
+                device_type=str(payload.get("device_type") or "linux"),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        if result is None:
+            raise HTTPException(status_code=404, detail="unknown guest")
+        record_audit(actor, "guest.adopt", [hypervisor_id, str(vmid), result["device_id"]])
+        return result
+
+    @app.post("/api/guests/{hypervisor_id}/{vmid}/dismiss")
+    def dismiss_guest(
+        hypervisor_id: str,
+        vmid: int,
+        payload: dict = Body(default={}),
+        x_admin_token: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ):
+        actor = authorize_admin(x_admin_token, authorization)
+        restore = payload.get("restore") is True
+        if not services.dismiss_guest(repo, hypervisor_id, vmid, clock(), restore=restore):
+            raise HTTPException(status_code=404, detail="unknown hypervisor")
+        record_audit(actor, "guest.restore" if restore else "guest.dismiss", [hypervisor_id, str(vmid)])
+        return {"ok": True}
+
     @app.put("/api/devices/{device_id}/settings")
     def update_device_settings(
         device_id: str,

@@ -3922,6 +3922,20 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
   gap: 0.6rem;
 }
 
+/* A machine the hypervisor reports and nothing monitors yet: dashed outline, dimmer, with the form in its card */
+.topo-node-unmonitored .topo-node-card { stroke-dasharray: 6 4; fill-opacity: 0.55; }
+.new-guest { display: grid; gap: 0.6rem; }
+.new-guest .settings-field { gap: 0.25rem; }
+.setup-guest { margin-top: 0.75rem; padding: 0.75rem; border: 1px dashed var(--border-subtle); border-radius: 8px; }
+.drawer-section { padding: 0.75rem 1.25rem; border-top: 1px solid var(--border-subtle); }
+.adopted-notice {
+  position: fixed; z-index: 60; left: 1rem; bottom: 1rem; width: min(34rem, calc(100vw - 2rem));
+  display: grid; gap: 0.6rem; padding: 1rem 1.1rem; background: var(--bg-card); color: var(--text-main);
+  border: 1px solid var(--border-focus); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
+}
+.adopted-notice p { margin: 0; }
+.adopted-command { display: block; padding: 0.5rem 0.65rem; overflow-wrap: anywhere; user-select: all; background: var(--bg-inset); border-radius: var(--radius-sm); font-size: var(--fs-xs); }
+
 /* Links to a machine's own web interface: the label opens it here, the arrow in a new tab (joined like one control). */
 .web-links { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .web-link { display: inline-flex; }

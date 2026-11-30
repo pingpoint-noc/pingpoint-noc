@@ -3082,6 +3082,123 @@ def get_proxmox_view(repo, device_id, now_ts):
     }
 
 
+# ---- New machines on a hypervisor: seen by the Proxmox poller, not monitored yet ------------------------------------------
+
+GUEST_FRESH_SECONDS = 600  # a guest the poller has not refreshed for this long is gone from the hypervisor (the poll is every 30 s)
+KEY_DISMISSED_GUESTS = "dismissed_guests"  # on the hypervisor: vmids the administrator chose to leave alone
+KEY_GUEST_LINK = "pve_guest"  # on a device: "<hypervisor id>:<vmid>", read by the poller (collectors.proxmox.poller)
+
+
+def _dismissed_vmids(repo, hypervisor_id):
+    stored = repo.get_device_settings(hypervisor_id).get(KEY_DISMISSED_GUESTS, "")
+    return {int(part) for part in stored.split(",") if part.strip().isdigit()}
+
+
+def _guest_addresses(text):
+    """Usable IPv4 addresses of a guest, as the poller stored them (a comma separated list)."""
+    found = []
+    for part in str(text or "").replace(" ", ",").split(","):
+        try:
+            address = ipaddress.ip_address(part.strip())
+        except ValueError:
+            continue
+        if address.version == 4 and not (address.is_loopback or address.is_link_local or address.is_unspecified):
+            found.append(str(address))
+    return found
+
+
+def list_new_guests(repo, now_ts):
+    """Guests of the active Proxmox hypervisors that no monitored device matches, that the administrator has not dismissed
+    and that the poller saw lately. Stopped guests are listed too (a VM that is only switched on now and then is still new)."""
+    guests = []
+    for device in repo.list_inventory_devices():
+        if device.get("device_type") != "proxmox" or device.get("status") != "active":
+            continue
+        dismissed = _dismissed_vmids(repo, device["id"])
+        for guest in repo.list_proxmox_guests(device["id"]):
+            if guest.get("matched_device_id") or int(guest["vmid"]) in dismissed:
+                continue
+            if now_ts - int(guest.get("updated_utc") or 0) > GUEST_FRESH_SECONDS:
+                continue
+            addresses = _guest_addresses(guest.get("ip_addresses"))
+            guests.append({
+                "hypervisor_id": device["id"],
+                "hypervisor_name": device.get("name") or device["id"],
+                "vmid": int(guest["vmid"]),
+                "guest_type": guest["guest_type"],
+                "name": guest["name"],
+                "status": guest["status"],
+                "ips": addresses,
+                "cpus": guest.get("cpus"),
+                "memory_bytes": guest.get("maxmem_bytes"),
+                "node_id": "pvguest:%s:%d" % (device["id"], int(guest["vmid"])),
+            })
+    return guests
+
+
+def _device_id_from_name(repo, name):
+    """A free device id made of the name ("Home Assistant" -> "home-assistant", then "-2", "-3" if taken)."""
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "machine"
+    taken = {str(d["id"]).lower() for d in repo.list_inventory_devices()}
+    candidate, number = base, 2
+    while candidate in taken:
+        candidate = "%s-%d" % (base, number)
+        number += 1
+    return candidate
+
+
+def adopt_guest(repo, hypervisor_id, vmid, now_ts, name=None, ip=None, device_type="linux"):
+    """Start monitoring a guest the poller found: a device behind its hypervisor, watched by ping, tied to the guest so the
+    link survives a rename. An existing device that already has that address is linked instead of duplicated.
+    Returns {"device_id", "created", "name", "ip"}; ValueError for a bad request, None for an unknown guest."""
+    guest = next((g for g in repo.list_proxmox_guests(hypervisor_id) if int(g["vmid"]) == int(vmid)), None)
+    if guest is None:
+        return None
+    if guest.get("matched_device_id"):
+        raise ValueError("this machine is already monitored as %s" % guest["matched_device_id"])
+    clean_name = str(name if name not in (None, "") else guest["name"]).strip()
+    if not clean_name or len(clean_name) > 64 or re.search(r"[\x00-\x1f\x7f]", clean_name):
+        raise ValueError("the name must be 1 to 64 characters")
+    if device_type not in ALLOWED_DEVICE_TYPES or device_type in ("router", "proxmox", "platform"):
+        raise ValueError("device_type must be one of: " + ", ".join(t for t in ALLOWED_DEVICE_TYPES if t not in ("router", "proxmox", "platform")))
+    known = _guest_addresses(guest.get("ip_addresses"))
+    raw_ip = str(ip).strip() if ip not in (None, "") else (known[0] if known else "")
+    if not raw_ip:
+        raise ValueError("this machine reports no IP address (a VM without the guest agent): type the one it uses")
+    try:
+        clean_ip = str(ipaddress.ip_address(raw_ip))
+    except ValueError:
+        raise ValueError("%r is not an IP address" % raw_ip[:60])
+    existing = next((d for d in repo.list_inventory_devices() if d.get("ip") == clean_ip and d.get("device_type") != "proxmox"), None)
+    if existing is not None:
+        device_id, created = existing["id"], False
+    else:
+        device_id, created = _device_id_from_name(repo, clean_name), True
+        repo.ensure_device(
+            device_id, clean_name, clean_ip, device_type=device_type, parent_device_id=hypervisor_id,
+            has_snmp=0, hostname=clean_name, probe_status="manual",
+        )
+    repo.set_device_settings(device_id, {KEY_GUEST_LINK: "%s:%d" % (hypervisor_id, int(vmid))}, now_ts)
+    repo.link_proxmox_guest(hypervisor_id, int(vmid), device_id)
+    return {"device_id": device_id, "created": created, "name": clean_name, "ip": clean_ip}
+
+
+def dismiss_guest(repo, hypervisor_id, vmid, now_ts, restore=False):
+    """Leave a guest out of the "new machines" list (or bring it back). Returns False for an unknown hypervisor."""
+    device = repo.get_device_status(hypervisor_id)
+    if device is None or device.get("device_type") != "proxmox":
+        return False
+    wanted = _dismissed_vmids(repo, hypervisor_id)
+    if restore:
+        wanted.discard(int(vmid))
+    else:
+        wanted.add(int(vmid))
+    repo.set_device_settings(
+        hypervisor_id, {KEY_DISMISSED_GUESTS: ",".join(str(v) for v in sorted(wanted)) or None}, now_ts
+    )
+    return True
+
+
 RESOURCE_METRICS = (
     ("cpu_pct", "cpu_load_pct"),
     ("memory_pct", "memory_used_pct"),
@@ -3622,6 +3739,47 @@ def get_network_topology(repo, now_ts):
 
         nodes.append(node_data)
         node_by_id[dev_id] = node_data
+
+    # Guests the hypervisor reports that nothing monitors yet: drawn under their hypervisor with a dashed outline, so a new
+    # VM or container is seen the moment it exists and can be added from its card.
+    for guest in list_new_guests(repo, now_ts):
+        if guest["hypervisor_id"] not in node_by_id:
+            continue
+        kind = guest["guest_type"]
+        guest_node = {
+            "id": guest["node_id"],
+            "name": guest["name"],
+            "label": guest["name"],
+            "hostname": "",
+            "ip": guest["ips"][0] if guest["ips"] else "",
+            "device_type": "unknown",
+            "type": "guest",
+            "status": "unmonitored",
+            "parent_device_id": guest["hypervisor_id"],
+            "parent_id": guest["hypervisor_id"],
+            "depends_on": None,
+            "subnet": "",
+            "reachable": 0,
+            "last_seen_utc": None,
+            "active_alerts_count": 0,
+            "in_maintenance": False,
+            "is_suppressed": False,
+            "suppressed_by": None,
+            "metrics": {},
+            "web_urls": [],
+            "unmonitored": True,
+            "guest_info": {
+                "hypervisor_id": guest["hypervisor_id"], "vmid": guest["vmid"], "guest_type": kind,
+                "cpus": guest["cpus"], "memory_bytes": guest["memory_bytes"], "disk_bytes": None,
+            },
+            "new_guest": guest,
+            "meta": {
+                "device_id": guest["node_id"], "ip": "", "hostname": "", "cpu_pct": None, "mem_pct": None, "services": [],
+                "vmid": guest["vmid"], "guest_type": kind, "status": guest["status"], "guest_source": "proxmox_api",
+            },
+        }
+        nodes.append(guest_node)
+        node_by_id[guest["node_id"]] = guest_node
 
     # Link Router to Subnets and Interfaces
     for dev in devices:

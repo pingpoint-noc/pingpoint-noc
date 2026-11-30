@@ -28,6 +28,10 @@ from storage import create_repository
 
 LOGGER = logging.getLogger("mini_noc.proxmox_poller")
 
+# Per-device setting that ties a monitored device to one Proxmox guest ("<hypervisor id>:<vmid>"): written when an
+# administrator adds a new guest to monitoring, read first when guests are correlated.
+GUEST_LINK_KEY = "pve_guest"
+
 
 def utc_now():
     """Return current UTC epoch timestamp in seconds."""
@@ -200,6 +204,7 @@ def poll_proxmox_device(repo, device, now_ts=None, client_factory=None, environ=
                 ips=[],
                 macs=macs,
                 guest_name=vm["name"],
+                vmid=vmid,
             )
 
             repo.upsert_proxmox_guest(
@@ -247,6 +252,7 @@ def poll_proxmox_device(repo, device, now_ts=None, client_factory=None, environ=
                 ips=ips,
                 macs=macs,
                 guest_name=ct["name"],
+                vmid=vmid,
             )
 
             repo.upsert_proxmox_guest(
@@ -299,12 +305,23 @@ def poll_proxmox_device(repo, device, now_ts=None, client_factory=None, environ=
         return {"ok": False, "error": str(exc)}
 
 
-def correlate_guest_device(repo, hypervisor_id, ips, macs, guest_name):
+def correlate_guest_device(repo, hypervisor_id, ips, macs, guest_name, vmid=None):
     """Find a matching device in the Mini-NOC inventory and set parent dependency."""
     matched_device = None
 
+    # 0. A link made by hand ("Add to monitoring" on a new guest) wins over the guesses below, so renaming the device or
+    # changing its address does not break it.
+    if vmid is not None:
+        wanted = "%s:%d" % (hypervisor_id, int(vmid))
+        for linked_id, values in repo.get_device_settings().items():
+            if values.get(GUEST_LINK_KEY) == wanted:
+                linked = repo.get_device_status(linked_id)
+                if linked is not None and linked["id"] != hypervisor_id:
+                    matched_device = linked
+                    break
+
     # 1. Match by IP
-    for ip in ips:
+    for ip in (ips if matched_device is None else []):
         # Several devices may share one address (a DNS or web service running on a host): the guest is the host
         # itself, so a service device ("dns") only matches when nothing else has that address.
         same_ip = [d for d in repo.list_monitored_devices() if d.get("ip") == ip and d["id"] != hypervisor_id]

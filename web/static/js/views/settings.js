@@ -708,6 +708,23 @@ async function loadSetupGuide() {
         names.textContent = "Without a role: " + step.to_review.map(function (d) { return d.name + " (" + d.ip + ")"; }).join(", ");
         li.appendChild(names);
       }
+      if (step.id === "guests") {
+        step.guests.forEach(function (guest) {
+          var card = document.createElement("div");
+          card.className = "setup-guest";
+          var gTitle = document.createElement("strong");
+          gTitle.textContent = guest.name;
+          card.appendChild(gTitle);
+          card.appendChild(newGuestPanel(guest, refreshAfterGuestChange));
+          li.appendChild(card);
+        });
+        if (step.total > step.guests.length) {
+          var more = document.createElement("p");
+          more.className = "dest-blurb";
+          more.textContent = "And " + (step.total - step.guests.length) + " more once these are dealt with.";
+          li.appendChild(more);
+        }
+      }
       if (step.id === "learning") {
         step.proposals.forEach(function (proposal) {
           var row = document.createElement("div");
