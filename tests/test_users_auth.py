@@ -169,7 +169,7 @@ class LoginApiTest(ApiBase):
         self.assertEqual(body["username"], "alice")
         self.assertEqual(body["role"], "admin")
         self.assertEqual(body["expires_utc"], NOW + auth.SESSION_SECONDS)
-        self.assertEqual(auth.SESSION_SECONDS, 8 * 3600)
+        self.assertEqual(auth.SESSION_SECONDS, 12 * 3600)
         self.assertNotIn("hash", response.text.lower())
         self.assertNotIn("pass-alice-1", response.text)
         self.assertEqual(self.repo.get_user("alice")["last_login_utc"], NOW)
@@ -209,6 +209,101 @@ class LoginApiTest(ApiBase):
             self.login("alice", "bad")
         self.assertEqual(self.login("alice", "pass-alice-1").status_code, 200)
         self.assertEqual(self.login("alice", "pass-alice-1").status_code, 200)
+
+
+PAGE = {"X-PingPoint-Request": "1"}
+
+
+def max_age(response):
+    cookie = response.headers.get("set-cookie", "")
+    for part in cookie.split(";"):
+        if part.strip().lower().startswith("max-age="):
+            return int(part.split("=")[1])
+    return None
+
+
+class LongSessionTest(ApiBase):
+    """A session that is used does not run out, a remembered device lasts months, and the cookie opens writes only with
+    the page's own header (the CSRF defence)."""
+
+    def test_remember_this_device_issues_a_90_day_cookie(self):
+        response = self.client.post("/api/login", json={"username": "alice", "password": "pass-alice-1", "remember": True})
+        self.assertEqual(max_age(response), 90 * 86400)
+        self.assertEqual(response.json()["expires_utc"], NOW + 90 * 86400)
+        plain = self.client.post("/api/login", json={"username": "alice", "password": "pass-alice-1"})
+        self.assertEqual(max_age(plain), 12 * 3600)
+
+    def test_a_cookie_alone_cannot_write_but_with_the_page_header_it_can(self):
+        self.login("alice", "pass-alice-1")  # the test client keeps the cookie
+        self.assertEqual(self.client.put("/api/settings", json={"min_severity": "critical"}).status_code, 401)
+        self.assertEqual(self.client.put("/api/settings", json={"min_severity": "critical"}, headers=PAGE).status_code, 200)
+
+    def test_a_viewer_cookie_with_the_header_is_still_read_only(self):
+        self.login("guest", "pass-guest-1")
+        self.assertEqual(self.client.put("/api/settings", json={"min_severity": "critical"}, headers=PAGE).status_code, 403)
+
+    def test_the_header_without_any_session_does_not_open_anything(self):
+        self.assertEqual(self.client.put("/api/settings", json={}, headers=PAGE).status_code, 401)
+
+    def test_an_invalid_bearer_is_not_rescued_by_the_cookie(self):
+        self.login("alice", "pass-alice-1")
+        headers = dict(PAGE, Authorization="Bearer junk")
+        self.assertEqual(self.client.put("/api/settings", json={}, headers=headers).status_code, 401)
+
+    def test_use_renews_the_cookie_but_not_on_every_request(self):
+        self.login("alice", "pass-alice-1")
+        self.clock.value = NOW + 3600  # an hour in: less than a quarter of 12 h has gone by
+        self.assertIsNone(max_age(self.client.get("/api/me")))
+        self.clock.value = NOW + 4 * 3600
+        renewed = self.client.get("/api/me")
+        self.assertEqual(max_age(renewed), 12 * 3600)
+
+    def test_a_used_session_outlives_its_first_window(self):
+        self.login("alice", "pass-alice-1")
+        for hours in (4, 8, 12, 16, 20, 24, 28):  # each visit renews, so the 12 h window never closes
+            self.clock.value = NOW + hours * 3600
+            self.assertEqual(self.client.get("/api/me").status_code, 200)
+
+    def test_an_unused_session_ends_after_its_window(self):
+        self.login("alice", "pass-alice-1")
+        self.clock.value = NOW + 12 * 3600 + 1
+        self.assertEqual(self.client.get("/api/me").status_code, 401)
+
+    def test_renewal_never_goes_past_the_absolute_maximum(self):
+        self.login("alice", "pass-alice-1")
+        day = 86400
+        for hours in range(10, 161, 10):  # a visit every 10 h keeps it alive for days
+            self.clock.value = NOW + hours * 3600
+            response = self.client.get("/api/me")
+            self.assertEqual(response.status_code, 200)
+        self.assertEqual(max_age(response), 8 * 3600)  # at 160 h only the 8 h left of the 7 days are granted
+        self.clock.value = NOW + 7 * day - 600
+        self.assertEqual(self.client.get("/api/me").status_code, 200)
+        self.assertIsNone(max_age(self.client.get("/api/me")))  # nothing left to extend
+        self.clock.value = NOW + 7 * day + 1
+        self.assertEqual(self.client.get("/api/me").status_code, 401)
+
+    def test_a_signed_out_or_changed_session_is_not_renewed(self):
+        self.login("alice", "pass-alice-1")
+        self.repo.set_user_password("alice", auth.hash_password("brand-new-pass"))
+        self.clock.value = NOW + 4 * 3600
+        response = self.client.get("/api/me")
+        self.assertEqual(response.status_code, 401)
+        self.assertIsNone(max_age(response))
+
+    def test_auth_status_tells_a_new_tab_who_the_cookie_belongs_to_without_a_401(self):
+        anonymous = self.client.get("/api/auth-status")
+        self.assertEqual(anonymous.status_code, 200)
+        self.assertIsNone(anonymous.json()["session"])
+        self.login("alice", "pass-alice-1")
+        self.assertEqual(self.client.get("/api/auth-status").json()["session"], {"username": "alice", "role": "admin"})
+
+    def test_login_and_logout_are_audited(self):
+        self.login("alice", "pass-alice-1")
+        self.client.post("/api/logout", headers=PAGE)
+        actions = [entry["action"] for entry in self.repo.list_settings_audit(limit=10)]
+        self.assertIn("auth.login", actions)
+        self.assertIn("auth.logout", actions)
 
 
 class SessionApiTest(ApiBase):

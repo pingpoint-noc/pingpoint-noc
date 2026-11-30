@@ -13,12 +13,19 @@ NTFY_VALUE = "http://ntfy.invalid/browser-test-topic"
 
 class SettingsWithUserTest(BrowserTestCase):
     SERVER_PER_TEST = True
+    # Rows of the change log that are settings changes (sign-ins and sign-outs, action "auth.*", are logged there too).
+    SETTINGS_ROWS_JS = (
+        "Array.from(document.querySelectorAll('#audit-tbody tr'))"
+        ".filter(function (r) { return r.cells[2].textContent.indexOf('auth.') !== 0; }).length"
+    )
 
     def audit_rows(self, page):
         rows = []
         cells = page.locator("#audit-tbody tr")
         for index in range(cells.count()):
-            rows.append(cells.nth(index).inner_text())
+            text = cells.nth(index).inner_text()
+            if "\tauth." not in text:  # sign-ins and sign-outs are logged too, but these tests are about settings changes
+                rows.append(text)
         return rows
 
     def wait_for_message(self, page, prefix):
@@ -34,7 +41,7 @@ class SettingsWithUserTest(BrowserTestCase):
         """
         page.click("#settings-save")
         self.wait_for_message(page, "Saved.")
-        page.wait_for_function("document.querySelectorAll('#audit-tbody tr').length > 0")
+        page.wait_for_function(self.SETTINGS_ROWS_JS + " > 0")
         page.wait_for_load_state("networkidle")
 
     def test_first_save_on_a_fresh_database_lists_the_defaults_it_stores(self):
@@ -70,9 +77,7 @@ class SettingsWithUserTest(BrowserTestCase):
         self.wait_for_message(page, "Saved.")
         page.click("[data-settings-section='account']")
 
-        page.wait_for_function(
-            "document.querySelectorAll('#audit-tbody tr').length > " + str(before)
-        )
+        page.wait_for_function(self.SETTINGS_ROWS_JS + " > " + str(before))
         rows = self.audit_rows(page)
         newest = rows[0]
         self.assertIn(USERNAME, newest)
@@ -103,7 +108,7 @@ class SettingsWithUserTest(BrowserTestCase):
         page.click("#settings-save")
         self.wait_for_message(page, "Saved.")
         page.click("[data-settings-section='account']")
-        page.wait_for_function("document.querySelectorAll('#audit-tbody tr').length > " + str(before))
+        page.wait_for_function(self.SETTINGS_ROWS_JS + " > " + str(before))
         table_text = page.inner_text("#audit-tbody")
         newest = self.audit_rows(page)[0]
         self.assertTrue(newest.endswith("settings.update	" + NTFY_KEY), newest)
@@ -122,6 +127,7 @@ class SettingsWithUserTest(BrowserTestCase):
         # The page reloads the change log after every save; wait for that very response.
         with page.expect_response(lambda response: "/api/settings/audit" in response.url):
             page.click("#settings-save")
+        page.wait_for_load_state("networkidle")
         self.assertEqual(len(self.audit_rows(page)), before)
 
     def test_without_a_session_saving_is_refused_and_the_log_stays_hidden(self):

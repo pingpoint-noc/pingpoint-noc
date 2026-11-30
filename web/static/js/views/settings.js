@@ -1436,47 +1436,54 @@ function buildSettingsPayload() {
 }
 
 // ===== LOGIN / AUDIT BLOCK (K27) =====
-// The session token lives in memory and in sessionStorage (this tab only); it is never put in a URL.
-var SESSION_STORAGE_KEY = "mini-noc-session";
+// The session lives in an HttpOnly cookie that the server renews while it is used, so every tab (and the installed app)
+// shares it and the page never holds the token. authSession only says who is signed in; /api/me tells it on page load.
 var authSession = null;
 
-function readStoredSession() {
+function storeSession(session) {
+  authSession = session ? { username: session.username, role: session.role } : null;
+}
+
+// Asks the server who the cookie belongs to. Returns true when there is a live session (and sets authSession).
+async function restoreSessionFromCookie() {
   try {
-    var raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
-    if (raw) {
-      var stored = JSON.parse(raw);
-      if (stored && stored.token && stored.expires_utc > Date.now() / 1000) {
-        return stored;
+    // auth-status answers 200 for everybody, so a visitor with no session leaves no 401 in the console
+    var response = await fetch("/api/auth-status");
+    if (response.ok) {
+      var status = await response.json();
+      if (status && status.session && status.session.username) {
+        storeSession(status.session);
+        return true;
       }
     }
   } catch (e) {
-    // storage blocked or corrupt: the user just signs in again
+    // offline: nothing to restore, the next request will tell
   }
-  return null;
+  return false;
 }
 
-function storeSession(session) {
-  authSession = session;
+// The page runs as the app installed on the home screen (no browser bar): there "stay signed in" starts ticked.
+function runsAsInstalledApp() {
   try {
-    if (session) {
-      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
-    } else {
-      sessionStorage.removeItem(SESSION_STORAGE_KEY);
-    }
+    return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
   } catch (e) {
-    // storage blocked: the session lasts until the page is reloaded
+    return false;
   }
+}
+
+function rememberRequested(checkboxId) {
+  var box = document.getElementById(checkboxId);
+  return !!(box && box.checked);
 }
 
 function hasCredentials() {
   return authSession !== null || readAdminToken() !== "";
 }
 
-// Adds the session token and, if typed, the emergency admin token (the server accepts either).
+// The header proves the request comes from this page: with it the session cookie may also open writes (a form or a
+// link on another site cannot add it). The emergency admin token is added too, if typed (the server accepts either).
 function authHeaders(headers) {
-  if (authSession) {
-    headers["Authorization"] = "Bearer " + authSession.token;
-  }
+  headers["X-PingPoint-Request"] = "1";
   var adminToken = readAdminToken();
   if (adminToken !== "") {
     headers["X-Admin-Token"] = adminToken;
@@ -1572,7 +1579,11 @@ async function submitLogin(ev) {
     var response = await fetch("/api/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: userField.value.trim(), password: passField.value })
+      body: JSON.stringify({
+        username: userField.value.trim(),
+        password: passField.value,
+        remember: rememberRequested("login-remember")
+      })
     });
     var payload = {};
     try {
@@ -1678,18 +1689,13 @@ async function initAuthBox() {
       loadAudit();
     });
   }
-  var stored = readStoredSession();
-  if (stored) {
-    authSession = stored;
-    // Confirm with the server (user may have been deleted or the key rotated since).
-    try {
-      var response = await fetch("/api/me", { headers: authHeaders({}) });
-      if (!response.ok) {
-        storeSession(null);
-      }
-    } catch (e) {
-      // offline: keep the stored session, the next request will tell
-    }
+  if (authSession === null) {
+    // A new tab (or the installed app) has no memory of the sign-in, but the cookie does.
+    await restoreSessionFromCookie();
+  }
+  var rememberBox = document.getElementById("login-remember");
+  if (rememberBox) {
+    rememberBox.checked = runsAsInstalledApp();
   }
   renderAuthBox();
 }

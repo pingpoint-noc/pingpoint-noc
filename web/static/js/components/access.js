@@ -27,6 +27,8 @@ function showAccessGate(status) {
     ? "Create the administrator account. It is the only way in until you add more users."
     : "This NOC asks for a sign-in before it shows anything.";
   gateEl("gate-confirm-wrap").classList.toggle("hidden", !creating);
+  gateEl("gate-remember-wrap").classList.toggle("hidden", creating);
+  gateEl("gate-remember").checked = runsAsInstalledApp();
   gateEl("gate-setup-wrap").classList.toggle("hidden", !(creating && status.setup_token_required));
   // No setup token on the server: the first admin cannot be made from the page, so say how it is made.
   var noWebSetup = creating && status.setup_via_web === false;
@@ -78,10 +80,13 @@ async function runAccessGate() {
   if (status.min_password_length) {
     ACCESS_MIN_PASSWORD = status.min_password_length;
   }
-  authSession = readStoredSession();
   try {
     var me = await fetch("/api/me", { headers: authHeaders({}) });
     if (me.ok) {
+      var who = await me.json();
+      if (who && who.username && who.username !== "token") {
+        storeSession(who);  // the cookie is the session: a new tab or the installed app lands here already signed in
+      }
       return;
     }
   } catch (e) {
@@ -115,7 +120,7 @@ async function runAccessGate() {
         var response = await fetch(creating ? "/api/bootstrap-admin" : "/api/login", {
           method: "POST",
           headers: headers,
-          body: JSON.stringify({ username: username, password: password })
+          body: JSON.stringify({ username: username, password: password, remember: rememberRequested("gate-remember") })
         });
         var payload = {};
         try {

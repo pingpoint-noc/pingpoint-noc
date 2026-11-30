@@ -61,6 +61,7 @@ class TestReadGateOn(ReadAuthBase):
         self.assertEqual(
             status,
             {
+                "session": None,
                 "read_auth": True,
                 "needs_admin": True,
                 "setup_token_required": True,

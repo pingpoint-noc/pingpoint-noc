@@ -68,11 +68,15 @@
               <label for="login-password">Password</label>
               <input id="login-password" class="form-input" type="password" autocomplete="current-password" spellcheck="false">
             </div>
+            <div class="settings-field settings-check">
+              <input id="login-remember" type="checkbox">
+              <label for="login-remember">Keep me signed in on this device (90 days; use only on your own phone or PC)</label>
+            </div>
             <button type="submit" id="login-submit" class="btn btn-primary">Sign in</button>
           </form>
           <div id="session-info" class="auth-session hidden">
             <span id="session-label"></span>
-            <button type="button" id="logout-btn" class="btn btn-secondary">Sign out</button>
+            <button type="button" id="logout-btn" class="btn btn-secondary" title="Ends your sessions on every device, for example a lost phone">Sign out</button>
           </div>
           <p id="login-msg" class="settings-msg" role="status" aria-live="polite"></p>
           <div id="audit-box" class="auth-audit hidden">

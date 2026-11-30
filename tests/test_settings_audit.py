@@ -67,7 +67,8 @@ class AuditApiTest(unittest.TestCase):
     def audit(self):
         response = self.client.get("/api/settings/audit", headers=self.admin)
         self.assertEqual(response.status_code, 200)
-        return response.json()["entries"]
+        # sign-ins and sign-outs (auth.*) are logged too; these tests are about settings and alert changes
+        return [entry for entry in response.json()["entries"] if not entry["action"].startswith("auth.")]
 
     def open_alert(self):
         return self.repo.create_alert(

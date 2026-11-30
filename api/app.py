@@ -42,6 +42,10 @@ from storage import create_repository
 LOGGER = logging.getLogger("mini_noc.api")
 # Address of the client of the request being served (set by the read_gate middleware), for the security log lines.
 CURRENT_CLIENT = contextvars.ContextVar("mininoc_current_client", default="unknown")
+# The session cookie of the request, but only when it also carries the page's own header (CSRF_HEADER): that header cannot
+# be added by a form or a link from another site, so together with SameSite=Strict the cookie may then open writes too.
+CURRENT_COOKIE = contextvars.ContextVar("mininoc_current_cookie", default="")
+CSRF_HEADER = "x-pingpoint-request"
 MAX_LOGGED_NAME = 64
 # No inline scripts or on...= handlers exist in web/; styles need 'unsafe-inline' (style= attributes); the only data: image is in styles.css.
 CONTENT_SECURITY_POLICY = (
@@ -157,6 +161,7 @@ SESSION_COOKIE = "mn_session"
 # (they carry no data and the enrolment endpoints have their own token).
 # Served only with MININOC_API_DOCS=1; they sit outside /api/ but are read-gated like it.
 DOCS_PATHS = ("/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect")
+SESSION_ENDPOINTS = ("/api/login", "/api/logout", "/api/bootstrap-admin")  # they set or clear the cookie themselves
 READ_GATE_OPEN_PATHS = (
     "/api/auth-status",
     "/api/me",
@@ -546,6 +551,8 @@ def create_app(db_path, clock=utc_now):
     def session_user(authorization):
         """The current user row for a valid session token, else None (role is read from the database)."""
         token = bearer_token(authorization)
+        if token is None and not authorization:
+            token = CURRENT_COOKIE.get() or None
         if token is None:
             return None
         claims = auth.parse_token(session_secret(), token, clock())
@@ -603,6 +610,7 @@ def create_app(db_path, clock=utc_now):
         """
         path = request.url.path
         CURRENT_CLIENT.set(client_host(request) or "unknown")
+        CURRENT_COOKIE.set(request.cookies.get(SESSION_COOKIE, "") if request.headers.get(CSRF_HEADER) == "1" else "")
         if (
             read_auth_required()
             and request.method in ("GET", "HEAD")
@@ -618,7 +626,11 @@ def create_app(db_path, clock=utc_now):
                 allowed = admin_token_matches(request.headers.get("x-admin-token", ""))
             if not allowed:
                 return JSONResponse(status_code=401, content={"detail": "sign in to read this"})
-        return await call_next(request)
+        response = await call_next(request)
+        cookie = request.cookies.get(SESSION_COOKIE)
+        if cookie and path.startswith("/api/") and path not in SESSION_ENDPOINTS and response.status_code < 400:
+            self_renew_session(request, response, cookie)
+        return response
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -633,11 +645,24 @@ def create_app(db_path, clock=utc_now):
             response.headers.setdefault("Strict-Transport-Security", HSTS_VALUE)
         return response
 
-    def set_session_cookie(response, request, token):
+    def self_renew_session(request, response, cookie):
+        """A session that is being used does not run out: once a quarter of its idle window has gone by, the cookie is
+        reissued with a later expiry (never past the absolute maximum). A session that is not valid any more is left alone."""
+        now_ts = clock()
+        claims = auth.parse_token(session_secret(), cookie, now_ts)
+        if claims is None or auth.renewal_due(claims, now_ts) is None:
+            return
+        if session_user("Bearer " + cookie) is None:  # user deleted, password changed or signed out everywhere
+            return
+        renewed = auth.renew_token(session_secret(), claims, now_ts)
+        if renewed is not None:
+            set_session_cookie(response, request, renewed[0], renewed[1])
+
+    def set_session_cookie(response, request, token, max_age=None):
         response.set_cookie(
             SESSION_COOKIE,
             token,
-            max_age=auth.SESSION_SECONDS,
+            max_age=max_age if max_age is not None else auth.session_lifetimes()[0],
             httponly=True,
             samesite="strict",
             secure=request.url.scheme == "https",
@@ -650,9 +675,13 @@ def create_app(db_path, clock=utc_now):
         return {"status": "ok"}
 
     @app.get("/api/auth-status")
-    def auth_status():
-        """What the page needs before it can show anything: does reading need a login, and is there an admin yet."""
+    def auth_status(request: Request):
+        """What the page needs before it can show anything: does reading need a login, is there an admin yet, and who the
+        session cookie belongs to (a new tab or the installed app learns it here, without a 401 in the console)."""
+        cookie = request.cookies.get(SESSION_COOKIE)
+        user = session_user("Bearer " + cookie) if cookie else None
         return {
+            "session": {"username": user["username"], "role": user["role"]} if user is not None else None,
             "read_auth": read_auth_required(),
             "needs_admin": not repo.has_admin_user(),
             "setup_token_required": bool(os.environ.get("MININOC_ADMIN_TOKEN", "")),
@@ -692,20 +721,26 @@ def create_app(db_path, clock=utc_now):
         if not valid:
             limiter.record_failure(key, now_ts)
             LOGGER.warning("Failed sign-in for %r from %s", logged_name(raw_name), address)
+            if user is not None and limiter.retry_after(key, now_ts) > 0:
+                record_audit(username, "auth.login_locked", [])  # once per lock-out, so guessing cannot flood the log
             raise HTTPException(status_code=401, detail="wrong username or password")
         limiter.clear(key)
         repo.touch_login(username, now_ts)
+        remember = payload.get("remember") is True
+        idle, _longest = auth.session_lifetimes(remember)
         fingerprint = auth.password_fingerprint(user["password_hash"], user.get("token_version", 0))
-        token = auth.make_token(session_secret(), username, fingerprint, now_ts, auth.SESSION_SECONDS)
+        token = auth.make_token(session_secret(), username, fingerprint, now_ts, idle, remember=remember)
+        record_audit(username, "auth.login", ["remember"] if remember else [])
         response = JSONResponse(
             {
                 "token": token,
                 "username": username,
                 "role": user["role"],
-                "expires_utc": now_ts + auth.SESSION_SECONDS,
+                "expires_utc": now_ts + idle,
+                "remember": remember,
             }
         )
-        set_session_cookie(response, request, token)
+        set_session_cookie(response, request, token, idle)
         return response
 
     @app.post("/api/logout")
@@ -717,6 +752,7 @@ def create_app(db_path, clock=utc_now):
             user = session_user("Bearer " + request.cookies[SESSION_COOKIE])
         if user is not None:
             repo.bump_token_version(user["username"])
+            record_audit(user["username"], "auth.logout", [])
         response = JSONResponse({"ok": True})
         response.delete_cookie(SESSION_COOKIE, path="/")
         return response
@@ -765,16 +801,17 @@ def create_app(db_path, clock=utc_now):
         repo.touch_login(username, now_ts)
         record_audit(username, "user.bootstrap", [username])
         fingerprint = auth.password_fingerprint(pw_hash)
-        token = auth.make_token(session_secret(), username, fingerprint, now_ts, auth.SESSION_SECONDS)
+        idle, _longest = auth.session_lifetimes()
+        token = auth.make_token(session_secret(), username, fingerprint, now_ts, idle)
         response = JSONResponse(
             {
                 "token": token,
                 "username": username,
                 "role": "admin",
-                "expires_utc": now_ts + auth.SESSION_SECONDS,
+                "expires_utc": now_ts + idle,
             }
         )
-        set_session_cookie(response, request, token)
+        set_session_cookie(response, request, token, idle)
         return response
 
     @app.get("/api/me")

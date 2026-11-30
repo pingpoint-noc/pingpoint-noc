@@ -14,7 +14,14 @@ import json
 import os
 import re
 
-SESSION_SECONDS = 8 * 3600
+# A session lasts SESSION_SECONDS from the last use (it is renewed while it is used) and never past MAX days from the
+# sign-in. "Remember this device" (a phone with the app on its home screen) uses the long pair. All four are settable.
+SESSION_SECONDS = 12 * 3600
+SESSION_MAX_SECONDS = 7 * 86400
+REMEMBER_SECONDS = 90 * 86400
+REMEMBER_MAX_SECONDS = 180 * 86400
+# Renew the cookie once this share of the idle window has gone by since it was issued (not on every request).
+RENEW_AFTER_SHARE = 0.25
 VALID_ROLES = ("admin", "viewer")
 MIN_PASSWORD_LENGTH = 10
 MAX_PASSWORD_LENGTH = 200
@@ -108,10 +115,58 @@ def sign(secret, body):
     return hmac.new(secret.encode("utf-8"), body.encode("ascii"), hashlib.sha256).digest()
 
 
-def make_token(secret, username, fingerprint, now_ts, lifetime_seconds):
-    claims = {"u": username, "pv": fingerprint, "exp": int(now_ts) + int(lifetime_seconds)}
+def _env_seconds(name, unit_seconds, default):
+    try:
+        value = float(os.environ.get(name, ""))
+    except ValueError:
+        return default
+    return int(value * unit_seconds) if value > 0 else default
+
+
+def session_lifetimes(remember=False):
+    """(idle seconds, absolute maximum seconds) of a session; the maximum is never below the idle window."""
+    if remember:
+        idle = _env_seconds("MININOC_SESSION_REMEMBER_DAYS", 86400, REMEMBER_SECONDS)
+        longest = _env_seconds("MININOC_SESSION_REMEMBER_MAX_DAYS", 86400, REMEMBER_MAX_SECONDS)
+    else:
+        idle = _env_seconds("MININOC_SESSION_IDLE_HOURS", 3600, SESSION_SECONDS)
+        longest = _env_seconds("MININOC_SESSION_MAX_DAYS", 86400, SESSION_MAX_SECONDS)
+    return idle, max(idle, longest)
+
+
+def make_token(secret, username, fingerprint, now_ts, lifetime_seconds, started=None, remember=False):
+    """`started` is when the sign-in happened (kept across renewals); `iat` is when this copy was issued."""
+    now_ts = int(now_ts)
+    claims = {"u": username, "pv": fingerprint, "exp": now_ts + int(lifetime_seconds), "iat": now_ts,
+              "ses": int(started if started is not None else now_ts)}
+    if remember:
+        claims["rm"] = 1
     body = b64_encode(json.dumps(claims, separators=(",", ":")).encode("utf-8"))
     return body + "." + b64_encode(sign(secret, body))
+
+
+def renewal_due(claims, now_ts):
+    """The (token lifetime, new expiry) a renewed copy of these claims would get, or None when it is not due yet or the
+    absolute maximum has been reached. Tokens issued before renewal existed (no iat/ses) simply run out."""
+    issued, started = claims.get("iat"), claims.get("ses")
+    if isinstance(issued, bool) or isinstance(started, bool) or not isinstance(issued, int) or not isinstance(started, int):
+        return None
+    idle, longest = session_lifetimes(claims.get("rm") == 1)
+    if now_ts - issued < idle * RENEW_AFTER_SHARE:
+        return None
+    new_expiry = min(int(now_ts) + idle, started + longest)
+    if new_expiry <= claims["exp"]:
+        return None
+    return new_expiry - int(now_ts), new_expiry
+
+
+def renew_token(secret, claims, now_ts):
+    """A fresh signed copy of valid claims with a later expiry (same sign-in time), or None when no renewal is due."""
+    due = renewal_due(claims, now_ts)
+    if due is None:
+        return None
+    lifetime, _expiry = due
+    return make_token(secret, claims["u"], claims["pv"], now_ts, lifetime, started=claims["ses"], remember=claims.get("rm") == 1), lifetime
 
 
 def parse_token(secret, token, now_ts):
