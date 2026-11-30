@@ -142,6 +142,7 @@ class TwoCyclesTest(HysteresisBase):
         self.repo.record_collector_success("snmp", DEVICE, NOW)
         self.repo.record_collector_success("syslog", DEVICE, NOW)
         self.repo.record_collector_success("ipfix", DEVICE, NOW)
+        poll(NOW - 15, "up")  # a port that never worked is not an outage, so it has to have been up once
         poll(NOW - 5, "down")
         engine.evaluate_once(self.repo, NOW)
         poll(NOW + 25, "up")

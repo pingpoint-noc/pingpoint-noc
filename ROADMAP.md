@@ -75,7 +75,7 @@ inglés) en `_notas/PINGPOINT-NOC-PROMPT-SIGUIENTE-CHAT.md` del autor.
    a per-source cap on stored syslog rows (today only age and total size limit it); rsyslog queue limits in the file written by `bootstrap.sh`
    (it forwards `*.*` over UDP without a disk queue, so it cannot fill a disk, but a debug-level flood costs bandwidth); logrotate for hosts that keep
    rsyslog files. Done: receiver rate limit per sender, no API access log by default, journal cap in the installer.
-9. **Alert tuning left open**: `interface_down` only for interfaces that were once up; ASN or organisation grouping for new destinations (needs
+9. **Alert tuning left open** (`interface_down` only for interfaces that were once up: done, migration 8, `interfaces.last_up_utc`; an enabled port never seen up stays quiet, a port the administrator disabled still alerts): ASN or organisation grouping for new destinations (needs
    external data); a "days until full" disk rule; the SNMP/ICMP checks of a device behind a failed parent.
 10. **Tests and CI**: the browser job in GitHub Actions ran for the first time on 2026-11-13 (225 of 227 passed, about 10 minutes). The topology search
    placeholder was really cut off (fixed by shortening it); `test_save_with_an_invalid_value_toasts_and_focuses_the_field` missed its 3.2 s toast on

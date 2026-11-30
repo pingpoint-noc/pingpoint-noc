@@ -58,7 +58,7 @@ class RollupBase(unittest.TestCase):
 
 class RollupWriteTest(RollupBase):
     def test_the_schema_has_the_summary_table_at_the_latest_version(self):
-        self.assertEqual(latest_version(), 7)
+        self.assertGreaterEqual(latest_version(), 7)
         self.assertEqual(self.hourly(), [])
 
     def test_each_complete_hour_gets_count_sum_min_and_max_per_label(self):

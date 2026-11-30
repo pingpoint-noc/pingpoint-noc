@@ -117,14 +117,41 @@ class TestInterfaceDownRule(AlertEngineTestCase):
         self.assertEqual(self.repo.count_active_alerts(), 1)
         self.assertIsNotNone(self.repo.get_open_alert(DEVICE, "interface_down", "if:5"))
 
-    def test_an_enabled_port_without_link_still_alerts(self):
-        # Enabled but down (cable out, peer off) is also a fault.
+    def test_an_enabled_port_that_was_up_and_lost_its_link_alerts(self):
+        # Enabled but down (cable out, peer off) is a fault once the port has worked.
+        self.poll_if(NOW - 60, if_index=5, descr="ether4", oper="up", admin="up")
         self.poll_if(NOW - 30, if_index=5, descr="ether4", oper="down", admin="up")
         engine.evaluate_once(self.repo, NOW)
 
         self.assertEqual(self.repo.count_active_alerts(), 1)
 
+    def test_an_enabled_port_never_seen_up_does_not_alert(self):
+        # A NIC still waiting for its cable (spare USB adapter, a capture bridge not wired yet) is not an outage.
+        self.poll_if(NOW - 30, if_index=5, descr="enx0", oper="down", admin="up")
+        engine.evaluate_once(self.repo, NOW)
+
+        self.assertEqual(self.repo.count_active_alerts(), 0)
+        self.assertIsNone(self.repo.get_open_alert(DEVICE, "interface_down", "if:5"))
+
+    def test_a_port_never_seen_up_alerts_after_it_comes_up_and_drops(self):
+        self.poll_if(NOW - 60, if_index=5, descr="enx0", oper="down", admin="up")
+        engine.evaluate_once(self.repo, NOW - 45)
+        self.assertEqual(self.repo.count_active_alerts(), 0)
+        self.poll_if(NOW - 30, if_index=5, descr="enx0", oper="up", admin="up")
+        self.poll_if(NOW - 15, if_index=5, descr="enx0", oper="down", admin="up")
+        engine.evaluate_once(self.repo, NOW)
+
+        self.assertEqual(self.repo.count_active_alerts(), 1)
+
+    def test_last_up_is_remembered_while_the_port_is_down(self):
+        self.poll_if(NOW - 60, if_index=5, descr="enx0", oper="up", admin="up")
+        self.poll_if(NOW - 30, if_index=5, descr="enx0", oper="down", admin="up")
+        row = self.repo.get_device_interfaces(DEVICE)[0]
+
+        self.assertEqual(row["last_up_utc"], NOW - 60)
+
     def test_disabling_a_port_that_is_firing_keeps_the_same_alert(self):
+        self.poll_if(NOW - 45, if_index=5, descr="ether4", oper="up", admin="up")
         self.poll_if(NOW - 30, if_index=5, descr="ether4", oper="down", admin="up")
         engine.evaluate_once(self.repo, NOW)
         self.assertEqual(self.repo.count_active_alerts(), 1)
@@ -487,6 +514,7 @@ class TestAlertEngineResilienceAndApiView(AlertEngineTestCase):
         self.assertEqual(services.get_alerts_view(self.repo, NOW)["engine"]["status"], "down")
 
     def test_alerts_api_view_returns_active_and_history(self):
+        self.poll_if(NOW - 20, if_index=10, descr="test-down", oper="up")
         self.poll_if(NOW - 10, if_index=10, descr="test-down", oper="down")
         engine.evaluate_once(self.repo, NOW)
         view = services.get_alerts_view(self.repo, NOW)
@@ -688,9 +716,11 @@ class TestNewExternalDestinationRule(AlertEngineTestCase):
 
 class TestAlertGuidance(AlertEngineTestCase):
     def test_every_alert_in_the_view_carries_why_and_what_to_check(self):
+        self.poll_if(NOW - 20, if_index=10, descr="test-down", oper="up")
         self.poll_if(NOW - 10, if_index=10, descr="test-down", oper="down")
         engine.evaluate_once(self.repo, NOW)
         view = services.get_alerts_view(self.repo, NOW)
+        self.assertTrue(view["active"])  # the loop below would pass on an empty list
         for alert in view["active"] + view["history"]:
             self.assertTrue(alert["guidance"]["why"])
             self.assertTrue(alert["guidance"]["check"])

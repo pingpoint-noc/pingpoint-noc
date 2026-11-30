@@ -473,6 +473,7 @@ def get_device_detail(repo, device_id, now_ts, p95_range="1h"):
             "admin_status": row["admin_status"],
             "oper_status": row["oper_status"] if is_seen else "not_seen",
             "last_oper_status": row["oper_status"],
+            "last_up_utc": row.get("last_up_utc"),
             "seen": is_seen,
             "hc_counters": has_hc_counters,
             "speed_bps": row["speed_bps"],
@@ -1829,7 +1830,7 @@ def export_dataset(
 # "why" = what the alert means; "check" = what to look at first (a view of this same dashboard).
 ALERT_GUIDANCE = {
     "interface_down": {
-        "why": "An interface reports oper status down: traffic through it has stopped.",
+        "why": "An interface that has worked reports oper status down: traffic through it has stopped. A port that was never seen up (a NIC waiting for its cable) does not alert unless the administrator disabled it.",
         "check": "Bandwidth & Interfaces: which interface and since when; Syslog: a link-down line around that time.",
         "links": [{"view": "bandwidth", "anchor": "device-panel"}, {"view": "syslog", "anchor": "logs-panel"}],
     },

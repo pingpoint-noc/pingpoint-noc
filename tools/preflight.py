@@ -97,7 +97,7 @@ def check_db_schema(db_path):
         for table, wanted_columns in (
             ("alerts", ["clear_cycles", "ack_by", "ack_utc", "ack_note", "notify_held"]),
             ("devices", ["depends_on", "snmp_cred"]),
-            ("interfaces", ["last_change_ticks", "speed_prev_bps", "speed_changed_utc"]),
+            ("interfaces", ["last_change_ticks", "speed_prev_bps", "speed_changed_utc", "last_up_utc"]),
         ):
             columns = column_names(conn, table)
             missing = [name for name in wanted_columns if name not in columns]

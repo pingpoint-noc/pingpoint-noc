@@ -1351,10 +1351,11 @@ class SQLiteRepository(StorageRepository):
                         """
                         INSERT INTO interfaces (
                             device_id, if_index, if_descr, admin_status, oper_status, speed_bps, updated_utc,
-                            last_change_ticks, speed_prev_bps, speed_changed_utc
+                            last_change_ticks, speed_prev_bps, speed_changed_utc, last_up_utc
                         )
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         ON CONFLICT(device_id, if_index) DO UPDATE SET
+                            last_up_utc = COALESCE(excluded.last_up_utc, interfaces.last_up_utc),
                             if_descr = excluded.if_descr,
                             admin_status = excluded.admin_status,
                             oper_status = excluded.oper_status,
@@ -1365,7 +1366,7 @@ class SQLiteRepository(StorageRepository):
                             speed_changed_utc = COALESCE(excluded.speed_changed_utc, interfaces.speed_changed_utc);
                         """,
                         (device_id, if_index, if_descr, admin_status, oper_status, speed_bps, ts_utc, last_change_ticks,
-                         speed_prev, speed_changed),
+                         speed_prev, speed_changed, ts_utc if oper_status == "up" else None),
                     )
 
                     if in_octets is not None and out_octets is not None:
@@ -3311,7 +3312,7 @@ class SQLiteRepository(StorageRepository):
             rows = conn.execute(
                 """
                 SELECT device_id, if_index, if_descr, admin_status, oper_status,
-                       speed_bps, updated_utc, speed_prev_bps, speed_changed_utc
+                       speed_bps, updated_utc, speed_prev_bps, speed_changed_utc, last_up_utc
                 FROM interfaces
                 WHERE device_id = ?
                 ORDER BY if_index ASC;

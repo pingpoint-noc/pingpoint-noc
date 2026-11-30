@@ -53,6 +53,30 @@ class SchemaMigrationsTest(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_version_8_fills_last_up_from_what_is_known(self):
+        repo = make_repo(self._tmp.name)
+        conn = repo.open_write()
+        try:
+            conn.execute("INSERT INTO devices (id, name, ip, device_type) VALUES ('d', 'd', '10.0.0.1', 'linux');")
+            for if_index, status in ((1, "up"), (2, "down"), (3, "down")):
+                conn.execute(
+                    "INSERT INTO interfaces (device_id, if_index, if_descr, admin_status, oper_status, speed_bps, updated_utc) "
+                    "VALUES ('d', ?, 'i', 'up', ?, 0, 1000);",
+                    (if_index, status),
+                )
+            # if 2 went down at 500 after being up; if 3 never was up
+            conn.execute(
+                "INSERT INTO interface_state_changes (device_id, if_index, ts_utc, old_status, new_status, kind) "
+                "VALUES ('d', 2, 500, 'up', 'down', 'observed');"
+            )
+            conn.execute("UPDATE interfaces SET last_up_utc = NULL;")
+            conn.execute("PRAGMA user_version = 7;")
+        finally:
+            conn.close()
+        repo.init_storage()
+        found = {row["if_index"]: row["last_up_utc"] for row in repo.get_device_interfaces("d")}
+        self.assertEqual(found, {1: 1000, 2: 500, 3: None})
+
     def test_version_5_adds_the_token_version_to_existing_users(self):
         repo = make_repo(self._tmp.name)
         conn = repo.open_write()

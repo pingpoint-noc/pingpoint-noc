@@ -853,7 +853,10 @@ def evaluate_interface_rules(
 
         # A1 verifies this rule by disabling a VLAN, which lowers both admin and oper status.
         # Monitor operational state for every currently seen interface; disappeared/unseen rows do not fire.
-        is_down = is_seen and oper_status != "up" and not is_flapping
+        # An enabled port that has never been seen up is a NIC still waiting for its cable (a spare USB adapter, a bridge for a
+        # capture port that is not wired yet): not an outage. A port the administrator disabled still alerts (A1).
+        never_up = row.get("last_up_utc") is None and row.get("admin_status") != "down"
+        is_down = is_seen and oper_status != "up" and not is_flapping and not never_up
         down_msg = "Interface %s (ifIndex %d) operational status is %s" % (
             if_descr,
             if_index,

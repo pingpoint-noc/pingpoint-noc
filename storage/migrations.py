@@ -78,6 +78,25 @@ def _metrics_hourly(conn):
     )
 
 
+def _interface_last_up(conn):
+    """Version 8: when an interface was last seen up (rule interface_down stays quiet for an enabled port that never was: a
+    NIC waiting for its cable). Existing rows are filled from what is known: up now = last poll; otherwise the newest recorded
+    change that involved "up"; otherwise NULL."""
+    try:
+        conn.execute("ALTER TABLE interfaces ADD COLUMN last_up_utc INTEGER;")
+    except Exception as exc:
+        if "duplicate column" not in str(exc).lower():
+            raise
+    conn.execute("UPDATE interfaces SET last_up_utc = updated_utc WHERE oper_status = 'up' AND last_up_utc IS NULL;")
+    conn.execute(
+        "UPDATE interfaces SET last_up_utc = ("
+        "SELECT MAX(c.ts_utc) FROM interface_state_changes c "
+        "WHERE c.device_id = interfaces.device_id AND c.if_index = interfaces.if_index "
+        "AND (c.new_status = 'up' OR c.old_status = 'up')) "
+        "WHERE last_up_utc IS NULL;"
+    )
+
+
 # (version, description, function(conn)); versions are 1, 2, 3, ... without gaps.
 MIGRATIONS = [
     (1, "baseline schema", _baseline),
@@ -87,6 +106,7 @@ MIGRATIONS = [
     (5, "user token version (server-side logout)", _token_version),
     (6, "syslog index by time", _syslog_time_index),
     (7, "hourly summaries of device metrics", _metrics_hourly),
+    (8, "interface last seen up", _interface_last_up),
 ]
 
 
