@@ -3734,6 +3734,10 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
   stroke: var(--color-warn);
 }
 
+/* The arrowhead of a dependency: a solid triangle that follows its line (it is the element right after it) */
+.topo-link-head { fill: var(--color-warn); stroke: none; pointer-events: none; }
+.topo-link.link-dimmed + .topo-link-head { opacity: 0.25; }
+
 .topo-node {
   cursor: pointer;
   outline: none;

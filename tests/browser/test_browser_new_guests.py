@@ -42,7 +42,7 @@ class NewGuestsTest(BrowserTestCase):
         self.assertEqual(page.locator(".topo-backdrop-divider").count(), 1)
         monitored = page.locator('.topo-node[data-node-id="web"] .topo-node-card').bounding_box()
         fresh = page.locator('.topo-node[data-node-id="%s"] .topo-node-card' % NODE).bounding_box()
-        scale = monitored["height"] / 80.0  # the map may be zoomed to fit: compare in map units
+        scale = monitored["height"] / 84.0  # the map may be zoomed to fit: compare in map units
         self.assertGreaterEqual((fresh["y"] - (monitored["y"] + monitored["height"])) / scale, 60)  # a clear gap, not a next row
         self.assertIn("link-new", page.locator('.topo-link[data-target="%s"]' % NODE).get_attribute("class"))
         self.assertNotIn("link-new", page.locator('.topo-link[data-target="web"]').get_attribute("class"))

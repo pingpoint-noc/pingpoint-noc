@@ -370,11 +370,13 @@ function applyTopologyListFilter(matching) {
 
 // Cards: the height and where the three lines of text sit inside (type with its status dot, name, address). The text is
 // centred in the card with the same room above the first line as below the last.
-var TOPO_CARD_H = 80;
-var TOPO_CARD_TEXT_X = 16;
-var TOPO_CARD_BADGE_Y = 23;
-var TOPO_CARD_TITLE_Y = 47;
-var TOPO_CARD_SUB_Y = 66;
+var TOPO_CARD_H = 84;
+var TOPO_CARD_DOT_X = 19;  // centre of the status dot, hanging in the margin
+var TOPO_CARD_TEXT_X = 34;  // one left edge for the three lines of text
+// Y of the CENTRE of each line (the text is drawn centred on it): about 15 px above the first line and 14 below the last
+var TOPO_CARD_BADGE_Y = 20;
+var TOPO_CARD_TITLE_Y = 43;
+var TOPO_CARD_SUB_Y = 65;
 
 function computeTopologyLayout(nodes, links) {
   var positions = {};
@@ -405,7 +407,7 @@ function computeTopologyLayout(nodes, links) {
   var Y_HOST = 300;
   var Y_GUEST = 450;
 
-  // The cards are 80 px tall so the three lines (type, name, address) have room above and below; the text is placed in
+  // The cards are 84 px tall so the three lines (type, name, address) have room above and below; the text is placed in
   // renderTopologyGraph (TOPO_CARD_TEXT_*).
   var CARD_ROUTER_W = 190;
   var CARD_ROUTER_H = TOPO_CARD_H;
@@ -465,21 +467,33 @@ function computeTopologyLayout(nodes, links) {
   // 3. Position Hosts / Hypervisors (wrapped in rows; each row is centred under the subnets)
   var totalHostW = hostRowW;
   var hostStartX = 60;
-  for (i = 0; i < layers.hosts.length; i += 1) {
-    var h = layers.hosts[i];
-    var hRow = Math.floor(i / perRow);
-    var hCol = i % perRow;
-    var inThisRow = Math.min(perRow, layers.hosts.length - hRow * perRow);
-    var thisRowW = inThisRow * (CARD_HOST_W + GAP_X) - GAP_X;
-    positions[h.id] = {
-      x: hostStartX + Math.max(0, (hostRowW - rowStagger - thisRowW) / 2) + (hRow % 2 === 1 ? rowStagger : 0) + hCol * (CARD_HOST_W + GAP_X),
-      y: Y_HOST + hRow * ROW_STEP,
-      width: CARD_HOST_W,
-      height: CARD_HOST_H,
-      node: h
-    };
-  }
-  var guestY = Y_GUEST + (hostRows - 1) * ROW_STEP;
+  // The other hosts come first; the hypervisors are a band of their own below them (with room for the caption of their box), so
+  // the box drawn around a hypervisor and its machines never cuts through the card of a host that shared its row.
+  var plainHosts = layers.hosts.filter(function (x) { return x.type !== "hypervisor"; });
+  var hypervisorCards = layers.hosts.filter(function (x) { return x.type === "hypervisor"; });
+  var plainRows = Math.ceil(plainHosts.length / perRow);
+  var hypervisorRows = Math.ceil(hypervisorCards.length / perRow);
+  var HV_BAND_GAP = plainHosts.length > 0 && hypervisorCards.length > 0 ? 48 : 0;
+  var placeHostBlock = function (list, firstRow, extraY) {
+    var k = 0;
+    for (k = 0; k < list.length; k += 1) {
+      var h = list[k];
+      var hRow = Math.floor(k / perRow);
+      var hCol = k % perRow;
+      var inThisRow = Math.min(perRow, list.length - hRow * perRow);
+      var thisRowW = inThisRow * (CARD_HOST_W + GAP_X) - GAP_X;
+      positions[h.id] = {
+        x: hostStartX + Math.max(0, (hostRowW - rowStagger - thisRowW) / 2) + (hRow % 2 === 1 ? rowStagger : 0) + hCol * (CARD_HOST_W + GAP_X),
+        y: Y_HOST + (firstRow + hRow) * ROW_STEP + extraY,
+        width: CARD_HOST_W,
+        height: CARD_HOST_H,
+        node: h
+      };
+    }
+  };
+  placeHostBlock(plainHosts, 0, 0);
+  placeHostBlock(hypervisorCards, plainRows, HV_BAND_GAP);
+  var guestY = Y_GUEST + (plainRows + hypervisorRows - 1) * ROW_STEP + HV_BAND_GAP;
 
   // 4. Position Guests (grouped beneath parent hypervisors)
   // Map parent_id -> list of guests
@@ -777,7 +791,23 @@ function renderTopologyGraph() {
       }
 
       var midY = (sy + ty) / 2;
-      var d = "M " + sx + " " + sy + " C " + sx + " " + midY + ", " + tx + " " + midY + ", " + tx + " " + ty;
+      // A dependency has an arrowhead. It is a solid triangle of its own (a line marker is cut by the dashes and grows with the
+      // line), and the line stops where the head begins. Both ends of the curve are vertical, so the head is vertical too.
+      var headDir = 0;
+      var ARROW_LEN = 10;
+      var STUB_LEN = 22;  // straight and vertical, between the curve and the head
+      var lineEndY = ty;
+      var d = "";
+      if (link.type === "dependency") {
+        headDir = sy > ty ? 1 : -1;  // 1: the line comes up from below, the tip points up
+        lineEndY = ty + headDir * ARROW_LEN;
+        var curveEndY = ty + headDir * (ARROW_LEN + STUB_LEN);
+        var curveMidY = (sy + curveEndY) / 2;
+        d = "M " + sx + " " + sy + " C " + sx + " " + curveMidY + ", " + tx + " " + curveMidY + ", " + tx + " " + curveEndY +
+          " L " + tx + " " + lineEndY;
+      } else {
+        d = "M " + sx + " " + sy + " C " + sx + " " + midY + ", " + tx + " " + midY + ", " + tx + " " + lineEndY;
+      }
 
       var pathEl = document.createElementNS("http://www.w3.org/2000/svg", "path");
       pathEl.setAttribute("d", d);
@@ -786,13 +816,22 @@ function renderTopologyGraph() {
       pathEl.setAttribute("data-source", link.source);
       pathEl.setAttribute("data-target", link.target);
 
-      if (link.type === "dependency") {
+      if (link.type === "hypervisor") {
+        pathEl.setAttribute("marker-end", "url(#topo-arrow-hyp)");
+      } else if (false) {
         pathEl.setAttribute("marker-end", "url(#topo-arrow-dep)");
       } else if (link.type === "hypervisor") {
         pathEl.setAttribute("marker-end", "url(#topo-arrow-hyp)");
       }
 
       layerLinks.appendChild(pathEl);
+      if (headDir !== 0) {
+        // right after its line: the stylesheet dims and highlights it together with the line (adjacent sibling)
+        var headEl = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        headEl.setAttribute("d", "M " + tx + " " + ty + " L " + (tx - 5) + " " + lineEndY + " L " + (tx + 5) + " " + lineEndY + " Z");
+        headEl.setAttribute("class", "topo-link-head");
+        layerLinks.appendChild(headEl);
+      }
     }
   }
 
@@ -820,7 +859,7 @@ function renderTopologyGraph() {
         subText = node.ip || (node.meta && node.meta.interface) || "Subnet Bus";
       }
       // Text never leaves its card: cut with an ellipsis (about 6.4 px per character) and keep the full text as a tooltip
-      var maxChars = Math.max(6, Math.floor((pos.width - 2 * TOPO_CARD_TEXT_X - 4) / 6.4));
+      var maxChars = Math.max(6, Math.floor((pos.width - TOPO_CARD_TEXT_X - 14) / 6.4));
       var fitText = function (t) { t = String(t || ""); return t.length > maxChars ? t.slice(0, maxChars - 1) + "…" : t; };
 
       var alertBadgeSvg = "";
@@ -838,8 +877,8 @@ function renderTopologyGraph() {
 
       var cardInner =
         '<rect class="topo-node-card" x="' + pos.x + '" y="' + pos.y + '" width="' + pos.width + '" height="' + pos.height + '" rx="6" ry="6"></rect>' +
-        '<circle class="topo-node-dot" cx="' + (pos.x + TOPO_CARD_TEXT_X + 3) + '" cy="' + (pos.y + TOPO_CARD_BADGE_Y) + '" r="4.5" fill="' + stColor + '"></circle>' +
-        '<text x="' + (pos.x + TOPO_CARD_TEXT_X + 17) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y) + '" class="topo-node-badge" fill="var(--text-muted)">' + escapeHtml(badgeText) + '</text>' +
+        '<circle class="topo-node-dot" cx="' + (pos.x + TOPO_CARD_DOT_X) + '" cy="' + (pos.y + TOPO_CARD_BADGE_Y) + '" r="4.5" fill="' + stColor + '"></circle>' +
+        '<text x="' + (pos.x + TOPO_CARD_TEXT_X) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y) + '" class="topo-node-badge" fill="var(--text-muted)">' + escapeHtml(badgeText) + '</text>' +
         '<text x="' + (pos.x + TOPO_CARD_TEXT_X) + '" y="' + (pos.y + TOPO_CARD_TITLE_Y) + '" class="topo-node-title">' + escapeHtml(fitText(titleText)) + '</text>' +
         '<text x="' + (pos.x + TOPO_CARD_TEXT_X) + '" y="' + (pos.y + TOPO_CARD_SUB_Y) + '" class="topo-node-sub">' + escapeHtml(fitText(subText)) + '</text>' +
         alertBadgeSvg;
@@ -851,8 +890,8 @@ function renderTopologyGraph() {
         termSvg =
           '<g class="topo-node-term" role="button" aria-label="Open a terminal on ' + escapeHtml(node.label) + '">' +
           '<title>Open a terminal on ' + escapeHtml(node.label) + '</title>' +
-          '<rect x="' + (pos.x + pos.width - 42) + '" y="' + (pos.y + 11) + '" width="30" height="22" rx="5"></rect>' +
-          '<text x="' + (pos.x + pos.width - 27) + '" y="' + (pos.y + 22) + '">&gt;_</text></g>';
+          '<rect x="' + (pos.x + pos.width - 44) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y - 11) + '" width="30" height="22" rx="5"></rect>' +
+          '<text x="' + (pos.x + pos.width - 29) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y) + '">&gt;_</text></g>';
       }
 
       nodeGroup.innerHTML = '<title>' + escapeHtml(node.label + (node.ip ? " · " + node.ip : "")) + '</title>' + cardInner + termSvg;
