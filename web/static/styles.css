@@ -3965,7 +3965,8 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
 .pp-console-keys .btn { min-width: 2.6rem; min-height: 40px; }
 .pp-key-armed { background: var(--accent-solid); color: var(--on-accent); }
 @media (pointer: coarse), (max-width: 700px) { .pp-console-keys { display: flex; } }
-.pp-console-screen { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; background: var(--bg-inset); }
+.pp-console-screen { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; background: var(--bg-inset); padding: 14px; }  /* room around the screen: its text starts at its own edge */
+.pp-console-screen canvas { border-radius: var(--radius-sm); }
 .pp-vnc-input { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 body.console-open { overflow: hidden; }
 html:has(body.console-open) { overflow: hidden; scrollbar-gutter: auto; }  /* no blank strip beside the layer where the page keeps room for its scroll bar */
