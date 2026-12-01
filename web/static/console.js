@@ -231,7 +231,17 @@
       }
     });
     keyboard.addEventListener("click", function () { typing.focus(); });
-    cad.addEventListener("click", function () { if (state.rfb) { state.rfb.sendCtrlAltDel(); } });
+    cad.title = "Sends Ctrl+Alt+Del to the VM. A Linux machine (TrueNAS, Home Assistant...) RESTARTS; Windows shows its security screen.";
+    cad.addEventListener("click", function () {
+      if (!state.rfb) {
+        return;
+      }
+      // On a Linux machine this key combination reboots it at once: ask first
+      if (window.confirm("Ctrl+Alt+Del RESTARTS most Linux machines (TrueNAS, Home Assistant, ...) and opens the security screen on " +
+          "Windows.\n\nSend it to " + (target.label || "this VM") + "?")) {
+        state.rfb.sendCtrlAltDel();
+      }
+    });
     fit.addEventListener("click", function () {
       state.fit = !state.fit;
       fit.textContent = "Fit: " + (state.fit ? "on" : "off");
