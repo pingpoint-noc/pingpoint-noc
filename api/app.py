@@ -50,7 +50,7 @@ CSRF_HEADER = "x-pingpoint-request"
 MAX_LOGGED_NAME = 64
 # No inline scripts or on...= handlers exist in web/; styles need 'unsafe-inline' (style= attributes); the only data: image is in styles.css.
 CONTENT_SECURITY_POLICY = (
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; "
     "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 )
 DOCS_CONTENT_SECURITY_POLICY = (

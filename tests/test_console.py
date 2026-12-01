@@ -69,6 +69,9 @@ class Harness:
             raise console.ConsoleError(self.fail_with)
         upstream = FakeUpstream()
         self.upstreams.append(upstream)
+        if target["kind"] == "vm":
+            upstream._q().put_nowait(b"RFB 003.008\n")  # a VNC server speaks first
+            return upstream, b"", {"vnc_password": "pw-vnc-1"}
         return upstream, b"welcome\r\n"
 
 
@@ -124,12 +127,46 @@ class ConsoleApiTest(unittest.TestCase):
                         {"kind": "lxc", "hypervisor_id": "hv"}, {}):
             self.assertEqual(self.session(payload).status_code, 400, payload)
 
-    def test_the_list_of_consoles_has_the_shell_and_the_fresh_containers_but_not_vms(self):
+    def test_the_list_of_consoles_has_the_shell_the_containers_and_the_vms(self):
         targets = self.client.get("/api/console/targets").json()["targets"]
-        self.assertEqual(sorted((t["kind"], t["vmid"]) for t in targets), [("lxc", 190), ("node", None)])
+        self.assertEqual(sorted((t["kind"], t["vmid"]) for t in targets), [("lxc", 190), ("node", None), ("vm", 109)])
         self.assertTrue(all(t["label"] and t["machine"] == "Hypervisor" for t in targets))
         with mock.patch.dict(os.environ, {"MININOC_PVE_CONSOLE_SECRET": ""}):
             self.assertEqual(self.client.get("/api/console/targets").json(), {"targets": []})
+
+    # ---- a VM's screen ------------------------------------------------------------------------------------------------
+    def vm_ticket(self):
+        return self.ticket(payload={"kind": "vm", "hypervisor_id": "hv", "vmid": 109})
+
+    def test_a_vm_session_gets_the_vnc_password_and_then_raw_bytes_both_ways(self):
+        label = self.session(payload={"kind": "vm", "hypervisor_id": "hv", "vmid": 109}).json()["label"]
+        self.assertEqual(label, "vm (VM 109)")
+        key_event = b"\x04\x01\x00\x00\x00\x00\xff\x0d"
+        refresh = b"\x03\x01\x00\x00\x00\x00\x03\x20\x02\x58"
+        with self.connect(self.vm_ticket()) as ws:
+            self.assertEqual(ws.receive_text(), "ready")
+            self.assertEqual(ws.receive_text(), "vnc-password:pw-vnc-1")
+            ws.send_text("go")  # the viewer is attached: only now does the server's banner come through
+            self.assertEqual(ws.receive_bytes(), b"RFB 003.008\n")
+            ws.send_bytes(b"RFB 003.008\n")
+            ws.send_bytes(key_event)
+            ws.send_bytes(refresh)
+        deadline = time.time() + 5
+        while len(self.harness.upstreams[0].sent) < 3 and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertEqual(self.harness.upstreams[0].sent[:3], [b"RFB 003.008\n", key_event, refresh])  # untouched
+        self.assertEqual(self.harness.targets[0][0]["kind"], "vm")
+
+    def test_a_vm_session_that_does_not_say_go_is_closed_with_a_message(self):
+        with self.connect(self.vm_ticket()) as ws:
+            ws.receive_text(), ws.receive_text()
+            ws.send_text("hello")
+            self.assertEqual(ws.receive_text(), "closed:the page did not start the screen")
+
+    def test_a_vm_console_is_asked_for_a_vm_and_a_container_for_a_container(self):
+        for payload in ({"kind": "vm", "hypervisor_id": "hv", "vmid": 190}, {"kind": "lxc", "hypervisor_id": "hv", "vmid": 109},
+                        {"kind": "vm", "hypervisor_id": "hv"}):
+            self.assertEqual(self.session(payload).status_code, 400, payload)
 
     def test_a_node_name_that_would_change_the_proxmox_url_is_refused(self):
         for bad in ("pve/../x", "pve?x=1", "pve#frag", "a b", "x" * 65):
@@ -254,6 +291,59 @@ class ConsoleApiTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/devices/box").json()["console"]["label"], "Box (container 190)")
         self.repo.ensure_device("plain", "Plain", "192.0.2.99", device_type="linux")
         self.assertIsNone(self.client.get("/api/devices/plain").json()["console"])
+
+
+class RawBrowser:
+    """A browser for relay_raw: messages come from a queue as Starlette's receive() would give them."""
+
+    def __init__(self):
+        self.sent = []
+        self.incoming = asyncio.Queue()
+
+    async def send_bytes(self, data):
+        self.sent.append(data)
+
+    async def receive(self):
+        return await self.incoming.get()
+
+
+class RawRelayTest(unittest.TestCase):
+    def run_raw(self, feeder, **kwargs):
+        async def go():
+            browser, upstream = RawBrowser(), FakeUpstream()
+            feed = asyncio.ensure_future(feeder(browser))
+            started = time.monotonic()
+            reason = await console.relay_raw(browser, upstream, **kwargs)
+            feed.cancel()
+            return reason, time.monotonic() - started
+
+        return asyncio.run(go())
+
+    def test_screen_refresh_requests_alone_do_not_keep_a_console_open(self):
+        async def refreshes(browser):
+            while True:
+                browser.incoming.put_nowait({"type": "websocket.receive", "bytes": b"\x03\x01"})  # FramebufferUpdateRequest
+                await asyncio.sleep(0.05)
+
+        reason, _elapsed = self.run_raw(refreshes, idle_seconds=0.4)
+        self.assertIn("without use", reason)
+
+    def test_keys_and_the_pointer_keep_it_open(self):
+        async def typing(browser):
+            for _ in range(10):
+                browser.incoming.put_nowait({"type": "websocket.receive", "bytes": b"\x04\x01"})  # KeyEvent
+                await asyncio.sleep(0.1)
+
+        reason, elapsed = self.run_raw(typing, idle_seconds=0.4)
+        self.assertIn("without use", reason)
+        self.assertGreater(elapsed, 0.9)  # open as long as there was input, then closed
+
+    def test_the_session_that_opened_it_ending_closes_it(self):
+        async def nothing(browser):
+            await asyncio.sleep(10)
+
+        reason, _elapsed = self.run_raw(nothing, idle_seconds=100, still_allowed=lambda: False)
+        self.assertIn("session ended", reason)
 
 
 class RelayTest(unittest.TestCase):

@@ -3713,8 +3713,8 @@ function topologyListRow(node) {
     var term = document.createElement("button");
     term.type = "button";
     term.className = "topo-row-term";
-    term.textContent = ">_";
-    term.setAttribute("aria-label", "Open a terminal on " + node.label);
+    term.textContent = node.console.kind === "vm" ? "GUI" : ">_";
+    term.setAttribute("aria-label", (node.console.kind === "vm" ? "Open the screen of " : "Open a terminal on ") + node.label);
     term.addEventListener("click", function () { window.PingPointConsole.openOverlay(node.console); });
     row.appendChild(term);
   }
@@ -4317,10 +4317,10 @@ function renderTopologyGraph() {
       var canTerminal = !!(node.console && window.PingPointConsole && window.PingPointConsole.isAvailable());
       if (canTerminal) {
         termSvg =
-          '<g class="topo-node-term" role="button" aria-label="Open a terminal on ' + escapeHtml(node.label) + '">' +
-          '<title>Open a terminal on ' + escapeHtml(node.label) + '</title>' +
+          '<g class="topo-node-term" role="button" aria-label="Open ' + (node.console.kind === "vm" ? "the screen" : "a terminal") + ' of ' + escapeHtml(node.label) + '">' +
+          '<title>Open ' + (node.console.kind === "vm" ? "the screen" : "a terminal") + ' of ' + escapeHtml(node.label) + '</title>' +
           '<rect x="' + (pos.x + pos.width - 44) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y - 11) + '" width="30" height="22" rx="5"></rect>' +
-          '<text x="' + (pos.x + pos.width - 29) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y) + '">&gt;_</text></g>';
+          '<text x="' + (pos.x + pos.width - 29) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y) + '">' + (node.console.kind === "vm" ? "GUI" : "&gt;_") + '</text></g>';
       }
 
       nodeGroup.innerHTML = '<title>' + escapeHtml(node.label + (node.ip ? " · " + node.ip : "")) + '</title>' + cardInner + termSvg;
@@ -8563,10 +8563,11 @@ function getPaletteCommands() {
   if (window.PingPointConsole) {
     window.PingPointConsole.targets().forEach(function (target) {
       list.push({
-        category: "Terminal",
-        title: "Terminal: " + target.label,
-        desc: "Open a console on " + (target.kind === "node" ? "the hypervisor" : "a container of " + target.machine),
-        words: "console shell login cli " + (target.kind === "node" ? "proxmox hypervisor host" : "lxc container ct"),
+        category: target.kind === "vm" ? "Console" : "Terminal",
+        title: (target.kind === "vm" ? "Console: " : "Terminal: ") + target.label,
+        desc: target.kind === "vm" ? "Open the screen of a VM of " + target.machine
+          : "Open a console on " + (target.kind === "node" ? "the hypervisor" : "a container of " + target.machine),
+        words: "console shell login cli gui screen vnc display " + (target.kind === "node" ? "proxmox hypervisor host" : (target.kind === "vm" ? "vm virtual machine qemu" : "lxc container ct")),
         action: function () { window.PingPointConsole.openOverlay(target); }
       });
     });

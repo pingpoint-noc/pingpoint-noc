@@ -118,9 +118,222 @@
     return "/static/console.html?" + query.toString();
   }
 
-  // Opens a terminal inside `container`. options: { onClose, canOpenInTab }. Returns { close }.
+  // ---- A VM's screen (VNC through noVNC) --------------------------------------------------------------------------------------
+  // Same bar, same one-use ticket and same WebSocket as the terminal. The NOC hands over the VNC password (valid for this one
+  // connection) in a text frame and then only relays bytes; noVNC is loaded when a screen is opened.
+  var rfbPromise = null;
+
+  function loadRfb() {
+    if (!rfbPromise) {
+      rfbPromise = import("/static/vendor/novnc/core/rfb.js").then(function (module) { return module.default; });
+      rfbPromise.catch(function () { rfbPromise = null; });
+    }
+    return rfbPromise;
+  }
+
+  function requestSession(target) {
+    var body = { kind: target.kind, hypervisor_id: target.hypervisor_id, vmid: target.vmid };
+    return fetch("/api/console/session", { method: "POST", headers: sessionHeaders(), body: JSON.stringify(body) })
+      .then(function (response) {
+        return response.json().catch(function () { return {}; }).then(function (data) {
+          if (!response.ok) {
+            throw new Error(response.status === 401 || response.status === 403
+              ? "Sign in as an administrator (Settings > Account) to open a console."
+              : (data.detail || ("HTTP " + response.status)));
+          }
+          return data;
+        });
+      });
+  }
+
+  function openSocket(session) {
+    var scheme = window.location.protocol === "https:" ? "wss://" : "ws://";
+    var socket = new WebSocket(scheme + window.location.host + "/api/console/ws?ticket=" + encodeURIComponent(session.ticket));
+    socket.binaryType = "arraybuffer";
+    return socket;
+  }
+
+  // X11 key symbols of the keys the key bar and the soft keyboard send
+  var KEYSYM = { Enter: 0xFF0D, Backspace: 0xFF08, Tab: 0xFF09, Escape: 0xFF1B, Delete: 0xFFFF,
+                 ArrowLeft: 0xFF51, ArrowUp: 0xFF52, ArrowRight: 0xFF53, ArrowDown: 0xFF54 };
+
+  function openScreen(container, target, options) {
+    options = options || {};
+    var state = { ws: null, rfb: null, closed: false, fit: true };
+    var root = el("div", "pp-console");
+    var bar = el("div", "pp-console-bar");
+    var title = el("strong", "pp-console-title", target.label || "Screen");
+    var status = el("span", "pp-console-state", "Loading...");
+    function barButton(text, className) {
+      var button = el("button", className || "btn btn-secondary btn-small", text);
+      button.type = "button";
+      return button;
+    }
+    var reconnect = barButton("Reconnect");
+    reconnect.classList.add("hidden");
+    var cad = barButton("Ctrl+Alt+Del");
+    var fit = barButton("Fit: on");
+    var keyboard = barButton("Keyboard");
+    var inTab = barButton("New tab ↗");
+    var close = barButton("Close", "btn btn-primary btn-small");
+    [title, status, reconnect, cad, fit, keyboard].forEach(function (node) { bar.appendChild(node); });
+    if (options.canOpenInTab !== false) {
+      bar.appendChild(inTab);
+    }
+    bar.appendChild(close);
+    var screen = el("div", "pp-console-screen");
+    var keys = el("div", "pp-console-keys");
+    // On a phone the soft keyboard needs a text field to type into; what is typed there is sent to the VM key by key.
+    var typing = el("textarea", "pp-vnc-input");
+    typing.setAttribute("autocapitalize", "off");
+    typing.setAttribute("autocomplete", "off");
+    typing.setAttribute("autocorrect", "off");
+    typing.setAttribute("spellcheck", "false");
+    typing.setAttribute("aria-label", "Keyboard input for the screen");
+    root.appendChild(bar);
+    root.appendChild(screen);
+    root.appendChild(keys);
+    root.appendChild(typing);
+    container.innerHTML = "";
+    container.appendChild(root);
+
+    function setStatus(text, isError) {
+      status.textContent = text;
+      status.classList.toggle("pp-console-error", !!isError);
+    }
+
+    function press(keysym) {
+      if (state.rfb) {
+        state.rfb.sendKey(keysym, null);  // down and up
+      }
+    }
+
+    [["Esc", "Escape"], ["Tab", "Tab"], ["Enter", "Enter"], ["⌫", "Backspace"], ["←", "ArrowLeft"], ["↑", "ArrowUp"],
+     ["↓", "ArrowDown"], ["→", "ArrowRight"]].forEach(function (pair) {
+      var button = barButton(pair[0]);
+      button.addEventListener("pointerdown", function (event) { event.preventDefault(); });
+      button.addEventListener("click", function () { press(KEYSYM[pair[1]]); });
+      keys.appendChild(button);
+    });
+
+    typing.addEventListener("input", function () {
+      var text = typing.value;
+      typing.value = "";
+      Array.from(text).forEach(function (character) {
+        var code = character.codePointAt(0);
+        press(code < 0x100 ? code : 0x01000000 + code);
+      });
+    });
+    typing.addEventListener("keydown", function (event) {
+      if (KEYSYM[event.key] !== undefined) {
+        event.preventDefault();
+        press(KEYSYM[event.key]);
+      }
+    });
+    keyboard.addEventListener("click", function () { typing.focus(); });
+    cad.addEventListener("click", function () { if (state.rfb) { state.rfb.sendCtrlAltDel(); } });
+    fit.addEventListener("click", function () {
+      state.fit = !state.fit;
+      fit.textContent = "Fit: " + (state.fit ? "on" : "off");
+      if (state.rfb) {
+        state.rfb.scaleViewport = state.fit;
+        state.rfb.clipViewport = !state.fit;
+        state.rfb.dragViewport = !state.fit;
+      }
+    });
+
+    function startScreen(socket, password, RFB) {
+      screen.innerHTML = "";
+      var rfb = new RFB(screen, socket, { credentials: { password: password } });
+      rfb.scaleViewport = state.fit;
+      rfb.resizeSession = false;
+      rfb.background = cssColor("--bg-inset", "#0c0e13");
+      rfb.addEventListener("connect", function () { setStatus("Connected", false); rfb.focus(); });
+      rfb.addEventListener("credentialsrequired", function () { rfb.sendCredentials({ password: password }); });
+      rfb.addEventListener("securityfailure", function (event) {
+        setStatus("The screen was refused" + (event.detail && event.detail.reason ? ": " + event.detail.reason : ""), true);
+      });
+      rfb.addEventListener("disconnect", function (event) {
+        if (state.closed || state.rfb !== rfb) {
+          return;
+        }
+        setStatus(event.detail && event.detail.clean ? "Disconnected" : "The connection was lost", !(event.detail && event.detail.clean));
+        reconnect.classList.remove("hidden");
+      });
+      state.rfb = rfb;
+      // noVNC attaches to the socket a moment after it is built; the NOC holds the server's first bytes until the page says "go"
+      window.setTimeout(function () { if (socket.readyState === 1) { socket.send("go"); } }, 80);
+    }
+
+    function connect() {
+      reconnect.classList.add("hidden");
+      setStatus("Connecting...", false);
+      return Promise.all([requestSession(target), loadRfb()]).then(function (results) {
+        var socket = openSocket(results[0]);
+        var RFB = results[1];
+        state.ws = socket;
+        socket.onmessage = function (event) {
+          if (typeof event.data !== "string") {
+            return;
+          }
+          if (event.data.indexOf("vnc-password:") === 0) {
+            setStatus("Opening the screen...", false);
+            startScreen(socket, event.data.slice(13), RFB);
+          } else if (event.data.indexOf("closed:") === 0) {
+            setStatus(event.data.slice(7), true);
+            reconnect.classList.remove("hidden");
+          }
+        };
+        socket.onclose = function () {
+          if (state.closed || state.ws !== socket || state.rfb) {
+            return;  // once noVNC owns the socket it reports the disconnection itself
+          }
+          reconnect.classList.remove("hidden");
+        };
+        socket.onerror = function () { setStatus("Could not reach the NOC", true); };
+      }).catch(function (err) {
+        setStatus(err.message, true);
+        reconnect.classList.remove("hidden");
+      });
+    }
+
+    function shut() {
+      state.closed = true;
+      if (state.rfb) {
+        try { state.rfb.disconnect(); } catch (e) { /* already closed */ }
+      }
+      if (state.ws) {
+        try { state.ws.close(); } catch (e) { /* already closed */ }
+      }
+      container.innerHTML = "";
+      if (typeof options.onClose === "function") {
+        options.onClose();
+      }
+    }
+
+    close.addEventListener("click", shut);
+    reconnect.addEventListener("click", function () {
+      if (state.rfb) {
+        try { state.rfb.disconnect(); } catch (e) { /* already closed */ }
+        state.rfb = null;
+      }
+      connect();
+    });
+    inTab.addEventListener("click", function () {
+      window.open(tabUrl(target), "_blank", "noopener");
+      shut();
+    });
+
+    connect();
+    return { close: shut };
+  }
+
+  // Opens a terminal (or a VM's screen) inside `container`. options: { onClose, canOpenInTab }. Returns { close }.
   function openConsole(container, target, options) {
     options = options || {};
+    if (target.kind === "vm") {
+      return openScreen(container, target, options);
+    }
     var state = { ws: null, term: null, fit: null, ctrl: false, closed: false };
     var root = el("div", "pp-console");
     var bar = el("div", "pp-console-bar");
@@ -365,14 +578,15 @@
       }
       container.innerHTML = "";
       var group = el("span", "web-link");
-      var open = el("button", "btn btn-primary btn-small web-link-open", ">_ Terminal");
+      var isScreen = target.kind === "vm";
+      var open = el("button", "btn btn-primary btn-small web-link-open", isScreen ? "Console" : ">_ Terminal");
       open.type = "button";
-      open.title = "Open a terminal on " + (target.label || "this machine");
+      open.title = (isScreen ? "Open the screen of " : "Open a terminal on ") + (target.label || "this machine");
       open.addEventListener("click", function () { openOverlay(target); });
       var tab = el("button", "btn btn-secondary btn-small web-link-tab", "↗");
       tab.type = "button";
-      tab.title = "Open the terminal in a new tab";
-      tab.setAttribute("aria-label", "Open the terminal in a new tab");
+      tab.title = isScreen ? "Open the screen in a new tab" : "Open the terminal in a new tab";
+      tab.setAttribute("aria-label", tab.title);
       tab.addEventListener("click", function () { window.open(tabUrl(target), "_blank", "noopener"); });
       group.appendChild(open);
       group.appendChild(tab);

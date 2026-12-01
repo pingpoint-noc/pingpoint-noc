@@ -245,10 +245,11 @@ function getPaletteCommands() {
   if (window.PingPointConsole) {
     window.PingPointConsole.targets().forEach(function (target) {
       list.push({
-        category: "Terminal",
-        title: "Terminal: " + target.label,
-        desc: "Open a console on " + (target.kind === "node" ? "the hypervisor" : "a container of " + target.machine),
-        words: "console shell login cli " + (target.kind === "node" ? "proxmox hypervisor host" : "lxc container ct"),
+        category: target.kind === "vm" ? "Console" : "Terminal",
+        title: (target.kind === "vm" ? "Console: " : "Terminal: ") + target.label,
+        desc: target.kind === "vm" ? "Open the screen of a VM of " + target.machine
+          : "Open a console on " + (target.kind === "node" ? "the hypervisor" : "a container of " + target.machine),
+        words: "console shell login cli gui screen vnc display " + (target.kind === "node" ? "proxmox hypervisor host" : (target.kind === "vm" ? "vm virtual machine qemu" : "lxc container ct")),
         action: function () { window.PingPointConsole.openOverlay(target); }
       });
     });

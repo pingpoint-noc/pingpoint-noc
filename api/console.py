@@ -44,7 +44,7 @@ KEEPALIVE_SECONDS = 25
 INPUT_CHUNK_BYTES = 1024
 MAX_FRAME_BYTES = 64 * 1024
 CONNECT_TIMEOUT = 10
-KINDS = ("lxc", "node")
+KINDS = ("lxc", "node", "vm")
 
 
 class ConsoleError(Exception):
@@ -74,18 +74,21 @@ def target_for_device(repo, device):
         return {"kind": "node", "hypervisor_id": device["id"], "vmid": None,
                 "label": "%s (shell)" % (device.get("name") or device["id"])}
     guest = repo.find_proxmox_guest_by_matched_device(device["id"])
-    if guest is not None and guest.get("guest_type") == "lxc":
-        return {"kind": "lxc", "hypervisor_id": guest["hypervisor_id"], "vmid": int(guest["vmid"]),
-                "label": "%s (container %d)" % (device.get("name") or device["id"], int(guest["vmid"]))}
+    if guest is not None:
+        return target_for_guest(dict(guest, name=device.get("name") or device["id"]))
     return None
 
 
 def target_for_guest(guest):
-    """The console of a container the poller found and nothing monitors yet (an item of list_new_guests)."""
-    if guest.get("guest_type") != "lxc":
-        return None
-    return {"kind": "lxc", "hypervisor_id": guest["hypervisor_id"], "vmid": int(guest["vmid"]),
-            "label": "%s (container %d)" % (guest["name"], int(guest["vmid"]))}
+    """The console of a guest: the text console of a container, the screen (VNC) of a VM. Works for a machine nothing monitors
+    yet too (an item of list_new_guests)."""
+    if guest.get("guest_type") == "lxc":
+        return {"kind": "lxc", "hypervisor_id": guest["hypervisor_id"], "vmid": int(guest["vmid"]),
+                "label": "%s (container %d)" % (guest["name"], int(guest["vmid"]))}
+    if guest.get("guest_type") == "qemu":
+        return {"kind": "vm", "hypervisor_id": guest["hypervisor_id"], "vmid": int(guest["vmid"]),
+                "label": "%s (VM %d)" % (guest["name"], int(guest["vmid"]))}
+    return None
 
 
 def list_targets(repo, now_ts):
@@ -129,15 +132,16 @@ def resolve_target(repo, kind, hypervisor_id, vmid):
     except (TypeError, ValueError):
         port = 8006
     label = device.get("name") or device["id"]
-    if kind == "lxc":
+    if kind in ("lxc", "vm"):
         try:
             vmid = int(vmid)
         except (TypeError, ValueError):
-            raise ValueError("a container needs its vmid")
+            raise ValueError("a container or a VM needs its vmid")
+        wanted = "lxc" if kind == "lxc" else "qemu"
         guest = next((g for g in repo.list_proxmox_guests(device["id"]) if int(g["vmid"]) == vmid), None)
-        if guest is None or guest.get("guest_type") != "lxc":
-            raise ValueError("unknown container")
-        label = "%s (container %d)" % (guest["name"], vmid)
+        if guest is None or guest.get("guest_type") != wanted:
+            raise ValueError("unknown container" if kind == "lxc" else "unknown VM")
+        label = "%s (container %d)" % (guest["name"], vmid) if kind == "lxc" else "%s (VM %d)" % (guest["name"], vmid)
     else:
         vmid = None
         label = "%s (shell)" % label
@@ -209,14 +213,18 @@ def _ssl_context(settings):
 def _termproxy_path(target):
     if target["kind"] == "lxc":
         return "/nodes/%s/lxc/%d" % (target["node"], target["vmid"])
+    if target["kind"] == "vm":
+        return "/nodes/%s/qemu/%d" % (target["node"], target["vmid"])
     return "/nodes/%s" % target["node"]
 
 
 def _create_proxy(target, settings):
-    """POST termproxy (blocking). Returns {"port", "ticket", "user"}; ConsoleError says what Proxmox answered."""
-    url = "https://%s:%d/api2/json%s/termproxy" % (target["host"], target["port"], _termproxy_path(target))
+    """POST termproxy, or vncproxy for a VM's screen (blocking). Returns {"port", "ticket", "user"}; ConsoleError says what
+    Proxmox answered."""
+    is_vm = target["kind"] == "vm"
+    url = "https://%s:%d/api2/json%s/%s" % (target["host"], target["port"], _termproxy_path(target), "vncproxy" if is_vm else "termproxy")
     request = urllib.request.Request(
-        url, data=b"", method="POST",
+        url, data=b"websocket=1" if is_vm else b"", method="POST",
         headers={"Authorization": "PVEAPIToken=%s=%s" % (settings.token_id, settings.secret)},
     )
     try:
@@ -227,13 +235,14 @@ def _create_proxy(target, settings):
         raise ConsoleError("Proxmox refused the console (%s). %s" % (exc.code, "The machine must be running." if exc.code == 500 else text))
     except (OSError, ValueError) as exc:
         raise ConsoleError("Could not reach Proxmox: %s" % str(exc).replace(settings.secret, "<secret>"))
-    if not all(k in data for k in ("port", "ticket", "user")):
+    if not all(k in data for k in (("port", "ticket") if is_vm else ("port", "ticket", "user"))):
         raise ConsoleError("Proxmox answered without a console ticket")
-    return {"port": str(data["port"]), "ticket": str(data["ticket"]), "user": str(data["user"])}
+    return {"port": str(data["port"]), "ticket": str(data["ticket"]), "user": str(data.get("user", ""))}
 
 
 async def connect_proxmox(target, settings):
-    """Open the console of `target` on its hypervisor. Returns (upstream websocket, bytes that arrived with the greeting)."""
+    """Open the console of `target` on its hypervisor. Returns (upstream websocket, bytes that arrived with the greeting, extra);
+    `extra` carries the VNC password of a VM's screen (the ticket, valid for this one connection)."""
     from websockets.asyncio.client import connect  # imported late: the rest of the NOC does not need it
 
     proxy = await asyncio.to_thread(_create_proxy, target, settings)
@@ -242,10 +251,13 @@ async def connect_proxmox(target, settings):
     try:
         upstream = await connect(
             uri, ssl=_ssl_context(settings), subprotocols=["binary"], open_timeout=CONNECT_TIMEOUT, ping_interval=None,
-            max_size=2 ** 20, additional_headers={"Authorization": "PVEAPIToken=%s=%s" % (settings.token_id, settings.secret)},
+            max_size=(16 if target["kind"] == "vm" else 1) * 2 ** 20, additional_headers={"Authorization": "PVEAPIToken=%s=%s" % (settings.token_id, settings.secret)},
         )
     except Exception as exc:  # websockets raises several kinds; the person needs one readable line
         raise ConsoleError("Could not open the console on Proxmox: %s" % str(exc).replace(settings.secret, "<secret>")[:160])
+    if target["kind"] == "vm":
+        # A VM's screen speaks VNC from the first byte: no "user:ticket" line. The ticket is the VNC password.
+        return upstream, b"", {"vnc_password": proxy["ticket"]}
     try:
         await upstream.send((proxy["user"] + ":" + proxy["ticket"] + "\n").encode("utf-8"))
         first = await asyncio.wait_for(upstream.recv(), CONNECT_TIMEOUT)
@@ -256,7 +268,7 @@ async def connect_proxmox(target, settings):
     if not first.startswith(b"OK"):
         await upstream.close()
         raise ConsoleError("Proxmox did not accept the console ticket")
-    return upstream, first[2:]
+    return upstream, first[2:], {}
 
 
 def frame_input(data):
@@ -341,6 +353,59 @@ async def relay(browser, upstream, initial, idle_seconds=IDLE_SECONDS, max_secon
         elif isinstance(error, WebSocketDisconnect):
             reason = "closed"
         else:
+            LOGGER.warning("Console relay ended with %s", type(error).__name__)
+            reason = "the connection to the hypervisor was lost"
+    return reason
+
+
+async def relay_raw(browser, upstream, idle_seconds=IDLE_SECONDS, max_seconds=MAX_SESSION_SECONDS, still_allowed=None):
+    """The same for a VM's screen: VNC bytes both ways, untouched. A session counts as used when the person presses a key, moves
+    the pointer or pastes (VNC messages 4, 5 and 6); the screen refresh requests the viewer sends by itself do not count."""
+    state = {"last_input": time.monotonic(), "started": time.monotonic()}
+
+    async def from_browser():
+        while True:
+            message = await browser.receive()
+            if message["type"] == "websocket.disconnect":
+                raise WebSocketDisconnect(message.get("code", 1000))
+            data = message.get("bytes")
+            if not data or len(data) > 4 * MAX_FRAME_BYTES:
+                continue  # text frames are not VNC
+            if data[:1] in (b"\x04", b"\x05", b"\x06"):
+                state["last_input"] = time.monotonic()
+            await upstream.send(data)
+
+    async def from_proxmox():
+        async for message in upstream:
+            await browser.send_bytes(message.encode("utf-8") if isinstance(message, str) else message)
+        return "the console was closed on the hypervisor"
+
+    async def watch():
+        while True:
+            await asyncio.sleep(min(15.0, max(0.05, idle_seconds / 4)))
+            now = time.monotonic()
+            if now - state["last_input"] > idle_seconds:
+                return "closed after %d minutes without use" % (idle_seconds // 60)
+            if now - state["started"] > max_seconds:
+                return "the session reached its time limit"
+            if still_allowed is not None and not await asyncio.to_thread(still_allowed):
+                return "your session ended, so the console was closed"
+
+    tasks = [asyncio.ensure_future(coro()) for coro in (from_browser, from_proxmox, watch)]
+    try:
+        done, _pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+    reason = "closed"
+    for task in done:
+        if task.cancelled():
+            continue
+        error = task.exception()
+        if error is None:
+            reason = task.result() or reason
+        elif not isinstance(error, WebSocketDisconnect):
             LOGGER.warning("Console relay ended with %s", type(error).__name__)
             reason = "the connection to the hypervisor was lost"
     return reason
@@ -431,14 +496,30 @@ def attach_console(app, *, repo, authorize_admin, record_audit, clock, connector
         reason = "closed"
         try:
             try:
-                upstream, initial = await connector(target, settings_now())
+                connected = await connector(target, settings_now())
+                upstream, initial = connected[0], connected[1]
+                extra = connected[2] if len(connected) > 2 else {}
             except ConsoleError as exc:
                 await websocket.send_text("closed:" + str(exc))
                 return
             opened = True
             record_audit(username, "console.open", [target["label"]])
             await websocket.send_text("ready")
-            reason = await relay(websocket, upstream, initial, still_allowed=session_still_valid(username, entry["fingerprint"]))
+            allowed = session_still_valid(username, entry["fingerprint"])
+            if target["kind"] == "vm":
+                # The viewer needs the VNC password and must be attached before the server's first bytes ("RFB 003.008") arrive:
+                # it says "go" when it is, and only then does anything flow.
+                await websocket.send_text("vnc-password:" + extra.get("vnc_password", ""))
+                try:
+                    go = await asyncio.wait_for(websocket.receive_text(), 15)
+                except Exception:
+                    go = ""
+                if go != "go":
+                    await websocket.send_text("closed:the page did not start the screen")
+                    return
+                reason = await relay_raw(websocket, upstream, still_allowed=allowed)
+            else:
+                reason = await relay(websocket, upstream, initial, still_allowed=allowed)
             try:
                 await websocket.send_text("closed:" + reason)
             except Exception:
