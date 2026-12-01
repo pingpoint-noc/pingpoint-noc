@@ -3958,6 +3958,7 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
 .pp-console-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; background: var(--bg-nav); border-bottom: 1px solid var(--border-default); }
 .pp-console-title { flex: 1 1 8rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pp-console-state { font-size: var(--fs-xs); color: var(--text-muted); }
+.pp-console-hint { margin: 0; padding: 0.4rem 0.75rem; font-size: var(--fs-xs); line-height: 1.45; color: var(--text-muted); background: var(--bg-nav); border-bottom: 1px solid var(--border-subtle); }
 .pp-console-error { color: var(--color-danger); }
 .pp-console-term { flex: 1 1 auto; min-height: 0; padding: 0.25rem 0.35rem; background: var(--bg-inset); overflow: hidden; }
 .pp-console-term .xterm { height: 100%; }

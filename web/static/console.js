@@ -172,7 +172,7 @@
     var reconnect = barButton("Reconnect");
     reconnect.classList.add("hidden");
     var cad = barButton("Ctrl+Alt+Del");
-    var fit = barButton("Fit: on");
+    var fit = barButton("Fit to window: on");
     var keyboard = barButton("Keyboard");
     var inTab = barButton("New tab ↗");
     var close = barButton("Close", "btn btn-primary btn-small");
@@ -190,7 +190,13 @@
     typing.setAttribute("autocorrect", "off");
     typing.setAttribute("spellcheck", "false");
     typing.setAttribute("aria-label", "Keyboard input for the screen");
+    // What the buttons do, written on the screen (not only in a tooltip): Ctrl+Alt+Del restarts a Linux machine
+    var hint = el("p", "pp-console-hint");
+    hint.textContent = "Click the screen to use the keyboard and the mouse (on a phone: tap and drag). Ctrl+Alt+Del sends that key " +
+      "combination: it RESTARTS a Linux VM (it asks first) and opens the security screen on Windows. Fit to window scales the screen. " +
+      "Keyboard opens the phone keyboard; Esc, Tab, Enter, delete and the arrows send those keys. Closed after 30 minutes without use.";
     root.appendChild(bar);
+    root.appendChild(hint);
     root.appendChild(screen);
     root.appendChild(keys);
     root.appendChild(typing);
@@ -244,7 +250,7 @@
     });
     fit.addEventListener("click", function () {
       state.fit = !state.fit;
-      fit.textContent = "Fit: " + (state.fit ? "on" : "off");
+      fit.textContent = "Fit to window: " + (state.fit ? "on" : "off");
       if (state.rfb) {
         state.rfb.scaleViewport = state.fit;
         state.rfb.clipViewport = !state.fit;
@@ -362,7 +368,12 @@
     bar.appendChild(close);
     var termBox = el("div", "pp-console-term");
     var keys = el("div", "pp-console-keys");
+    var hint = el("p", "pp-console-hint");
+    hint.textContent = "Everything you type goes to the machine. Ctrl arms the next letter as a Ctrl key (Ctrl, then C = Ctrl+C). " +
+      "Paste pastes your clipboard; Esc, Tab, the arrows and the symbols send those keys. Reconnect opens a new session. " +
+      "Closed after 30 minutes without typing.";
     root.appendChild(bar);
+    root.appendChild(hint);
     root.appendChild(termBox);
     root.appendChild(keys);
     container.innerHTML = "";
