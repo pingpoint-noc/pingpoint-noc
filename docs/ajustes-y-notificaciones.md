@@ -88,6 +88,8 @@ MININOC_ADMIN_TOKEN=<valor largo y aleatorio>
 | `POST /api/settings/test-notification[?destination=discord]` | `X-Admin-Token` | Envía una prueba a un destino o a todos; devuelve el resultado de cada uno |
 | `POST /api/settings/test-digest[?destination=ntfy]` | admin | Envía ahora un resumen diario de prueba (un intento) a los destinos que lo tienen activado; devuelve `ok`, `results` y `verdict` |
 
+**Aviso de máquinas nuevas.** Cuando Proxmox muestra una máquina que nada vigila (las tarjetas *NEW* de Topología), el motor de alertas manda un aviso, una vez por máquina, a los mismos destinos que tienen activado el resumen diario. La primera vez solo aprende las que ya hay (no manda nada); una máquina añadida o ignorada y que vuelve a aparecer se avisa otra vez. Se apaga con el ajuste `notify_new_guests = false`; hoy no tiene interruptor en la web.
+
 ## Usuarios, sesión y registro de cambios (K27)
 
 Además del token único, la pestaña *Settings* tiene un bloque **Account** con usuario y contraseña. Crear el primer usuario (en el servidor; no hay usuarios por defecto):

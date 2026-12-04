@@ -13,6 +13,7 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
   scrolled sideways with the message off screen.
 
 ### Added
+- A notice when Proxmox shows a machine nothing monitors yet (the NEW cards of Topology): once per machine, to the destinations that have the daily summary on; the first run only learns what is waiting. `notify_new_guests = false` in the settings turns it off.
 - `deploy/openwrt-setup.sh` makes an OpenWrt access point report to the NOC (read-only SNMP for the NOC's address only, syslog, the NOC's SSH key); `install.sh` now also checks that `asyncssh` is installed, and `tools.add_device --type` lists `ap`.
 - Copy and paste in the web terminals: Ctrl+C copies a selection (the interrupt key when nothing is selected), Ctrl+Shift+C always copies, Ctrl+V pastes (bracketed paste included), right click copies or pastes; the Paste button uses the same path.
 - SSH terminal for machines outside Proxmox (an OpenWrt access point, a switch, any Linux box), per machine in Settings (`ssh_port`,

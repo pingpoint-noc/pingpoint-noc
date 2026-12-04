@@ -19,7 +19,7 @@ import os
 import re
 import time
 
-from alerts import digest
+from alerts import digest, new_guests
 from alerts.holds import HoldContext, dependency_depth
 from alerts.notify import build_notifiers
 from urllib.parse import quote
@@ -537,6 +537,15 @@ def run_daily_digest(repo, now_ts):
         return digest.maybe_send(repo, NOTIFIER, now_ts, PUBLIC_URL)
     except Exception as exc:
         LOGGER.warning("Daily summary failed: %s", type(exc).__name__)
+        return "error"
+
+
+def run_new_guest_notice(repo, now_ts):
+    """Tell the operator about machines Proxmox shows that nothing monitors yet; never let it stop the evaluation loop."""
+    try:
+        return new_guests.maybe_notify(repo, NOTIFIER, now_ts, PUBLIC_URL)
+    except Exception as exc:
+        LOGGER.warning("New machine notice failed: %s", type(exc).__name__)
         return "error"
 
 
@@ -2592,6 +2601,7 @@ def main(argv=None):
             LOGGER.error("Could not record alert engine status: %s", exc)
 
         run_daily_digest(repo, now_ts)
+        run_new_guest_notice(repo, now_ts)
 
         if args.once:
             break
