@@ -10,7 +10,11 @@ Di **«quiero seguir»** (o pega esto) en un chat nuevo dentro de este repo:
 
 ## Estado (4-12-2026)
 
-Todo en `main` local (sin subir) y desplegado en el CT de referencia; suite completa en verde (2292 tests antes de los últimos retoques, que corrieron enfocados).
+Todo SUBIDO a GitHub (`origin/main` = `2f69df0`); el CT de referencia corre `dde9d63` (lo posterior es solo CI, Dockerfile y docs: no hace falta redesplegar). Suite completa en verde en Python 3.13 y 3.14.
+
+- **Hecho el 4-12 por la tarde:** aviso de máquinas nuevas, restaurar ignoradas y su interruptor, secretos fuera de `poll_config_json` (`tools/scrub_secrets.py`), verificación del TLS del hipervisor con la CA de Proxmox (`MININOC_PVE_CA_FILE`, `tools/pve_ca.py`), enlaces web en Resources by Machine. Con esto la lista del NOC queda cerrada salvo la instalación de cero.
+- **Python:** la suite pasa en 3.14.10; el CI prueba 3.13 y 3.14, el Dockerfile usa 3.14. El CT sigue en 3.13 (Debian 13); `requires-python` sigue en `>=3.13`. La 3.15 está sin probar (esperar a `pysnmp` y compañía). Un test de navegador (`test_browser_chart_labels`) falla a veces bajo carga y pasa solo.
+- **Sin commitear:** `ROADMAP.md` (vigilante de cron, de otra sesión).
 
 - **Terminal SSH** (`api/ssh_console.py`, `asyncssh`): para equipos fuera de Proxmox, activa por equipo en Settings (`ssh_port`, `ssh_user`, `ssh_auth`). Huella del equipo en la primera conexión (se guarda y se exige antes de enviar nada), contraseña pedida en la página (nunca guardada ni registrada) o clave ed25519 propia del NOC (`noc_ssh_key` junto a la BD, modo 600, se rechaza si otro usuario puede leerla). Auditada: las teclas que llegan mientras el NOC conecta se descartan, los errores de conexión son genéricos para la página, la clave se crea de forma atómica. Probada con un servidor SSH real en los tests y contra un AP real (login por clave).
 - **Copiar y pegar** en todas las terminales: Ctrl+C copia con selección (sin ella es ^C), Ctrl+Shift+C siempre, Ctrl+V pega, clic derecho copia o pega, botón Paste. Ctrl+Z y Ctrl+D llegan a la máquina (test).
