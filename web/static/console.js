@@ -214,7 +214,7 @@
   function askHostKey(parent, info, answer) {
     var box = promptBox(parent, "Trust this machine's SSH key?");
     box.appendChild(el("p", "", "First connection to " + info.host + ":" + info.port + ". Check the fingerprint against the machine " +
-      "(on it: ssh-keygen -lf /etc/dropbear/dropbear_ed25519_host_key, or the same file under /etc/ssh). Once trusted, a different key is refused."));
+      "(on it: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub, or on OpenWrt dropbearkey -y -f /etc/dropbear/dropbear_ed25519_host_key). Once trusted, a different key is refused."));
     var print = el("code", "pp-console-fingerprint", info.fingerprint + "  (" + info.algorithm + ")");
     box.appendChild(print);
     var row = el("div", "pp-console-prompt-row");
