@@ -423,11 +423,12 @@ function renderFleet() {
       (off ? " <span class='badge badge-down'>" + escapeHtml(row.status) + "</span>" : "") +
       (row.vmid ? " <span class='text-dim'>#" + escapeHtml(row.vmid) + "</span>" : "") + "</th>";
     var historyOn = !!FLEET.historyOpen[row.key];
+    var links = webLinksHtml(row.web_urls || []);
     var open = row.device_id ?
       "<td data-label='Open'><button type='button' class='btn btn-ghost btn-small fleet-history-btn' data-row='" + escapeHtml(row.key) + "' aria-expanded='" +
       (historyOn ? "true" : "false") + "' aria-controls='fleet-history-" + escapeHtml(row.key) + "'>History</button> " +
-      "<button type='button' class='btn btn-ghost btn-small fleet-open' data-device='" + escapeHtml(row.device_id) + "'>Open &rarr;</button></td>" :
-      "<td data-label='Open' class='text-dim'>Not monitored</td>";
+      "<button type='button' class='btn btn-ghost btn-small fleet-open' data-device='" + escapeHtml(row.device_id) + "'>Open &rarr;</button>" + links + "</td>" :
+      "<td data-label='Open' class='text-dim'>Not monitored" + links + "</td>";
     tr.innerHTML = machine +
       fleetCell("CPU", row.cpu_pct, row.cpu_series, row.vcpus ? row.vcpus + " vCPU" : "") +
       fleetCell("Memory", row.mem_pct, row.mem_series, memDetail) +

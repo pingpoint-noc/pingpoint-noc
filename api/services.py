@@ -3510,8 +3510,11 @@ def get_fleet_resources_view(repo, now_ts, range_name="24h"):
                     "mem_series": _spark(history.get(("pve_guest_mem_used_pct", label), [])),
                     "as_of_utc": g.get("updated_utc"), "source": "proxmox", "disk_health": None,
                 }
+            own_dev = next((d for d in devices if d["id"] == matched), None) if matched else None
             rows.append(dict(
-                usage, key="pve:%s:%s" % (hyp["id"], label), name=g.get("name") or ("#" + label),
+                usage, key="pve:%s:%s" % (hyp["id"], label),
+                web_urls=effective_web_urls(own_dev or {}, repo.get_device_settings(matched).get("web_urls", "") if matched else "",
+                                            g, hyp), name=g.get("name") or ("#" + label),
                 kind="ct" if g.get("guest_type") == "lxc" else "vm", device_id=matched or None,
                 hypervisor_id=hyp["id"], vmid=g["vmid"], status="running" if running else str(g.get("status") or "unknown"),
                 vcpus=g.get("cpus"),
@@ -3530,6 +3533,7 @@ def get_fleet_resources_view(repo, now_ts, range_name="24h"):
             else ("agent" if device.get("has_telemetry") else "snmp")
         rows.append(dict(
             usage, key="dev:" + device["id"], name=device.get("name") or device["id"],
+            web_urls=effective_web_urls(device, repo.get_device_settings(device["id"]).get("web_urls", "")),
             kind="hypervisor" if device.get("device_type") == "proxmox" else "host", device_id=device["id"],
             hypervisor_id=None, vmid=None, status="up" if device.get("reachable") else "down", vcpus=None,
         ))

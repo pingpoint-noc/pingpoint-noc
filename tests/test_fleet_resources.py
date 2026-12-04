@@ -178,3 +178,17 @@ class TestApi(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestWebLinks(Base):
+    """Each row carries the machine's web links, so the table can open its interface."""
+
+    def test_rows_carry_saved_and_suggested_links(self):
+        self.repo.set_device_settings("web", {"web_urls": "Panel|http://192.0.2.12:9000"}, NOW)
+        self.guest(101, "vm1", gtype="qemu")
+        self.guest(102, "ct1")
+        self.guest(103, "webct", matched="web")
+        rows = self.rows()
+        self.assertEqual(rows["webct"]["web_urls"][0]["url"], "http://192.0.2.12:9000")
+        self.assertTrue(any(l["label"] == "VM in Proxmox" for l in rows["vm1"]["web_urls"]))
+        self.assertEqual(rows["ct1"]["web_urls"], [])

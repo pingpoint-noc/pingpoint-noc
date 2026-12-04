@@ -13,6 +13,7 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
   scrolled sideways with the message off screen.
 
 ### Added
+- Resources by Machine shows each machine's web links (saved ones, or the suggested Proxmox/VM console page) next to History and Open.
 - The hypervisor's certificate can be verified: name Proxmox's own CA file in `MININOC_PVE_CA_FILE` (or `MININOC_PVE_<DEVICE_ID>_CA_FILE`, `ca_file` in the device's poll config) and the poller and the consoles refuse a machine whose certificate does not chain to it, before sending the API token. `python -m tools.pve_ca` checks a host against a CA file. Verification stays off without a CA file, as before. Python 3.13's strict X.509 mode is relaxed for this check because Proxmox's CA has no key usage extension.
 - `python -m tools.scrub_secrets`: removes the Proxmox token secret that a hypervisor left in the database when enrolling, once the environment file holds it (`MININOC_PVE_<DEVICE_ID>_TOKEN_SECRET`); a dry run unless `--apply`, and it never prints a secret. The poller now prefers the environment over the database for the token, so a stale stored one cannot override it.
 - A notice when Proxmox shows a machine nothing monitors yet (the NEW cards of Topology): once per machine, to the destinations that have the daily summary on; the first run only learns what is waiting. A switch in Settings (next to the daily summary) turns it off. Machines left out of the list can be brought back in Settings > Targets (*Ignored machines*, `GET /api/guests/ignored`), not only through the API.
