@@ -8,6 +8,18 @@ Di **«quiero seguir»** (o pega esto) en un chat nuevo dentro de este repo:
 
 > Quiero seguir con PingPoint NOC. Lee `AGENTS.md`, `docs/TRASPASO.md` (Estado del 24-11 y Pendiente) y `DESIGN.md` (secciones «Alertas: carril, franja y grupos», «Pulso de máquinas», «G21 as built», «Resúmenes por hora» y «Pendiente de diseño: tercer tema Console»). Comprueba con `git log origin/main..HEAD` qué hay sin subir (al cierre del 24-11 hay commits locales sin subir ni desplegar). No hagas push, etiquetas ni despliegues sin que te lo pida. Antes de dar algo por bueno corre la suite completa, y antes de desplegar mide contra la BD real (solo lectura) lo que toque consultas o vistas pesadas.
 
+## Estado (4-12-2026)
+
+Todo en `main` local (sin subir) y desplegado en el CT de referencia; suite completa en verde (2292 tests antes de los últimos retoques, que corrieron enfocados).
+
+- **Terminal SSH** (`api/ssh_console.py`, `asyncssh`): para equipos fuera de Proxmox, activa por equipo en Settings (`ssh_port`, `ssh_user`, `ssh_auth`). Huella del equipo en la primera conexión (se guarda y se exige antes de enviar nada), contraseña pedida en la página (nunca guardada ni registrada) o clave ed25519 propia del NOC (`noc_ssh_key` junto a la BD, modo 600, se rechaza si otro usuario puede leerla). Auditada: las teclas que llegan mientras el NOC conecta se descartan, los errores de conexión son genéricos para la página, la clave se crea de forma atómica. Probada con un servidor SSH real en los tests y contra un AP real (login por clave).
+- **Copiar y pegar** en todas las terminales: Ctrl+C copia con selección (sin ella es ^C), Ctrl+Shift+C siempre, Ctrl+V pega, clic derecho copia o pega, botón Paste. Ctrl+Z y Ctrl+D llegan a la máquina (test).
+- **Tipo de equipo «Access point»** (`ap`), tarjeta de Topología con la columna central libre para que el enlace al hipervisor no pase por detrás de un host.
+- **`deploy/openwrt-setup.sh`:** deja un OpenWrt (apk) informando al NOC: SNMP solo lectura limitado a la dirección del NOC, syslog UDP y la clave SSH del NOC. `install.sh` ahora comprueba también `asyncssh` (en el CT de referencia faltaba tras actualizar: `install.sh` NO instala dependencias nuevas, hay que correr `pip install --require-hashes -r requirements.txt` con el usuario del servicio y reiniciar).
+- **SNMP:** un `/rom` de solo lectura (OpenWrt) ya no cuenta como disco (`READ_ONLY_IMAGES`).
+- **Instalación de cero:** pendiente de probarla entera (el mantenedor la hará al terminar el NOC). Lo nuevo que debe salir solo: dependencia `asyncssh`, tipo `ap`, ajustes SSH por equipo, clave del NOC al primera uso.
+- **Pendiente:** probar el terminal SSH desde el navegador con el AP (primera confirmación de huella), alta del switch por SNMP si su web lo ofrece, aviso `guest_new`, probar la pantalla de VMs con el teclado del móvil. Los datos concretos (direcciones, credenciales, claves) están en las notas privadas del mantenedor.
+
 ## Estado (30-11-2026)
 
 Cinco bloques, cada uno con su commit y la suite completa en verde (unos 2200 tests):
@@ -30,7 +42,7 @@ Cinco bloques, cada uno con su commit y la suite completa en verde (unos 2200 te
 
 **Consola gráfica de VMs (hecha el 1-12):** tipo `vm` en `api/console.py` (`vncproxy` con `websocket=1`, relé binario `relay_raw`, la contraseña VNC es el ticket y llega a la página en un mensaje `vnc-password:`; la página dice `go` cuando noVNC está enganchado), `openScreen` en `web/static/console.js` y noVNC 1.6.0 en `web/static/vendor/novnc/` (módulos ES, MPL-2.0; el paquete de npm solo trae CommonJS). CSP con `img-src blob:`. Probada contra una VM real. Ctrl+Alt+Supr pide confirmación porque en Linux **reinicia** (un reinicio accidental de TrueNAS ya ocurrió).
 
-**Pendiente de este bloque:** (1) probar la pantalla de las VMs con el teclado del móvil y con la VM de escritorio; (2) SSH para equipos fuera de Proxmox (opt-in desde `bootstrap.sh`); (3) aviso `guest_new` por el notificador con interruptor; (4) restaurar un invitado descartado desde la web (hoy solo `POST .../dismiss` con `{"restore": true}`); (5) enlaces a la web también en Resources by Machine; (6) verificar el TLS del hipervisor (`MININOC_PVE_CONSOLE_VERIFY_TLS=1` + CA): por defecto va sin verificar, igual que el poller; (7) sacar los secretos de `devices.poll_config_json` al entorno; (8) probar la sesión recordada en el móvil (en iOS la app instalada tiene su propio almacén de cookies: iniciar sesión una vez dentro de la app).
+**Pendiente de este bloque:** (1) probar la pantalla de las VMs con el teclado del móvil y con la VM de escritorio; (2) SSH para equipos fuera de Proxmox (hecho el 4-12, ver arriba); (3) aviso `guest_new` por el notificador con interruptor; (4) restaurar un invitado descartado desde la web (hoy solo `POST .../dismiss` con `{"restore": true}`); (5) enlaces a la web también en Resources by Machine; (6) verificar el TLS del hipervisor (`MININOC_PVE_CONSOLE_VERIFY_TLS=1` + CA): por defecto va sin verificar, igual que el poller; (7) sacar los secretos de `devices.poll_config_json` al entorno; (8) probar la sesión recordada en el móvil (en iOS la app instalada tiene su propio almacén de cookies: iniciar sesión una vez dentro de la app).
 
 ## Estado (24-11-2026)
 
