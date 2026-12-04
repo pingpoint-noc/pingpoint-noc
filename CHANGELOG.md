@@ -13,6 +13,7 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
   scrolled sideways with the message off screen.
 
 ### Added
+- `python -m tools.scrub_secrets`: removes the Proxmox token secret that a hypervisor left in the database when enrolling, once the environment file holds it (`MININOC_PVE_<DEVICE_ID>_TOKEN_SECRET`); a dry run unless `--apply`, and it never prints a secret. The poller now prefers the environment over the database for the token, so a stale stored one cannot override it.
 - A notice when Proxmox shows a machine nothing monitors yet (the NEW cards of Topology): once per machine, to the destinations that have the daily summary on; the first run only learns what is waiting. A switch in Settings (next to the daily summary) turns it off. Machines left out of the list can be brought back in Settings > Targets (*Ignored machines*, `GET /api/guests/ignored`), not only through the API.
 - `deploy/openwrt-setup.sh` makes an OpenWrt access point report to the NOC (read-only SNMP for the NOC's address only, syslog, the NOC's SSH key); `install.sh` now also checks that `asyncssh` is installed, and `tools.add_device --type` lists `ap`.
 - Copy and paste in the web terminals: Ctrl+C copies a selection (the interrupt key when nothing is selected), Ctrl+Shift+C always copies, Ctrl+V pastes (bracketed paste included), right click copies or pastes; the Paste button uses the same path.

@@ -62,12 +62,16 @@ def resolve_proxmox_credentials(device, environ=None):
         except (json.JSONDecodeError, TypeError, ValueError):
             LOGGER.warning("Malformed poll_config_json for device %s", device.get("id"))
 
-    # 2. Fallback to environment variables
+    # 2. The environment wins over the database for the token (and its secret): an operator who keeps the secret only in the
+    # environment file (tools.scrub_secrets removes the stored copy) is not overridden by an older value left in the database.
     dev_id_norm = str(device.get("id", "")).upper().replace("-", "_").replace(".", "_")
-    if not token_id:
-        token_id = env.get(f"MININOC_PVE_{dev_id_norm}_TOKEN_ID", env.get("MININOC_PVE_TOKEN_ID", "")).strip()
-    if not token_secret:
-        token_secret = env.get(f"MININOC_PVE_{dev_id_norm}_TOKEN_SECRET", env.get("MININOC_PVE_TOKEN_SECRET", "")).strip()
+    env_id = env.get(f"MININOC_PVE_{dev_id_norm}_TOKEN_ID", env.get("MININOC_PVE_TOKEN_ID", "")).strip()
+    env_secret = env.get(f"MININOC_PVE_{dev_id_norm}_TOKEN_SECRET", env.get("MININOC_PVE_TOKEN_SECRET", "")).strip()
+    if env_id and env_secret:
+        token_id, token_secret = env_id, env_secret
+    else:
+        token_id = token_id or env_id
+        token_secret = token_secret or env_secret
     if not node_name or node_name == "proxmox":
         node_name = env.get(f"MININOC_PVE_{dev_id_norm}_NODE_NAME", env.get("MININOC_PVE_NODE_NAME", node_name)).strip()
 
