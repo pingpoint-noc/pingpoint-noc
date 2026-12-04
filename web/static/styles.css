@@ -4477,6 +4477,23 @@ button.btn.alerts-fold-btn, button.btn.phone-fold-btn { display: none; }
   .kpi-sub { text-align: left; overflow-wrap: break-word; }
   #kpi-ip-val { white-space: nowrap; }
   button.btn.phone-fold-btn { display: inline-flex; }
+  /* Syslog: each line is a small card (time and severity, machine, the whole message, then the button) instead of a table
+     that scrolls sideways with the message out of sight and rows hundreds of pixels tall. */
+  .table-logs { display: block; width: 100%; min-width: 0; }
+  .table-logs thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table-logs tbody { display: block; }
+  .table-logs tbody tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 0.6rem;
+    padding: 0.6rem 0.7rem; border-bottom: 1px solid var(--border-subtle);
+  }
+  .table-logs tbody tr > * { display: block; width: auto; min-width: 0; padding: 0; border: 0; text-align: left; white-space: normal; }
+  .table-logs tbody th { grid-column: 1; grid-row: 1; font-size: var(--fs-xs); font-weight: 400; color: var(--text-dim); }
+  .table-logs td.col-sev { grid-column: 2; grid-row: 1; }
+  .table-logs td.col-machine { grid-column: 1 / -1; font-weight: 600; }
+  .table-logs td.col-facility { display: none; }
+  .table-logs td.col-message { grid-column: 1 / -1; font-family: var(--font-mono); font-size: var(--fs-sm); line-height: 1.45; overflow-wrap: anywhere; }
+  .table-logs td.col-inspect { grid-column: 1 / -1; }
+  .table-logs td.col-inspect .btn { width: 100%; min-height: 44px; justify-content: center; }
   .overview-top-if-header { flex-wrap: wrap; gap: 0.2rem 0.6rem; }
   .phone-folded { display: none !important; }
   /* Topology controls: six buttons in an even 3 x 2 grid instead of a row that leaves Redo alone */

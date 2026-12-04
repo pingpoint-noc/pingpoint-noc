@@ -114,6 +114,23 @@ class PhoneLayoutTest(BrowserTestCase):
             self.assertLessEqual(c["sr"], c["right"] + 1, c["id"] + ": label leaves the card")
             self.assertLessEqual(c["sh"], c["lh"] * 1.6 + 1, c["id"] + ": label broke across lines")
 
+    def test_a_syslog_line_is_a_card_with_its_whole_message_on_screen(self):
+        page = self.phone()
+        page.evaluate("document.querySelector(\"button[data-tab='tab-syslog']\").click()")
+        page.wait_for_selector("#logs-tbody tr .col-message")
+        rows = page.evaluate(
+            "() => [...document.querySelectorAll('#logs-tbody tr')].slice(0, 6).map(tr => { const m = tr.querySelector('.col-message')"
+            ".getBoundingClientRect(); const r = tr.getBoundingClientRect(); const t = tr.querySelector('th').getBoundingClientRect();"
+            " return {mleft: m.left, mright: m.right, mwidth: m.width, rheight: r.height, rleft: r.left, rright: r.right, ttop: t.top, mtop: m.top}; })")
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertGreaterEqual(row["mleft"], 0)
+            self.assertLessEqual(row["mright"], 390, "the message must not be pushed off screen")
+            self.assertGreaterEqual(row["mwidth"], 250, "the message was squeezed into a narrow column")
+            self.assertLessEqual(row["rheight"], 260, "a line was hundreds of pixels tall")
+            self.assertGreater(row["mtop"], row["ttop"], "the message goes under the time")
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0)
+
     def test_no_tab_scrolls_sideways_at_360_px(self):
         context = self.browser.new_context(viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True)
         self.addCleanup(context.close)
