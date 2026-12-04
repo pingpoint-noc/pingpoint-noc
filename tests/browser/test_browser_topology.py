@@ -65,6 +65,22 @@ class TopologyTest(BrowserTestCase):
         self.assertEqual(page.locator(".topo-node").count(), len(types))
         self.assertTrue(page.locator('.topo-node[data-node-id^="subnet:"]').count() >= 1)
 
+    def test_the_line_to_a_hypervisor_does_not_run_behind_a_host_card(self):
+        # Three plain hosts above a hypervisor: the middle column stays free, so the straight link from the subnet to the
+        # hypervisor is not hidden behind a card that looks like its parent.
+        page = self.open_page()
+        open_topology(page)
+        crossing = page.evaluate("""() => {
+            const nodes = [
+              {id: 'r', type: 'router'}, {id: 's', type: 'subnet'},
+              {id: 'a', type: 'server'}, {id: 'b', type: 'ap'}, {id: 'c', type: 'switch'},
+              {id: 'pve', type: 'hypervisor'}, {id: 'g1', type: 'guest', parent_id: 'pve'}];
+            const pos = computeTopologyLayout(nodes, []).positions;
+            const mid = pos.pve.x + pos.pve.width / 2;
+            return ['a', 'b', 'c'].filter(id => pos[id].x < mid && mid < pos[id].x + pos[id].width);
+        }""")
+        self.assertEqual(crossing, [])
+
     OVERFLOWING_TEXT = """(subnets) => {
         const out = [];
         document.querySelectorAll('.topo-node').forEach(g => {

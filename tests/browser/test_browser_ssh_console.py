@@ -119,6 +119,14 @@ class SshConsoleBrowserTest(BrowserTestCase):
         page.locator("#console-overlay .pp-console-state", has_text="Copied").wait_for()
         self.assertEqual(page.evaluate("navigator.clipboard.readText()"), "hello")
 
+    def test_ctrl_z_and_the_other_control_keys_reach_the_machine(self):
+        page = self.connected_page()
+        page.keyboard.press("Control+Z")  # the browser's own "undo" must not take it
+        page.locator("#console-overlay .xterm-rows", has_text="echo:").wait_for()  # the machine answered: the byte got there
+        page.keyboard.press("Control+D")
+        page.wait_for_timeout(500)
+        self.assertEqual(page.locator("#console-overlay .xterm-rows").inner_text().count("echo:"), 2)
+
     def test_ctrl_c_with_nothing_selected_is_still_the_interrupt_key(self):
         page = self.connected_page()
         page.keyboard.press("Control+C")

@@ -3915,7 +3915,11 @@ function computeTopologyLayout(nodes, links) {
   var plainRows = Math.ceil(plainHosts.length / perRow);
   var hypervisorRows = Math.ceil(hypervisorCards.length / perRow);
   var HV_BAND_GAP = plainHosts.length > 0 && hypervisorCards.length > 0 ? 48 : 0;
-  var placeHostBlock = function (list, firstRow, extraY) {
+  // The link from the subnet to a hypervisor runs straight down the middle: the hosts above it leave that column free (half on
+  // each side), otherwise the line goes behind a card and looks as if it belonged to it.
+  var CENTER_GAP = 56;
+  var middleX = hostStartX + (hostRowW - rowStagger) / 2;
+  var placeHostBlock = function (list, firstRow, extraY, clearMiddle) {
     var k = 0;
     for (k = 0; k < list.length; k += 1) {
       var h = list[k];
@@ -3923,8 +3927,15 @@ function computeTopologyLayout(nodes, links) {
       var hCol = k % perRow;
       var inThisRow = Math.min(perRow, list.length - hRow * perRow);
       var thisRowW = inThisRow * (CARD_HOST_W + GAP_X) - GAP_X;
+      var hx = hostStartX + Math.max(0, (hostRowW - rowStagger - thisRowW) / 2) + (hRow % 2 === 1 ? rowStagger : 0) + hCol * (CARD_HOST_W + GAP_X);
+      if (clearMiddle && inThisRow >= 2) {
+        var onLeft = Math.ceil(inThisRow / 2);
+        hx = hCol < onLeft
+          ? middleX - CENTER_GAP / 2 - (onLeft - hCol) * CARD_HOST_W - (onLeft - hCol - 1) * GAP_X
+          : middleX + CENTER_GAP / 2 + (hCol - onLeft) * (CARD_HOST_W + GAP_X);
+      }
       positions[h.id] = {
-        x: hostStartX + Math.max(0, (hostRowW - rowStagger - thisRowW) / 2) + (hRow % 2 === 1 ? rowStagger : 0) + hCol * (CARD_HOST_W + GAP_X),
+        x: hx,
         y: Y_HOST + (firstRow + hRow) * ROW_STEP + extraY,
         width: CARD_HOST_W,
         height: CARD_HOST_H,
@@ -3932,7 +3943,7 @@ function computeTopologyLayout(nodes, links) {
       };
     }
   };
-  placeHostBlock(plainHosts, 0, 0);
+  placeHostBlock(plainHosts, 0, 0, hypervisorCards.length > 0);
   placeHostBlock(hypervisorCards, plainRows, HV_BAND_GAP);
   var guestY = Y_GUEST + (plainRows + hypervisorRows - 1) * ROW_STEP + HV_BAND_GAP;
 
