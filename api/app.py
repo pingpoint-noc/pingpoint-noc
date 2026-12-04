@@ -1733,6 +1733,8 @@ def create_app(db_path, clock=utc_now, console_connector=None):
     app.include_router(create_bootstrap_router(repo, clock, authorize_admin, record_audit))
     attach_console(
         app, repo=repo, authorize_admin=authorize_admin, record_audit=record_audit, clock=clock,
+        # The NOC's own SSH key lives beside the database (mode 600), never inside it
+        ssh_key_file=None if str(db_path) == ":memory:" else str(Path(str(db_path)).resolve().parent / "noc_ssh_key"),
         **({"connector": console_connector} if console_connector is not None else {}),
     )
 

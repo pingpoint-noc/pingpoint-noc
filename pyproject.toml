@@ -24,6 +24,8 @@ dependencies = [
     "tzdata>=2026.6",
     # WebSocket for the in-browser terminal (uvicorn serves it, and the NOC talks to Proxmox with the same library).
     "websockets>=15",
+    # SSH client for the in-browser terminal on machines outside Proxmox (an access point, a switch, any Linux box).
+    "asyncssh>=2.21",
 ]
 
 [project.optional-dependencies]

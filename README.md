@@ -28,6 +28,9 @@ Project status: early open-source release. Maintainers: Nacho Pola and Martin Lo
   Each tab requests its own short-lived ticket. On a phone, tap **Keyboard** to type and swipe the special-key row to
   reach more keys. On VM screens, turn **Fit to window** off to inspect the screen at native resolution and drag to pan.
   **Ctrl+Alt+Del** asks for confirmation because it can restart a Linux guest.
+- **Open an SSH terminal** on machines Proxmox does not run (an OpenWrt access point, a switch, any Linux box): turn it on
+  per machine in Settings, check the machine's key fingerprint once, then sign in with a password or with the NOC's own
+  key. Administrators only; passwords are never stored or logged.
 - **Filter by machine** with the target selector in the header. On narrow screens the picker gives long machine names
   more room and keeps the selected machine when switching views.
 - **Alert** with a rule engine (`pending -> firing -> resolved`): interface down or flapping, errors and discards,

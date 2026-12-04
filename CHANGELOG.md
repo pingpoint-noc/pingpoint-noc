@@ -6,7 +6,20 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 
 ## [Unreleased]
 
+### Changed
+- Phone layout: Overview section headers stack their title, description and buttons instead of squeezing the description into a
+  column a few words wide; indicator cards let the small label drop under the value, and an address no longer breaks mid-number.
+  Each syslog line is a card on a phone (time and severity, machine, the whole message, the Inspect button) instead of a table that
+  scrolled sideways with the message off screen.
+
 ### Added
+- Copy and paste in the web terminals: Ctrl+C copies a selection (the interrupt key when nothing is selected), Ctrl+Shift+C always copies, Ctrl+V pastes (bracketed paste included), right click copies or pastes; the Paste button uses the same path.
+- SSH terminal for machines outside Proxmox (an OpenWrt access point, a switch, any Linux box), per machine in Settings (`ssh_port`,
+  `ssh_user`, `ssh_auth`): trust on first use of the machine's host key (shown as a fingerprint, saved, and enforced before any password
+  is sent), then a password asked on the page (never stored, logged or audited) or the NOC's own ed25519 key (created on first use,
+  mode 600, beside the database; its public half is shown in Settings). Same tickets, limits and audit trail as the Proxmox consoles;
+  `asyncssh` is a new dependency. `GET /api/console/status` gains `ssh`, and `GET /api/console/ssh-key` returns the public key.
+- "Access point" is its own device type (it was lumped with Switch); it sorts after the switch and suggests its web page.
 - Disk health (G20), opt-in per host with `MININOC_DISK_HEALTH=yes bash bootstrap.sh` (kept on a re-run, `=no` turns it off): the agent reads
   SMART (overall result, temperature, bad-sector counters; NVMe wear) through `smartctl`, ZFS pool health and `mdadm` state with plain `sh`/`awk`,
   at most every 10 minutes (`DISK_HEALTH_INTERVAL`) and without waking a sleeping disk. `mininoc-agent.sh --disk-health-json` prints what it sees.

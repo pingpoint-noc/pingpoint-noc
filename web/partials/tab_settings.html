@@ -263,6 +263,29 @@
                 <p class="dest-blurb">One link per line, up to four, as <code>label|https&#58;//address</code> (an address alone is labelled &ldquo;Web UI&rdquo;). They appear as buttons on the machine&rsquo;s Overview and in its Topology card: the label opens the page in this tab, the arrow in a new one.</p>
                 <div id="tune-web-suggestions" class="web-links hidden" aria-label="Suggested links"></div>
               </div>
+              <div class="settings-field">
+                <label for="tune-ssh-port">Terminal over SSH: port</label>
+                <input id="tune-ssh-port" class="form-input" type="number" min="1" max="65535" step="1" inputmode="numeric" placeholder="off (22 is usual)" aria-describedby="tune-ssh-hint">
+                <p id="tune-ssh-hint" class="dest-blurb">For a machine Proxmox does not run (an access point, a switch, a Linux box): a <strong>&gt;_ SSH</strong> button opens a terminal on it from the NOC. Empty turns it off. Administrators only; the first time you check and trust the machine&rsquo;s key.</p>
+              </div>
+              <div class="settings-field">
+                <label for="tune-ssh-user">SSH user</label>
+                <input id="tune-ssh-user" class="form-input" type="text" maxlength="32" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder="root">
+              </div>
+              <div class="settings-field">
+                <label for="tune-ssh-auth">SSH sign-in</label>
+                <select id="tune-ssh-auth" class="form-select">
+                  <option value="password">Ask for the password each time</option>
+                  <option value="key">The NOC&rsquo;s own key (no password; every NOC administrator gets a shell there)</option>
+                </select>
+                <div id="tune-ssh-key-box" class="hidden">
+                  <p class="dest-blurb">Add this public key to the machine&rsquo;s authorized keys (on OpenWrt: <code>/etc/dropbear/authorized_keys</code>; elsewhere <code>~/.ssh/authorized_keys</code>):</p>
+                  <textarea id="tune-ssh-key" class="form-input" rows="3" readonly spellcheck="false"></textarea>
+                  <button type="button" id="btn-tune-ssh-copy" class="btn btn-secondary btn-small">Copy the key</button>
+                </div>
+                <p id="tune-ssh-hostkey" class="dest-blurb hidden"></p>
+                <button type="button" id="btn-tune-ssh-forget" class="btn btn-secondary btn-small hidden">Forget the saved key of this machine</button>
+              </div>
               <button type="button" id="btn-tune-save" class="btn btn-secondary">Save Tuning</button>
             </div>
             <p id="tune-msg" class="settings-msg" role="status" aria-live="polite"></p>

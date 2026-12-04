@@ -118,8 +118,9 @@ class ConsoleApiTest(unittest.TestCase):
             response = self.session()
             self.assertEqual(response.status_code, 503)
             self.assertIn("MININOC_PVE_CONSOLE_TOKEN_ID", response.json()["detail"])
-            self.assertEqual(self.client.get("/api/console/status").json(), {"configured": False})
-        self.assertEqual(self.client.get("/api/console/status").json(), {"configured": True})
+            # "configured" is the Proxmox console token; SSH terminals need no token
+            self.assertEqual(self.client.get("/api/console/status").json(), {"configured": False, "ssh": True})
+        self.assertEqual(self.client.get("/api/console/status").json(), {"configured": True, "ssh": True})
 
     def test_bad_requests_are_refused(self):
         for payload in ({"kind": "vm", "hypervisor_id": "hv"}, {"kind": "lxc", "hypervisor_id": "nope", "vmid": 190},

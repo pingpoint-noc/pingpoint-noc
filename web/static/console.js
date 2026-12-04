@@ -98,19 +98,25 @@
     return headers;
   }
 
-  // The Terminal buttons only appear when the NOC has console credentials (GET /api/console/status) and the person is an admin.
+  // The Terminal buttons only appear when the NOC can open that kind of console (GET /api/console/status: `configured` is the
+  // Proxmox console token, `ssh` whether SSH terminals work) and the person is an admin. `kind` "ssh" asks about SSH only; any
+  // other kind about Proxmox only; none about either.
   var knownAvailable = false;
-  function available() {
+  function available(kind) {
     if (typeof canEditSettings === "function" && !canEditSettings()) {
       knownAvailable = false;
       return Promise.resolve(false);
     }
     if (!statusPromise) {
       statusPromise = fetch("/api/console/status").then(function (response) {
-        return response.ok ? response.json() : { configured: false };
-      }).then(function (body) { return !!body.configured; }, function () { return false; });
+        return response.ok ? response.json() : {};
+      }).then(function (body) { return { pve: !!body.configured, ssh: !!body.ssh }; }, function () { return { pve: false, ssh: false }; });
     }
-    return statusPromise.then(function (ok) { knownAvailable = ok; return ok; });
+    return statusPromise.then(function (status) {
+      knownAvailable = status.pve || status.ssh;
+      if (kind === undefined) return knownAvailable;
+      return kind === "ssh" ? status.ssh : status.pve;
+    });
   }
 
   // The consoles that could be opened, kept fresh for the command palette and the cards of the map (a minute at most).
@@ -132,7 +138,10 @@
   }
 
   function tabUrl(target) {
-    var query = new URLSearchParams({ kind: target.kind, hv: target.hypervisor_id, label: target.label || "" });
+    var query = new URLSearchParams({ kind: target.kind, hv: target.hypervisor_id || "", label: target.label || "" });
+    if (target.device_id) {
+      query.set("dev", target.device_id);
+    }
     if (target.vmid !== null && target.vmid !== undefined) {
       query.set("vmid", String(target.vmid));
     }
@@ -176,7 +185,7 @@
   }
 
   function requestSession(target) {
-    var body = { kind: target.kind, hypervisor_id: target.hypervisor_id, vmid: target.vmid };
+    var body = { kind: target.kind, hypervisor_id: target.hypervisor_id, vmid: target.vmid, device_id: target.device_id };
     return fetch("/api/console/session", { method: "POST", headers: sessionHeaders(), body: JSON.stringify(body) })
       .then(function (response) {
         return response.json().catch(function () { return {}; }).then(function (data) {
@@ -188,6 +197,76 @@
           return data;
         });
       });
+  }
+
+  // ---- SSH: the two questions the NOC asks before it opens a shell on a machine -------------------------------------------------
+  // "hostkey:" shows the fingerprint of the machine's key (first use) and waits for a click; "login:" asks for the user and the
+  // password (not needed when the machine takes the NOC's own key). The password goes only into this socket.
+  function promptBox(parent, title) {
+    var box = el("form", "pp-console-prompt");
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", title);
+    box.appendChild(el("strong", "", title));
+    parent.appendChild(box);
+    return box;
+  }
+
+  function askHostKey(parent, info, answer) {
+    var box = promptBox(parent, "Trust this machine's SSH key?");
+    box.appendChild(el("p", "", "First connection to " + info.host + ":" + info.port + ". Check the fingerprint against the machine " +
+      "(on it: ssh-keygen -lf /etc/dropbear/dropbear_ed25519_host_key, or the same file under /etc/ssh). Once trusted, a different key is refused."));
+    var print = el("code", "pp-console-fingerprint", info.fingerprint + "  (" + info.algorithm + ")");
+    box.appendChild(print);
+    var row = el("div", "pp-console-prompt-row");
+    var yes = el("button", "btn btn-primary", "Trust and continue");
+    yes.type = "submit";
+    var no = el("button", "btn btn-secondary", "Cancel");
+    no.type = "button";
+    row.appendChild(yes);
+    row.appendChild(no);
+    box.appendChild(row);
+    box.addEventListener("submit", function (event) { event.preventDefault(); box.remove(); answer("trust"); });
+    no.addEventListener("click", function () { box.remove(); answer("cancel"); });
+    yes.focus();
+    return box;
+  }
+
+  function askLogin(parent, info, answer) {
+    var box = promptBox(parent, "Sign in over SSH");
+    if (info.error) {
+      var problem = el("p", "pp-console-error", info.error);
+      problem.setAttribute("role", "alert");
+      box.appendChild(problem);
+    }
+    function field(label, type, value, autocomplete) {
+      var wrap = el("label", "pp-console-field", label);
+      var input = el("input", "form-input");
+      input.type = type;
+      input.value = value || "";
+      input.setAttribute("autocomplete", autocomplete);
+      input.setAttribute("autocapitalize", "off");
+      input.setAttribute("spellcheck", "false");
+      input.maxLength = type === "password" ? 1024 : 32;
+      wrap.appendChild(input);
+      box.appendChild(wrap);
+      return input;
+    }
+    var user = field("User", "text", info.user, "off");
+    var password = field("Password", "password", "", "off");
+    var row = el("div", "pp-console-prompt-row");
+    var go = el("button", "btn btn-primary", "Connect");
+    go.type = "submit";
+    row.appendChild(go);
+    box.appendChild(row);
+    box.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var login = { user: user.value.trim(), password: password.value };
+      password.value = "";
+      box.remove();
+      answer("l" + JSON.stringify(login));
+    });
+    (info.user ? password : user).focus();
+    return box;
   }
 
   function openSocket(session) {
@@ -434,6 +513,7 @@
     var keys = el("div", "pp-console-keys");
     var stopFollowing = followViewport(container);
     var hint = consoleHelp("Everything you type goes to the machine. Ctrl arms the next letter as a Ctrl key (Ctrl, then C = Ctrl+C). " +
+      "Select text to copy it with Ctrl+C (Ctrl+Shift+C always copies); Ctrl+V pastes, and so does a right click with nothing selected. " +
       "Paste pastes your clipboard; Esc, Tab, the arrows and the symbols send those keys. Reconnect opens a new session. " +
       "Closed after 30 minutes without typing.");
     root.appendChild(bar);
@@ -472,6 +552,35 @@
       return code >= 64 && code <= 95 ? String.fromCharCode(code & 0x1f) : data;
     }
 
+    function copyText(text) {
+      if (!text) {
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { flashStatus("Copied"); }, function () { flashStatus("Could not copy"); });
+      }
+    }
+
+    function pasteClipboard() {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        // term.paste handles bracketed paste and line endings, and arrives through onData like typing
+        navigator.clipboard.readText().then(function (text) { if (text && state.term) { state.term.paste(text); } }, function () {
+          flashStatus("The browser did not allow reading the clipboard: use Ctrl+V");
+        });
+      }
+    }
+
+    // A short message in the status line that then gives way to what was there
+    function flashStatus(text) {
+      var before = status.textContent, wasError = status.classList.contains("pp-console-error");
+      setStatus(text, false);
+      setTimeout(function () {
+        if (status.textContent === text) {
+          setStatus(before, wasError);
+        }
+      }, 1500);
+    }
+
     var ctrlButton = null;
     KEYS.forEach(function (pair) {
       var button = el("button", "btn btn-secondary btn-small", pair[0]);
@@ -484,9 +593,7 @@
           button.classList.toggle("pp-key-armed", state.ctrl);
           button.setAttribute("aria-pressed", String(state.ctrl));
         } else if (pair[1] === "paste") {
-          if (navigator.clipboard && navigator.clipboard.readText) {
-            navigator.clipboard.readText().then(function (text) { if (text) { send("i" + text); } }, function () {});
-          }
+          pasteClipboard();
         } else {
           send("i" + pair[1]);
         }
@@ -504,25 +611,12 @@
     function connect() {
       reconnect.classList.add("hidden");
       setStatus("Connecting...", false);
-      var body = { kind: target.kind, hypervisor_id: target.hypervisor_id, vmid: target.vmid };
-      return fetch("/api/console/session", { method: "POST", headers: sessionHeaders(), body: JSON.stringify(body) })
-        .then(function (response) {
-          return response.json().catch(function () { return {}; }).then(function (data) {
-            if (!response.ok) {
-              throw new Error(response.status === 401 || response.status === 403
-                ? "Sign in as an administrator (Settings > Account) to open a console."
-                : (data.detail || ("HTTP " + response.status)));
-            }
-            return data;
-          });
-        })
+      return requestSession(target)
         .then(function (session) {
           if (state.closed) return;
           if (session.label) title.textContent = session.label;
           if (document.body.hasAttribute("data-console-page")) document.title = title.textContent + " - PingPoint NOC";
-          var scheme = window.location.protocol === "https:" ? "wss://" : "ws://";
-          var socket = new WebSocket(scheme + window.location.host + "/api/console/ws?ticket=" + encodeURIComponent(session.ticket));
-          socket.binaryType = "arraybuffer";
+          var socket = openSocket(session);
           state.ws = socket;
           socket.onmessage = function (event) {
             if (typeof event.data === "string") {
@@ -530,8 +624,18 @@
                 setStatus("Connected", false);
                 sendSize();
                 state.term.focus();
+              } else if (event.data.indexOf("hostkey:") === 0) {
+                setStatus("Waiting for you to check the machine's key", false);
+                askHostKey(root, JSON.parse(event.data.slice(8)), function (reply) { send(reply); });
+              } else if (event.data.indexOf("login:") === 0) {
+                setStatus("Waiting for the login", false);
+                askLogin(root, JSON.parse(event.data.slice(6)), function (reply) {
+                  setStatus("Signing in...", false);
+                  send(reply);
+                });
               } else if (event.data.indexOf("closed:") === 0) {
                 var reason = event.data.slice(7);
+                Array.prototype.forEach.call(root.querySelectorAll(".pp-console-prompt"), function (node) { node.remove(); });
                 state.term.write("\r\n\u001b[33m[" + reason + "]\u001b[0m\r\n");
                 setStatus(reason, true);
               }
@@ -579,6 +683,7 @@
     close.addEventListener("click", shut);
     reconnect.addEventListener("click", function () {
       state.term.write("\r\n\u001b[2m--- reconnecting ---\u001b[0m\r\n");
+      Array.prototype.forEach.call(root.querySelectorAll(".pp-console-prompt"), function (node) { node.remove(); });
       connect();
     });
 
@@ -595,6 +700,38 @@
       state.term.loadAddon(state.fit);
       state.term.open(termBox);
       state.term.onData(function (data) { send("i" + applyCtrl(data)); });
+      // Copy and paste like any other app. Ctrl+C copies when text is selected and is the interrupt key when nothing is
+      // (as in Windows Terminal); Ctrl+Shift+C always copies. Ctrl+V and Ctrl+Shift+V paste through the browser's own paste
+      // event, which xterm turns into input (with bracketed paste when the shell asks for it).
+      state.term.attachCustomKeyEventHandler(function (event) {
+        if (event.type !== "keydown" || !(event.ctrlKey || event.metaKey) || event.altKey) {
+          return true;
+        }
+        var key = (event.key || "").toLowerCase();
+        if (key === "c" && (event.shiftKey || event.metaKey || state.term.hasSelection())) {
+          if (state.term.hasSelection()) {
+            copyText(state.term.getSelection());
+          }
+          return false;
+        }
+        if (key === "v") {
+          return false;  // not sent to the machine as ^V; the paste event does the work
+        }
+        return true;
+      });
+      termBox.addEventListener("contextmenu", function (event) {
+        if (window.matchMedia("(pointer: coarse)").matches) {
+          return;
+        }
+        // Right click: copy the selection, or paste when there is none (what PuTTY and Windows Terminal do)
+        event.preventDefault();
+        if (state.term.hasSelection()) {
+          copyText(state.term.getSelection());
+          state.term.clearSelection();
+        } else {
+          pasteClipboard();
+        }
+      });
       state.term.onResize(function () { sendSize(); });
       var refit = function () {
         try { state.fit.fit(); } catch (e) { /* hidden or not laid out yet */ }
@@ -649,14 +786,14 @@
     if (!target) {
       return;
     }
-    available().then(function (ok) {
+    available(target.kind).then(function (ok) {
       if (!ok) {
         return;
       }
       container.innerHTML = "";
       var group = el("span", "web-link");
       var isScreen = target.kind === "vm";
-      var open = el("a", "btn btn-primary btn-small web-link-open", isScreen ? "Console" : ">_ Terminal");
+      var open = el("a", "btn btn-primary btn-small web-link-open", isScreen ? "Console" : (target.kind === "ssh" ? ">_ SSH" : ">_ Terminal"));
       open.title = (isScreen ? "Open the screen of " : "Open a terminal on ") + (target.label || "this machine");
       bindConsoleLink(open, target);
       var tab = el("a", "btn btn-secondary btn-small web-link-tab", "↗");
@@ -712,8 +849,8 @@
     var query = new URLSearchParams(window.location.search);
     var kind = query.get("kind");
     var target = {
-      kind: kind, hypervisor_id: query.get("hv") || "", vmid: query.has("vmid") ? Number(query.get("vmid")) : null,
-      label: query.get("label") || "Console"
+      kind: kind, hypervisor_id: query.get("hv") || "", device_id: query.get("dev") || undefined,
+      vmid: query.has("vmid") ? Number(query.get("vmid")) : null, label: query.get("label") || "Console"
     };
     document.title = target.label + " - PingPoint NOC";
     var host = document.getElementById("console-host");

@@ -10509,6 +10509,13 @@ async function loadDeviceTuning(keepMessage) {
       webUrls.value = view.overrides.web_urls || "";
       renderWebSuggestions(view.web_urls_suggested || [], webUrls);
     }
+    var sshPort = document.getElementById("tune-ssh-port");
+    if (sshPort) {
+      sshPort.value = view.overrides.ssh_port || "";
+      document.getElementById("tune-ssh-user").value = view.overrides.ssh_user || "";
+      document.getElementById("tune-ssh-auth").value = view.overrides.ssh_auth || "password";
+      renderSshState(view.overrides.ssh_host_key || "");
+    }
     var detected = document.getElementById("tune-guest-detected");
     var virt = view.detected && view.detected.virt;
     if (detected && virt) {
@@ -10524,6 +10531,44 @@ async function loadDeviceTuning(keepMessage) {
     }
   } catch (err) {
     setTuningMessage("Could not load the tuning of " + wanted + ": " + err.message, true);
+  }
+}
+
+// The SSH terminal of a machine: the NOC's public key when it signs in with its own key, and the machine's saved key (if any).
+var sshPublicKeyLine = "";
+var sshSavedHostKey = "";
+
+async function renderSshState(savedHostKey) {
+  sshSavedHostKey = savedHostKey || "";
+  var auth = document.getElementById("tune-ssh-auth");
+  var keyBox = document.getElementById("tune-ssh-key-box");
+  var keyField = document.getElementById("tune-ssh-key");
+  var note = document.getElementById("tune-ssh-hostkey");
+  var forget = document.getElementById("btn-tune-ssh-forget");
+  if (!auth || !keyBox || !keyField || !note || !forget) {
+    return;
+  }
+  var wantsKey = auth.value === "key";
+  keyBox.classList.toggle("hidden", !wantsKey);
+  if (wantsKey && !sshPublicKeyLine) {
+    keyField.value = "Loading...";
+    try {
+      var answer = await sendSettingsRequest("GET", "/api/console/ssh-key", null);
+      sshPublicKeyLine = answer.public_key || "";
+      keyField.value = sshPublicKeyLine;
+    } catch (err) {
+      keyField.value = "The key is not available: " + err.message;
+    }
+  } else if (wantsKey) {
+    keyField.value = sshPublicKeyLine;
+  }
+  var known = String(savedHostKey || "");
+  note.classList.toggle("hidden", !known);
+  forget.classList.toggle("hidden", !known);
+  if (known) {
+    var parts = known.split(" ");
+    note.textContent = "A key of this machine is saved (" + parts[0] + ", ending " + (parts[1] || "").slice(-8) +
+      "). A different key is refused until you forget it.";
   }
 }
 
@@ -10572,6 +10617,13 @@ async function saveDeviceTuning() {
     guest_override: document.getElementById("tune-guest") ? document.getElementById("tune-guest").value : "",
     web_urls: document.getElementById("tune-web-urls") ? document.getElementById("tune-web-urls").value.trim() : ""
   };
+  var sshPortField = document.getElementById("tune-ssh-port");
+  if (sshPortField) {
+    var sshOn = sshPortField.value.trim() !== "";
+    payload.ssh_port = sshPortField.value.trim();
+    payload.ssh_user = sshOn ? document.getElementById("tune-ssh-user").value.trim() : "";
+    payload.ssh_auth = sshOn ? document.getElementById("tune-ssh-auth").value : "";
+  }
   try {
     await sendSettingsRequest("PUT", "/api/devices/" + encodeURIComponent(select.value) + "/settings", payload);
     showToast("Tuning saved for " + select.value);
@@ -11535,6 +11587,36 @@ function initSettings() {
   var tuneSave = document.getElementById("btn-tune-save");
   if (tuneSave) {
     tuneSave.addEventListener("click", saveDeviceTuning);
+  }
+  var sshAuth = document.getElementById("tune-ssh-auth");
+  if (sshAuth) {
+    sshAuth.addEventListener("change", function () { renderSshState(sshSavedHostKey); });
+  }
+  var sshCopy = document.getElementById("btn-tune-ssh-copy");
+  if (sshCopy) {
+    sshCopy.addEventListener("click", function () {
+      var field = document.getElementById("tune-ssh-key");
+      field.select();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(field.value).then(function () { showToast("Public key copied"); }, function () {});
+      }
+    });
+  }
+  var sshForget = document.getElementById("btn-tune-ssh-forget");
+  if (sshForget) {
+    sshForget.addEventListener("click", async function () {
+      var select = document.getElementById("tune-device");
+      if (!select || !select.value) {
+        return;
+      }
+      try {
+        await sendSettingsRequest("PUT", "/api/devices/" + encodeURIComponent(select.value) + "/settings", { ssh_host_key: null });
+        showToast("Saved key forgotten for " + select.value);
+        await loadDeviceTuning(true);
+      } catch (err) {
+        showToast("Could not forget the key: " + err.message, "error");
+      }
+    });
   }
 
   var form = document.getElementById("settings-form");

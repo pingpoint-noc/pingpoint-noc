@@ -30,7 +30,7 @@ import urllib.request
 
 from fastapi import Body, Header, HTTPException, WebSocket, WebSocketDisconnect
 
-from api import auth
+from api import auth, ssh_console
 
 LOGGER = logging.getLogger("mini_noc.console")
 
@@ -44,7 +44,7 @@ KEEPALIVE_SECONDS = 25
 INPUT_CHUNK_BYTES = 1024
 MAX_FRAME_BYTES = 64 * 1024
 CONNECT_TIMEOUT = 10
-KINDS = ("lxc", "node", "vm")
+KINDS = ("lxc", "node", "vm", "ssh")
 
 
 class ConsoleError(Exception):
@@ -68,15 +68,26 @@ class ConsoleSettings:
 
 # ---- What a terminal can open ---------------------------------------------------------------------------------------------
 
-def target_for_device(repo, device):
-    """The console a machine offers, or None: a hypervisor offers its own shell, a monitored container its console."""
+def target_for_device(repo, device, settings=None):
+    """The console a machine offers, or None: a hypervisor offers its own shell, a monitored container its console, and any
+    other machine an SSH terminal when an administrator turned it on for it (`settings`: its per-device settings, if known)."""
     if device.get("device_type") == "proxmox" and device.get("status", "active") == "active":
         return {"kind": "node", "hypervisor_id": device["id"], "vmid": None,
                 "label": "%s (shell)" % (device.get("name") or device["id"])}
     guest = repo.find_proxmox_guest_by_matched_device(device["id"])
     if guest is not None:
         return target_for_guest(dict(guest, name=device.get("name") or device["id"]))
-    return None
+    if settings is None:
+        settings = repo.get_device_settings(device["id"])
+    return ssh_target_for_device(device, settings)
+
+
+def ssh_target_for_device(device, settings):
+    """What the page needs to offer an SSH terminal on this machine (no secret), or None when it was not turned on."""
+    if not settings or not settings.get("ssh_port") or not device.get("ip") or device.get("status", "active") != "active":
+        return None
+    return {"kind": "ssh", "hypervisor_id": None, "device_id": device["id"], "vmid": None,
+            "label": "%s (SSH)" % (device.get("name") or device["id"])}
 
 
 def target_for_guest(guest):
@@ -95,8 +106,14 @@ def list_targets(repo, now_ts):
     """Every console the NOC could open right now: each active hypervisor's shell and each container it reported lately.
     Feeds the quick launchers (the command palette) so a terminal is a few keystrokes away."""
     targets = []
+    all_settings = repo.get_device_settings()
     for device in repo.list_inventory_devices():
-        if device.get("device_type") != "proxmox" or device.get("status") != "active":
+        if device.get("device_type") != "proxmox":
+            ssh = ssh_target_for_device(device, all_settings.get(device["id"]))
+            if ssh is not None and repo.find_proxmox_guest_by_matched_device(device["id"]) is None:
+                targets.append(dict(ssh, machine=device.get("name") or device["id"]))
+            continue
+        if device.get("status") != "active":
             continue
         node = target_for_device(repo, device)
         if node is not None:
@@ -111,10 +128,33 @@ def list_targets(repo, now_ts):
     return targets
 
 
-def resolve_target(repo, kind, hypervisor_id, vmid):
+def resolve_ssh_target(repo, device_id):
+    """An SSH terminal on a monitored machine: its address, port, user and the host key saved for it. ValueError for a bad request."""
+    device = repo.get_device_status(str(device_id or ""))
+    if device is None or device.get("status") != "active" or not device.get("ip"):
+        raise ValueError("unknown machine")
+    settings = repo.get_device_settings(device["id"])
+    try:
+        port = int(settings.get("ssh_port") or 0)
+    except ValueError:
+        port = 0
+    if not 1 <= port <= 65535:
+        raise ValueError("SSH is not turned on for this machine (Settings, Alert Tuning per Device)")
+    user = settings.get("ssh_user") or "root"
+    auth_mode = settings.get("ssh_auth") or "password"
+    if auth_mode not in ("password", "key") or not ssh_console.USER_RE.fullmatch(user):
+        raise ValueError("this machine's SSH settings are not valid")
+    return {"kind": "ssh", "device_id": device["id"], "hypervisor_id": None, "vmid": None, "host": device["ip"], "port": port,
+            "user": user, "auth": auth_mode, "host_key": settings.get("ssh_host_key") or "",
+            "label": "%s (SSH)" % (device.get("name") or device["id"])}
+
+
+def resolve_target(repo, kind, hypervisor_id, vmid, device_id=None):
     """Validate what the page asked for and return it with the address of the hypervisor. ValueError for a bad request."""
     if kind not in KINDS:
         raise ValueError("kind must be one of: " + ", ".join(KINDS))
+    if kind == "ssh":
+        return resolve_ssh_target(repo, device_id)
     device = repo.get_device_status(str(hypervisor_id or ""))
     if device is None or device.get("device_type") != "proxmox" or device.get("status") != "active":
         raise ValueError("unknown hypervisor")
@@ -421,10 +461,19 @@ def _origin_allowed(websocket):
     return netloc in allowed and netloc != ""
 
 
-def attach_console(app, *, repo, authorize_admin, record_audit, clock, connector=connect_proxmox, environ=None):
-    """Register the console routes on `app`. `connector(target, settings)` opens the Proxmox side (tests pass a fake)."""
+def attach_console(app, *, repo, authorize_admin, record_audit, clock, connector=connect_proxmox, environ=None, ssh_key_file=None):
+    """Register the console routes on `app`. `connector(target, settings)` opens the Proxmox side (tests pass a fake).
+    `ssh_key_file` is where the NOC keeps its own SSH key (MININOC_SSH_KEY_FILE wins); without one only password logins work."""
     tickets = ConsoleTickets()
     counter = ConsoleCounter()
+    env = os.environ if environ is None else environ
+    key_store = ssh_console.SshKeyStore(env.get("MININOC_SSH_KEY_FILE", "").strip() or ssh_key_file)
+
+    def save_host_key_for(device_id, actor):
+        def save(line):
+            repo.set_device_settings(device_id, {"ssh_host_key": line}, clock())
+            record_audit(actor, "console.ssh_trust", [device_id])
+        return save
 
     def settings_now():
         return ConsoleSettings(environ)
@@ -449,7 +498,10 @@ def attach_console(app, *, repo, authorize_admin, record_audit, clock, connector
         authorization: str | None = Header(default=None),
     ):
         actor = authorize_admin(x_admin_token, authorization)
-        if not settings_now().configured:
+        is_ssh = payload.get("kind") == "ssh"
+        if is_ssh and not ssh_console.available():
+            raise HTTPException(status_code=503, detail="SSH terminals need the asyncssh package, which is not installed")
+        if not is_ssh and not settings_now().configured:
             raise HTTPException(
                 status_code=503,
                 detail="the console is not set up: create a Proxmox API token that only has console permissions and set "
@@ -458,7 +510,10 @@ def attach_console(app, *, repo, authorize_admin, record_audit, clock, connector
         user = repo.get_user(actor)  # None for the emergency admin token: nothing in the database to check it against
         fingerprint = auth.password_fingerprint(user["password_hash"], user.get("token_version", 0)) if user else None
         try:
-            target = resolve_target(repo, payload.get("kind"), payload.get("hypervisor_id"), payload.get("vmid"))
+            target = resolve_target(repo, payload.get("kind"), payload.get("hypervisor_id"), payload.get("vmid"),
+                                    payload.get("device_id"))
+            if target["kind"] == "ssh" and target["auth"] == "key" and not key_store.usable:
+                raise ValueError("this machine uses the NOC's SSH key, but the NOC has nowhere to keep one (set MININOC_SSH_KEY_FILE)")
             ticket = tickets.issue(actor, target, clock(), fingerprint)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
@@ -466,15 +521,32 @@ def attach_console(app, *, repo, authorize_admin, record_audit, clock, connector
 
     @app.get("/api/console/status")
     def console_status():
-        """Whether consoles are set up (the page shows the Terminal buttons only then)."""
-        return {"configured": settings_now().configured}
+        """Whether consoles are set up (the page shows the Terminal buttons only then): `configured` is the Proxmox console
+        token, `ssh` whether SSH terminals can be opened at all."""
+        return {"configured": settings_now().configured, "ssh": ssh_console.available()}
 
     @app.get("/api/console/targets")
     def console_targets():
         """The consoles that could be opened (empty when none is set up). Opening one still needs an administrator."""
+        targets = list_targets(repo, clock())
         if not settings_now().configured:
-            return {"targets": []}
-        return {"targets": list_targets(repo, clock())}
+            targets = [t for t in targets if t["kind"] == "ssh"]
+        return {"targets": targets}
+
+    @app.get("/api/console/ssh-key")
+    def console_ssh_key(
+        x_admin_token: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ):
+        """The public half of the NOC's own SSH key, to copy into a machine's authorized keys (administrators only; it is
+        created the first time it is asked for)."""
+        authorize_admin(x_admin_token, authorization)
+        if not key_store.usable:
+            raise HTTPException(status_code=503, detail="the NOC has nowhere to keep an SSH key: set MININOC_SSH_KEY_FILE")
+        try:
+            return {"public_key": key_store.public_line()}
+        except ssh_console.SshError as exc:
+            raise HTTPException(status_code=503, detail=str(exc))
 
     @app.websocket("/api/console/ws")
     async def console_ws(websocket: WebSocket):
@@ -497,8 +569,30 @@ def attach_console(app, *, repo, authorize_admin, record_audit, clock, connector
         await websocket.accept()
         opened = False
         upstream = None
+        ssh_session = None
         reason = "closed"
         try:
+            if target["kind"] == "ssh":
+                try:
+                    ssh_session = await ssh_console.open_ssh(
+                        websocket, target, store=key_store, save_host_key=save_host_key_for(target["device_id"], username))
+                except ssh_console.SshError as exc:
+                    try:
+                        await websocket.send_text("closed:" + str(exc))
+                    except Exception:
+                        pass  # the page already left
+                    return
+                opened = True
+                record_audit(username, "console.open", ["%s as %s" % (target["label"], ssh_session.user)])
+                await websocket.send_text("ready")
+                reason = await ssh_console.relay_ssh(
+                    websocket, ssh_session, idle_seconds=IDLE_SECONDS, max_seconds=MAX_SESSION_SECONDS,
+                    max_frame_bytes=MAX_FRAME_BYTES, still_allowed=allowed)
+                try:
+                    await websocket.send_text("closed:" + reason)
+                except Exception:
+                    pass
+                return
             try:
                 connected = await connector(target, settings_now())
                 upstream, initial = connected[0], connected[1]
@@ -537,6 +631,8 @@ def attach_console(app, *, repo, authorize_admin, record_audit, clock, connector
                     await upstream.close()
                 except Exception:
                     pass
+            if ssh_session is not None:
+                await ssh_session.close()
             try:
                 await websocket.close()
             except Exception:

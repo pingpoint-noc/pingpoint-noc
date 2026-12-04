@@ -2549,7 +2549,10 @@ def validate_dependency(repo, device_id, parent_id):
 
 DEVICE_SETTING_KEYS = (
     "icmp_latency_ms", "ignored_interfaces", "bw_threshold_bps", "syslog_burst_ignore", "guest_override", "web_urls",
+    "ssh_port", "ssh_user", "ssh_auth", "ssh_host_key",
 )
+SSH_USER_PATTERN = re.compile(r"[A-Za-z0-9._-]{1,32}")
+SSH_AUTH_MODES = ("password", "key")
 
 # Links to a machine's own web interface (Proxmox :8006, a router's page, Home Assistant...), shown as buttons next to it.
 # Stored as lines "label|https://address"; a line that is only an address gets the label "Web UI".
@@ -2737,6 +2740,27 @@ def update_device_settings(repo, device_id, payload, now_ts):
             values[key] = choice
         elif key == "web_urls":
             values[key] = normalize_web_urls(raw) or None
+        elif key == "ssh_port":
+            try:
+                number = int(str(raw).strip())
+            except ValueError:
+                raise ValueError("ssh_port must be a port number")
+            if isinstance(raw, bool) or not 1 <= number <= 65535:
+                raise ValueError("ssh_port must be between 1 and 65535")
+            values[key] = str(number)
+        elif key == "ssh_user":
+            user = str(raw).strip()
+            if not SSH_USER_PATTERN.fullmatch(user):
+                raise ValueError("ssh_user may only have letters, digits, dot, dash and underscore (32 at most)")
+            values[key] = user
+        elif key == "ssh_auth":
+            mode = str(raw).strip().lower()
+            if mode not in SSH_AUTH_MODES:
+                raise ValueError("ssh_auth must be password or key")
+            values[key] = mode
+        elif key == "ssh_host_key":
+            # Only the terminal's "trust this key" step writes a key (it was checked there); here it can only be forgotten.
+            raise ValueError("ssh_host_key can only be forgotten (send null); it is saved when you trust the key in the terminal")
         else:
             pattern = str(raw).strip()
             if len(pattern) > 200:
@@ -3728,7 +3752,7 @@ def get_network_topology(repo, now_ts):
             "suppressed_by": suppressed_by,
             "metrics": metrics_summary,
             "web_urls": [],  # filled below, once the guest it may be is known
-            "console": target_for_device(repo, dev),
+            "console": target_for_device(repo, dev, device_settings.get(dev_id, {})),
         }
         stored_links = device_settings.get(dev_id, {}).get("web_urls", "")
 

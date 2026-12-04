@@ -3965,6 +3965,20 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
 .pp-console-error { color: var(--color-danger); }
 .pp-console-term { flex: 1 1 auto; min-height: 0; padding: 0.25rem 0.35rem; background: var(--bg-inset); overflow: hidden; }
 .pp-console-term .xterm { height: 100%; }
+/* SSH questions (the machine's key, the login): a card over the terminal until answered */
+.pp-console { position: relative; }
+.pp-console-prompt {
+  position: absolute; z-index: 5; top: 5rem; left: 0.75rem; right: 0.75rem; max-width: 30rem; margin-inline: auto;
+  display: flex; flex-direction: column; gap: 0.6rem; padding: 1rem;
+  background: var(--bg-surface); color: var(--text-main); border: 1px solid var(--border-default); border-radius: 8px;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.35);
+}
+.pp-console-prompt p { margin: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--text-muted); }
+.pp-console-fingerprint { display: block; padding: 0.5rem 0.6rem; font-family: var(--font-mono); font-size: var(--fs-sm); overflow-wrap: anywhere; background: var(--bg-inset); border-radius: 4px; }
+.pp-console-field { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--fs-xs); color: var(--text-muted); }
+.pp-console-field .form-input { min-height: 44px; font-size: var(--fs-base); }
+.pp-console-prompt-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.pp-console-prompt-row .btn { min-height: 44px; flex: 1 1 8rem; }
 .pp-console-keys { display: none; flex-wrap: wrap; gap: 0.35rem; padding: 0.4rem 0.5rem; background: var(--bg-nav); border-top: 1px solid var(--border-default); }
 .pp-console-keys .btn { min-width: 2.6rem; min-height: 40px; }
 .pp-key-armed { background: var(--accent-solid); color: var(--on-accent); }
