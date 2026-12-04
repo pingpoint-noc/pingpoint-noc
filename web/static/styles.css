@@ -4464,6 +4464,18 @@ button.btn.alerts-fold-btn, button.btn.phone-fold-btn { display: none; }
   .kpi-ribbon > .kpi-card { outline: 1px solid var(--border-default); outline-offset: -0.5px; }
   .kpi-card { padding: 0.5rem 0.65rem; }
   .kpi-sparkline-wrap { display: none; }
+  /* Section headers: the tag on its own row, the description under it at full width, the buttons on a row of their own.
+     On one row the description was squeezed into a column of one or two words per line. */
+  .overview-section-header { flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 0.25rem 0.75rem; }
+  .overview-section-header .section-tag { flex: 1 1 100%; }
+  .overview-section-header .section-desc { flex: 1 1 100%; min-width: 0; overflow-wrap: break-word; line-height: 1.45; }
+  .overview-section-header > .web-links, .overview-section-header > #target-hypervisor-badge-wrap { flex: 0 0 auto; margin-top: 0.25rem; }
+  .overview-section-header .web-links .btn, .overview-section-header .hypervisor-link { min-height: 44px; }
+  /* Indicator cards: the value on top and its small label under it when they do not fit side by side, left aligned,
+     and an address stays in one piece instead of breaking in the middle of a number. */
+  .kpi-main { flex-wrap: wrap; row-gap: 0.1rem; }
+  .kpi-sub { text-align: left; overflow-wrap: break-word; }
+  #kpi-ip-val { white-space: nowrap; }
   button.btn.phone-fold-btn { display: inline-flex; }
   .overview-top-if-header { flex-wrap: wrap; gap: 0.2rem 0.6rem; }
   .phone-folded { display: none !important; }

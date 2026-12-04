@@ -71,8 +71,9 @@ class PhoneLayoutTest(BrowserTestCase):
         page = self.phone()
         order = [page.evaluate(TOP, i) for i in ("#alerts-section", "#welcome", ".kpi-row", "#overview-chart")]
         self.assertEqual(order, sorted(order))
-        # twelve indicators were stacked one per line (789 px); two columns now
-        self.assertLessEqual(page.evaluate("document.querySelector('.kpi-row').getBoundingClientRect().height"), 520)
+        # twelve indicators were stacked one per line (789 px); two columns now. A label that does not fit beside its value
+        # drops under it (a line more on some cards), and the section headers use full-width rows: about 550 px.
+        self.assertLessEqual(page.evaluate("document.querySelector('.kpi-row').getBoundingClientRect().height"), 600)
         for fold in FOLDS:
             self.assertFalse(shown(page, fold), fold + " should start folded on a phone")
         for fold in FOLDS:
@@ -81,6 +82,53 @@ class PhoneLayoutTest(BrowserTestCase):
             button.click()
             self.assertTrue(shown(page, fold), fold)
             self.assertEqual(button.get_attribute("aria-expanded"), "true", fold)
+
+    def test_section_headers_give_their_description_the_whole_row(self):
+        page = self.phone()
+        for header in page.query_selector_all(".overview-section-header"):
+            if not header.is_visible():
+                continue
+            box = header.bounding_box()
+            desc = header.query_selector(".section-desc").bounding_box()
+            tag = header.query_selector(".section-tag").bounding_box()
+            self.assertGreaterEqual(desc["width"], box["width"] * 0.8, "the description was squeezed beside the title")
+            self.assertGreaterEqual(desc["y"], tag["y"] + tag["height"] - 1, "the description sits under the title")
+            for button in header.query_selector_all(".btn, .hypervisor-link"):
+                if button.is_visible():
+                    self.assertGreaterEqual(button.bounding_box()["height"], 43, "touch target")
+                    self.assertGreaterEqual(button.bounding_box()["y"], desc["y"] + desc["height"] - 1)
+
+    def test_indicator_cards_keep_value_and_label_apart_and_whole(self):
+        page = self.phone()
+        cards = page.evaluate(
+            "() => [...document.querySelectorAll('.kpi-ribbon .kpi-card')].filter(c => c.offsetParent)"
+            ".map(c => { const r = c.getBoundingClientRect(); const v = c.querySelector('.kpi-value').getBoundingClientRect();"
+            " const s = c.querySelector('.kpi-sub').getBoundingClientRect();"
+            " return {id: c.id, left: r.left, right: r.right, vr: v.right, vb: v.bottom, sl: s.left, st: s.top, sr: s.right,"
+            " sb: s.bottom, sh: s.height, lh: parseFloat(getComputedStyle(c.querySelector('.kpi-sub')).lineHeight) || 16}; })")
+        self.assertTrue(cards)
+        for c in cards:
+            side_by_side = c["sl"] >= c["vr"] - 1
+            under = c["st"] >= c["vb"] - 2
+            self.assertTrue(side_by_side or under, c["id"] + ": value and label overlap")
+            self.assertLessEqual(c["sr"], c["right"] + 1, c["id"] + ": label leaves the card")
+            self.assertLessEqual(c["sh"], c["lh"] * 1.6 + 1, c["id"] + ": label broke across lines")
+
+    def test_no_tab_scrolls_sideways_at_360_px(self):
+        context = self.browser.new_context(viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True)
+        self.addCleanup(context.close)
+        page = context.new_page()
+        page.set_default_timeout(10000)
+        page.goto(self.server.base_url)
+        page.wait_for_selector("#active-alerts-list .alert-item-card")
+        tabs = page.evaluate("[...document.querySelectorAll('button[data-tab]')].map(b => b.dataset.tab)")
+        self.assertGreaterEqual(len(tabs), 6)
+        for tab in dict.fromkeys(tabs):
+            page.evaluate("t => document.querySelector(\"button[data-tab='\" + t + \"']\").click()", tab)
+            page.wait_for_function("t => document.getElementById(t).classList.contains('active')", arg=tab)
+            self.assertLessEqual(
+                page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 1,
+                tab + " scrolls sideways at 360 px")
 
     def test_a_desktop_keeps_the_overview_and_folds_the_alert_strip_elsewhere(self):
         context = self.browser.new_context(viewport={"width": 1440, "height": 900})
