@@ -2318,6 +2318,44 @@ function showAlertsUnavailable(err) {
 // --- END: views/alerts.js ---
 
 // --- BEGIN: views/overview.js ---
+// A machine that answers little (a switch that only answers ping, a host with no agent, syslog or flows) has nothing to show in
+// the traffic and log cards: they are hidden instead of showing 0. A machine that normally has the data keeps them, so a real 0
+// ("quiet for the last hour") is still shown. Flows and logs record whether they found anything; this applies the result.
+function targetDevice() {
+  var list = STATE.cacheDevices || [];
+  var i = 0;
+  for (i = 0; i < list.length; i += 1) {
+    if (list[i].id === STATE.deviceId) {
+      return list[i];
+    }
+  }
+  return null;
+}
+
+function applyQuietTarget() {
+  var quietFlows = !STATE.isRouter && !STATE.allMachines && STATE.quietFlows === true;
+  var quietLogs = !STATE.isRouter && !STATE.allMachines && STATE.quietLogs === true;
+  function mark(node, quiet) {
+    if (node) {
+      node.classList.toggle("no-data", quiet);
+    }
+  }
+  function box(id) {
+    var node = document.getElementById(id);
+    return node ? node.closest(".host-stat-box") : null;
+  }
+  mark(document.getElementById("kpi-host-traffic"), quietFlows);
+  mark(document.getElementById("kpi-host-syslog"), quietLogs);
+  mark(box("ov-host-flow-vol"), quietFlows);
+  mark(box("ov-host-top-peer"), quietFlows);
+  mark(box("ov-host-log-count"), quietLogs);
+  mark(document.getElementById("overview-router-bw-wrap"), quietFlows);
+  var note = document.getElementById("overview-quiet-note");
+  if (note) {
+    note.classList.toggle("hidden", !(quietFlows && quietLogs));
+  }
+}
+
 // Interfaces listed in the ranking under the Overview chart: whole rows, no inner scroll.
 var TOP_INTERFACES_SHOWN = 5;
 
@@ -5867,6 +5905,9 @@ async function loadFlows() {
     var kpiHostBytes = document.getElementById("kpi-host-bytes-val");
     var kpiHostFlowsSub = document.getElementById("kpi-host-flows-sub");
 
+    var flowDevice = targetDevice();
+    STATE.quietFlows = data.total_flows === 0 && !!flowDevice && !flowDevice.has_ipfix && !flowDevice.has_telemetry;
+    applyQuietTarget();
     if (ovHostFlowVol) {
       ovHostFlowVol.textContent = formatBytes(data.total_bytes);
     }
@@ -6574,6 +6615,9 @@ function renderDeviceLogCards(data) {
     }
   }
 
+  var logDevice = targetDevice();
+  STATE.quietLogs = totalLogs === 0 && !!logDevice && !logDevice.has_syslog && !logDevice.has_telemetry;
+  applyQuietTarget();
   if (kpiHostLogsVal) {
     kpiHostLogsVal.textContent = String(totalLogs);
   }

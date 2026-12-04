@@ -56,6 +56,9 @@ async function loadFlows() {
     var kpiHostBytes = document.getElementById("kpi-host-bytes-val");
     var kpiHostFlowsSub = document.getElementById("kpi-host-flows-sub");
 
+    var flowDevice = targetDevice();
+    STATE.quietFlows = data.total_flows === 0 && !!flowDevice && !flowDevice.has_ipfix && !flowDevice.has_telemetry;
+    applyQuietTarget();
     if (ovHostFlowVol) {
       ovHostFlowVol.textContent = formatBytes(data.total_bytes);
     }

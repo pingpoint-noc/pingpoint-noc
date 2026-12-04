@@ -140,6 +140,9 @@ function renderDeviceLogCards(data) {
     }
   }
 
+  var logDevice = targetDevice();
+  STATE.quietLogs = totalLogs === 0 && !!logDevice && !logDevice.has_syslog && !logDevice.has_telemetry;
+  applyQuietTarget();
   if (kpiHostLogsVal) {
     kpiHostLogsVal.textContent = String(totalLogs);
   }

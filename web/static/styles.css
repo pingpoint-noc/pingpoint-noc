@@ -5042,3 +5042,7 @@ a.cmd-item, .web-link-tab { text-decoration: none; }
 /* Ignored machines (Settings > Targets): one line each, the button at the end */
 .ignored-guests-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
 .ignored-guest { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+
+/* Cards with nothing to show for a machine that never sends that kind of data (see applyQuietTarget) */
+.no-data { display: none !important; }
+.host-activity-container:not(:has(.host-stat-box:not(.no-data))) { display: none !important; }
