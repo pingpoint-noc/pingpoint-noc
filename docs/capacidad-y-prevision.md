@@ -89,10 +89,20 @@ filas en `device_metrics` del equipo `mini-noc-host`: `capacity_db_bytes`, `capa
 Los «días hasta el tope» son días hasta que el tope **empiece a borrar los datos más antiguos**, no hasta perder datos
 sin aviso. El disco cuenta todo lo que hay en él, no solo esta BD.
 
+**Tendencia del disco.** Se contrasta la recta semanal con las últimas 48 horas, que deben cumplir el mismo mínimo de
+muestras. Si la tendencia reciente es plana, decreciente, más lenta o incierta, se muestra esa tendencia. Si las dos
+pendientes son positivas y claras, se usa la más lenta. Un lote puntual de copias queda fuera de la ventana reciente
+cuando pasan 48 horas. La rotación limita la antigüedad de las copias. Durante ese plazo aún pueden crecer el volumen por
+copia, el número de ficheros, los logs u otros datos del mismo disco.
+
 **Estado.** `warning` si faltan menos de 7 días, si ya se alcanzó o si el uso supera el 90 %; `ok` si hay previsión y no
 hay aviso; `unknown` sin previsión. La frescura (`as_of_utc` = última muestra, `source_status` = estado del trabajo de
 retención, que tiene límites de 2 h y 4 h) se muestra en la cabecera del panel; si la última muestra es vieja, el panel
 avisa de que la tendencia puede estar desfasada.
+
+**Regla de alerta.** Si está habilitada, `disk_full_forecast` avisa por debajo de 14 días con una estimación clara.
+El umbral crítico es inferior a 3 días. Si la medición actual del disco indica que está lleno, la regla avisa como
+crítica aunque falten muestras históricas.
 
 **Web.** Panel «Capacity» en Health & Inventory: tamaño actual, crecimiento por día, días hasta el tope con su rango,
 espacio libre, crecimiento del disco y días hasta llenarlo.

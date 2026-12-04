@@ -27,7 +27,8 @@
   // Last visit's height and state are used for the first paint, so the content below does not jump when the alerts load.
   try {
     var height = parseInt(localStorage.getItem("mini-noc-alerts-h"), 10);
-    if (height > 0 && height < 2000) {
+    var width = Number(localStorage.getItem("mini-noc-alerts-width"));
+    if (height > 0 && Number.isFinite(height) && width === window.innerWidth) {
       document.documentElement.style.setProperty("--alerts-min-h", height + "px");
       // Set before the first paint (a class added by the scripts would arrive after a slow phone had already painted).
       // The alerts view removes it as soon as the real banner is on screen; the timer is only a safety net.

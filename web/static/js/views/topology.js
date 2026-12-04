@@ -281,12 +281,11 @@ function topologyListRow(node) {
   main.addEventListener("click", function () { selectTopologyNode(node.id); });
   row.appendChild(main);
   if (node.console && window.PingPointConsole && window.PingPointConsole.isAvailable()) {
-    var term = document.createElement("button");
-    term.type = "button";
+    var term = document.createElement("a");
     term.className = "topo-row-term";
     term.textContent = node.console.kind === "vm" ? "GUI" : ">_";
     term.setAttribute("aria-label", (node.console.kind === "vm" ? "Open the screen of " : "Open a terminal on ") + node.label);
-    term.addEventListener("click", function () { window.PingPointConsole.openOverlay(node.console); });
+    window.PingPointConsole.bindLink(term, node.console);
     row.appendChild(term);
   }
   return row;
@@ -888,23 +887,20 @@ function renderTopologyGraph() {
       var canTerminal = !!(node.console && window.PingPointConsole && window.PingPointConsole.isAvailable());
       if (canTerminal) {
         termSvg =
-          '<g class="topo-node-term" role="button" aria-label="Open ' + (node.console.kind === "vm" ? "the screen" : "a terminal") + ' of ' + escapeHtml(node.label) + '">' +
+          '<a class="topo-node-term" aria-label="Open ' + (node.console.kind === "vm" ? "the screen" : "a terminal") + ' of ' + escapeHtml(node.label) + '">' +
           '<title>Open ' + (node.console.kind === "vm" ? "the screen" : "a terminal") + ' of ' + escapeHtml(node.label) + '</title>' +
           '<rect x="' + (pos.x + pos.width - 44) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y - 11) + '" width="30" height="22" rx="5"></rect>' +
-          '<text x="' + (pos.x + pos.width - 29) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y) + '">' + (node.console.kind === "vm" ? "GUI" : "&gt;_") + '</text></g>';
+          '<text x="' + (pos.x + pos.width - 29) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y) + '">' + (node.console.kind === "vm" ? "GUI" : "&gt;_") + '</text></a>';
       }
 
       nodeGroup.innerHTML = '<title>' + escapeHtml(node.label + (node.ip ? " · " + node.ip : "")) + '</title>' + cardInner + termSvg;
       if (canTerminal) {
         (function (consoleTarget) {
           var termEl = nodeGroup.querySelector(".topo-node-term");
-          ["pointerdown", "mousedown", "touchstart", "dblclick"].forEach(function (name) {
+          ["pointerdown", "mousedown", "touchstart", "dblclick", "keydown"].forEach(function (name) {
             termEl.addEventListener(name, function (ev) { ev.stopPropagation(); });
           });
-          termEl.addEventListener("click", function (ev) {
-            ev.stopPropagation();
-            window.PingPointConsole.openOverlay(consoleTarget);
-          });
+          window.PingPointConsole.bindLink(termEl, consoleTarget);
         })(node.console);
       }
 

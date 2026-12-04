@@ -23,6 +23,13 @@ Project status: early open-source release. Maintainers: Nacho Pola and Martin Lo
   URL stores view, device, time range and filters), p95 traffic and capacity forecasts, an availability report with MTTR and
   MTBF (CSV included), and an incident report (Markdown/JSON) generated without AI. Timestamps are stored in UTC and shown
   in the zone set with `MININOC_TZ` (`UTC` by default). Every panel shows how fresh its data is.
+- **Open a Proxmox console** from Overview, the topology map or list, or the command palette. Administrators can click a
+  terminal or VM screen link to open it over the dashboard. Middle-click, Ctrl-click or Cmd-click opens a separate tab.
+  Each tab requests its own short-lived ticket. On a phone, tap **Keyboard** to type and swipe the special-key row to
+  reach more keys. On VM screens, turn **Fit to window** off to inspect the screen at native resolution and drag to pan.
+  **Ctrl+Alt+Del** asks for confirmation because it can restart a Linux guest.
+- **Filter by machine** with the target selector in the header. On narrow screens the picker gives long machine names
+  more room and keeps the selected machine when switching views.
 - **Alert** with a rule engine (`pending -> firing -> resolved`): interface down or flapping, errors and discards,
   bandwidth, failed logins, port scans, new external destination, Proxmox storage, host service down, syslog bursts, ICMP
   loss/latency, DNS down and stale data sources. Notifications go to ntfy, Discord, Slack, Telegram, webhook or email, with

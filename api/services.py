@@ -1317,8 +1317,9 @@ def get_capacity_view(
 ):
     """Size of the database and free disk space now, their growth per day and days until the limit.
 
-    The growth is a least-squares line through the hourly samples of the last 7 days (written by the
-    retention job). Days to the cap are days until the size cap starts deleting the oldest data, not
+    Growth is a least-squares line through the hourly samples written by the retention job.
+    The disk forecast checks the weekly estimate against the last 48 hours of use.
+    Days to the cap are days until the size cap starts deleting the oldest data, not
     until data is lost without warning. With too few samples there is no forecast, only the reason.
 
     include_sources=False leaves out the per-source table sizes (counting every table and reading dbstat is the slow part): the alert
@@ -1349,7 +1350,7 @@ def get_capacity_view(
     else:
         db_forecast = capacity.project_growth([], [], 0, 0, CAPACITY_MIN_SAMPLES, CAPACITY_MIN_SPAN_DAYS)
         db_forecast["reason"] = "no_cap"
-    disk_forecast = capacity.project_growth(
+    disk_forecast = capacity.project_disk_growth(
         xs, used_ys, usage["disk_total_bytes"], used_now, CAPACITY_MIN_SAMPLES, CAPACITY_MIN_SPAN_DAYS
     )
 
@@ -1901,8 +1902,8 @@ ALERT_GUIDANCE = {
         "links": [{"view": "health", "anchor": "host-health-panel"}],
     },
     "disk_full_forecast": {
-        "why": "At the current growth the disk that holds the NOC database will be full soon (warning within 14 days, critical within 3). When it is full the NOC stops storing data.",
-        "check": "Health & Inventory > Capacity: the disk forecast and the space used by each source; then the host itself (logs, backups, the flow store).",
+        "why": "Hourly samples predict when the NOC disk will fill. The weekly estimate requires support from the last 48 hours. A warning means under 14 days and critical means under 3. A full disk stops data collection.",
+        "check": "Check free space in Health & Inventory > Capacity. Compare database growth with total disk growth and check the volume occupied by backups and logs.",
         "links": [{"view": "health", "anchor": "capacity-panel"}],
     },
     "disk_health_failed": {

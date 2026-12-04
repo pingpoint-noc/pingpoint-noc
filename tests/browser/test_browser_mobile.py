@@ -1,6 +1,7 @@
 """Browser test: the dashboard on a phone (touch screen, 390 px wide): Topology starts as a list with the detail as a sheet at the
 bottom, and no box inside the page keeps a swipe that should scroll the page. Needs Playwright."""
 
+import re
 import unittest
 
 from .support import BrowserTestCase
@@ -24,6 +25,51 @@ class PhoneTest(BrowserTestCase):
     def open_topology(self, page):
         page.evaluate("switchTab('tab-topology')")
         page.wait_for_selector("#topology-list .topo-row")
+
+    def test_all_views_are_reachable_in_portrait_and_landscape(self):
+        page = self.phone_page()
+        menu = page.locator("#nav-menu-btn")
+        for width, height in ((320, 640), (844, 390)):
+            page.set_viewport_size({"width": width, "height": height})
+            for button in page.locator(".nav-tab-btn[data-tab]").all():
+                menu.click()
+                button.click()
+                self.assertEqual(menu.get_attribute("aria-expanded"), "false")
+                self.assertTrue(page.locator("#" + button.get_attribute("data-tab")).is_visible())
+                self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+
+    def test_device_picker_is_aligned_and_list_options_are_tappable(self):
+        page = self.phone_page()
+        target = page.locator("#device-select")
+        for width, label, value in ((320, "Demo switch", "demo-switch"), (390, "All machines", "*")):
+            page.set_viewport_size({"width": width, "height": 640})
+            device_box = target.bounding_box()
+            nav_box = page.locator("#nav-menu-btn").bounding_box()
+            self.assertAlmostEqual(device_box["y"], nav_box["y"], delta=1)
+            self.assertGreaterEqual(device_box["height"], 44)
+            target.tap()
+            option = page.get_by_role("option", name=re.compile("^" + label))
+            box = option.bounding_box()
+            self.assertGreater(box["width"], device_box["width"])
+            self.assertGreaterEqual(box["height"], 44)
+            self.assertLessEqual(box["x"] + box["width"], width)
+            option.tap()
+            self.assertEqual(target.input_value(), value)
+            self.assertEqual(page.evaluate("localStorage.getItem('mini-noc-device')"), value)
+
+    def test_keyboard_controls_leave_room_for_the_session(self):
+        page = self.phone_page()
+        for kind, surface in (("vm", ".pp-console-screen"), ("node", ".pp-console-term")):
+            page.goto(self.server.base_url + "/static/console.html?hv=demo&vmid=100&kind=" + kind)
+            for width, height in ((320, 560), (740, 330)):
+                page.set_viewport_size({"width": width, "height": height})
+                self.assertGreater(page.locator(surface).bounding_box()["height"], height * 0.4)
+                self.assertFalse(page.locator(".pp-console-hint").evaluate("el => el.open"))
+                keys = page.locator(".pp-console-keys button")
+                keys.last.scroll_into_view_if_needed()
+                self.assertEqual(keys.first.bounding_box()["y"], keys.last.bounding_box()["y"])
+                self.assertGreaterEqual(keys.last.bounding_box()["height"], 44)
+                self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
 
     def test_topology_starts_as_a_list_grouped_by_hypervisor_not_a_map(self):
         page = self.phone_page()

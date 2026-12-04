@@ -254,13 +254,17 @@ function setNavMenuOpen(open) {
   }
 }
 
-// Copy the active tab's name into the button and close the list (called by switchTab for every change of view).
-function syncNavMenu() {
+// A background refresh can rename the active view while someone is choosing another one.
+function updateNavMenuLabel() {
   var label = document.getElementById("nav-menu-label");
   var active = document.querySelector(".nav-tab-btn.active");
   if (label && active) {
     label.textContent = active.textContent.replace(/\s+/g, " ").trim();
   }
+}
+
+function syncNavMenu() {
+  updateNavMenuLabel();
   setNavMenuOpen(false);
 }
 

@@ -2099,8 +2099,8 @@ def evaluate_proxmox_rules(
 def evaluate_disk_forecast_rule(repo, now_ts, rule_toggles=None):
     """disk_full_forecast: the disk that holds the NOC database will fill within DISK_FORECAST_WARN_DAYS.
 
-    Uses the same straight-line forecast as the capacity view (hourly samples of the last 7 days, at least a day of them).
-    A noisy forecast (the growth may be nil) never fires, and with too little data the rule stays quiet. Off by default."""
+    Uses the capacity view's forecast with a recent-growth check. A noisy forecast or too little data
+    keeps the rule quiet unless the latest storage measurement already reports a full disk. Off by default."""
     from api import services  # local: services imports this module
 
     toggle = "rule_disk_full_forecast_enabled"
@@ -2110,17 +2110,18 @@ def evaluate_disk_forecast_rule(repo, now_ts, rule_toggles=None):
     message = ""
     if enabled:
         try:
-            forecast = services.get_capacity_view(repo, now_ts, include_sources=False)["disk"]["forecast"]
+            disk = services.get_capacity_view(repo, now_ts, include_sources=False)["disk"]
         except Exception as exc:  # a failed read must not stop the other rules
             LOGGER.warning("disk_full_forecast skipped: %s", exc)
             return
+        forecast = disk["forecast"]
         days = forecast.get("days_to_target")
-        reached = forecast.get("reason") == "reached"
-        if forecast.get("available") and (reached or (days is not None and days < DISK_FORECAST_WARN_DAYS and forecast.get("confidence") != "noisy")):
+        reached = disk["total_bytes"] > 0 and disk["free_bytes"] <= 0
+        if reached or (days is not None and days < DISK_FORECAST_WARN_DAYS and forecast.get("confidence") == "clear"):
             is_triggered = True
             if reached or days < DISK_FORECAST_CRITICAL_DAYS:
                 severity = "critical"
-            message = "The disk of the NOC host is full" if reached else "The disk of the NOC host fills in about %.0f days at the current growth" % days
+            message = "The disk of the NOC host is full" if reached else "About %.0f days of NOC disk space remain if the observed growth continues" % days
     reconcile_alert(
         repo=repo, device_id=HOST_DEVICE_ID, rule_id="disk_full_forecast", target="disk", severity=severity,
         is_triggered=is_triggered, now_ts=now_ts, hold_seconds=0, message=message,

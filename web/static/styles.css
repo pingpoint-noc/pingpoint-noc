@@ -2292,6 +2292,9 @@ tr.if-row.selected-row { background-color: var(--bg-active); }
   .nav-tab-btn .tab-icon { display: inline; }
   .nav-tab-btn.active::after { content: "\2713"; margin-left: auto; }
 }
+@media (max-width: 1100px) and (max-height: 550px) {
+  .noc-nav-tabs.is-open { max-height: 45dvh; overflow-y: auto; }
+}
 
 /* Half-screen widths (~700-1000 px): the controls need ~916 px with their labels and used to break onto two lines
    with the clock alone on the second. Dropping the visible "Target"/"Window" captions (the select and the pill group
@@ -3968,7 +3971,31 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
 @media (pointer: coarse), (max-width: 700px) { .pp-console-keys { display: flex; } }
 .pp-console-screen { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; background: var(--bg-inset); padding: 14px; }  /* room around the screen: its text starts at its own edge */
 .pp-console-screen canvas { border-radius: var(--radius-sm); }
-.pp-vnc-input { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.pp-vnc-input { position: absolute; bottom: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; font-size: var(--fs-base); }
+.pp-console-hint summary { cursor: pointer; }
+.pp-console-hint p { margin: 0.3rem 0 0; }
+.pp-console-bar a { text-decoration: none; }
+.pp-console-bar .pp-terminal-keyboard { display: none; }
+@media (pointer: coarse), (max-width: 700px) {
+  .pp-console-bar .pp-terminal-keyboard { display: inline-flex; }
+  .pp-console-bar { gap: 0.25rem 0.45rem; padding: 0.25rem 0.5rem; }
+  .pp-console-state { min-width: 0; overflow-wrap: anywhere; }
+  .pp-console-bar .btn, .pp-console-keys .btn { min-height: 44px; }
+  .pp-console-screen { padding: 4px; }
+  .pp-console-hint { max-height: 25%; overflow-y: auto; }
+  .pp-console-hint summary { padding-block: 0.3rem; }
+  .pp-console-keys {
+    flex-wrap: nowrap; flex-shrink: 0; overflow-x: auto; overscroll-behavior-x: contain;
+    padding-bottom: max(0.4rem, env(safe-area-inset-bottom));
+  }
+  .pp-console-keys .btn { flex: 1 0 auto; min-width: 44px; }
+}
+@media (pointer: coarse) and (max-height: 450px) {
+  .pp-console-bar { flex-wrap: nowrap; overflow-x: auto; }
+  .pp-console-bar > * { flex-shrink: 0; }
+  .pp-console-title { min-width: 5rem; }
+  .pp-console-state { max-width: 12rem; }
+}
 body.console-open { overflow: hidden; }
 html:has(body.console-open) { overflow: hidden; scrollbar-gutter: auto; }  /* no blank strip beside the layer where the page keeps room for its scroll bar */
 body.console-page { display: block; min-height: 100dvh; }
@@ -4388,11 +4415,40 @@ button.btn.alerts-fold-btn, button.btn.phone-fold-btn { display: none; }
   header.noc-navbar .auto-refresh-group { order: 4; flex: 1 1 auto; justify-content: flex-end; }
   header.noc-navbar .clock-display { order: 5; flex: 0 0 auto; margin: 0; padding: 0; border: 0; }
   header.noc-navbar .noc-navbar-controls .control-group:first-child { order: 6; flex: 1 1 calc(50% - 0.25rem); min-width: 0; }
-  header.noc-navbar .nav-menu-btn { order: 7; flex: 1 1 calc(50% - 0.25rem); min-width: 0; min-height: 2.5rem; }
-  /* A long device name must not push the select over the view menu next to it: the select shrinks and ellipsises */
+  header.noc-navbar .nav-menu-btn { order: 7; flex: 1 1 calc(50% - 0.25rem); min-width: 0; min-height: 44px; }
+  header.noc-navbar .nav-menu-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   header.noc-navbar .noc-navbar-controls .control-group:first-child .select-wrapper { min-width: 0; width: 100%; }
-  header.noc-navbar #device-select { min-width: 0; width: 100%; max-width: 100%; text-overflow: ellipsis; }
+  header.noc-navbar #device-select {
+    min-width: 0; width: 100%; max-width: 100%; min-height: 44px; font-size: var(--fs-base); text-overflow: ellipsis;
+  }
+  header.noc-navbar .time-range-toggle { min-height: 44px; padding: 1px; }
+  header.noc-navbar .time-range-toggle .range-pill-btn { min-height: 40px; }
+  @supports (appearance: base-select) and (top: anchor(bottom)) {
+    #device-select { anchor-name: --device-select; }
+    #device-select selectedcontent {
+      display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    }
+    #device-select selectedcontent .device-option-address { display: none; }
+    #device-select::picker(select) {
+      position: fixed; position-area: none; inset: auto var(--gutter, 1rem); top: anchor(--device-select bottom);
+      box-sizing: border-box; margin: 6px 0 0; min-width: 0; width: calc(100% - 2 * var(--gutter, 1rem));
+      max-height: 55dvh; overflow-y: auto; transition: none;
+    }
+    #device-select option {
+      min-height: 44px; font-size: var(--fs-base); white-space: normal; overflow-wrap: anywhere;
+    }
+  }
   header.noc-navbar .noc-nav-tabs { order: 8; }
+  #alerts-section .alert-item-card { flex-direction: column; align-items: stretch; }
+  #alerts-section .alert-item-left { flex: none; flex-wrap: wrap; overflow-wrap: anywhere; }
+  #alerts-section .alert-item-actions {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; margin: 0;
+  }
+  #alerts-section .alert-item-actions > :is(.alert-item-time, .alert-timeline-btn, .alert-silenced-badge, .alert-unack-btn) {
+    grid-column: 1 / -1;
+  }
+  #alerts-section .alert-item-actions :is(.btn, input, select) { width: 100%; min-width: 0; min-height: 44px; }
+  #alerts-section .alert-item-actions input { font-size: var(--fs-base); }
   /* Refresh keeps its word for screen readers and shows only the icon */
   .refresh-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   header.noc-navbar #refresh-btn { flex: 0 0 auto; padding-inline: 0.55rem; }
@@ -4414,6 +4470,9 @@ button.btn.alerts-fold-btn, button.btn.phone-fold-btn { display: none; }
   /* Topology controls: six buttons in an even 3 x 2 grid instead of a row that leaves Redo alone */
   .topo-zoom-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; width: 100%; }
   .topo-zoom-controls .btn { width: 100%; justify-content: center; }
+}
+@media (max-width: 360px) {
+  header.noc-navbar .clock-display { display: none; }
 }
 
 /* Topology: every node filtered out (K119) */
@@ -4899,9 +4958,11 @@ body[data-all-machines="1"] #tab-syslog > #logs-panel { display: block; }
 .topo-row-sub { font-size: var(--fs-xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topo-row-alerts { flex: none; min-width: 1.4rem; padding: 0.1rem 0.4rem; text-align: center; font-size: var(--fs-xs); font-weight: 700; background: var(--color-danger); color: var(--on-accent); border-radius: 999px; }
 .topo-row-term {
+  display: grid; place-items: center; text-decoration: none;
   flex: none; min-width: 3.25rem; background: var(--bg-inset); color: var(--text-muted); font-family: var(--font-mono);
   font-weight: 700; border: 1px solid var(--border-default); border-radius: var(--radius-md); cursor: pointer;
 }
+a.cmd-item, .web-link-tab { text-decoration: none; }
 .topo-list-empty { padding: 1rem; color: var(--text-muted); text-align: center; }
 
 /* Touch screens and narrow windows: the detail is a sheet at the bottom of the screen, not a strip over the map */

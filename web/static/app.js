@@ -1955,6 +1955,7 @@ function rememberAlertsLayout(activeCount) {
       var section = document.getElementById("alerts-section");
       if (section && STATE.activeTab === "tab-overview" && section.offsetHeight > 0) {
         localStorage.setItem("mini-noc-alerts-h", String(Math.round(section.offsetHeight)));
+        localStorage.setItem("mini-noc-alerts-width", String(window.innerWidth));
       }
     } catch (e) {
       // storage blocked: nothing is remembered
@@ -2495,6 +2496,12 @@ async function loadOverviewAndDevice() {
 
     if (devSelect) {
       var devHolder = beginOptions(devSelect);
+      if (CSS.supports("appearance", "base-select")) {
+        var face = document.createElement("button");
+        face.type = "button";
+        face.appendChild(document.createElement("selectedcontent"));
+        devHolder.appendChild(face);
+      }
       var i = 0;
       var allOpt = document.createElement("option");
       allOpt.value = ALL_VALUE;
@@ -2505,7 +2512,13 @@ async function loadOverviewAndDevice() {
         var d = overview.devices[i];
         var opt = document.createElement("option");
         opt.value = d.id;
-        opt.textContent = d.name + " (" + d.ip + ")";
+        opt.textContent = d.name || d.ip || d.id;
+        if (d.ip && d.ip !== opt.textContent) {
+          var address = document.createElement("span");
+          address.className = "device-option-address";
+          address.textContent = " (" + d.ip + ")";
+          opt.appendChild(address);
+        }
         if (d.id === STATE.deviceId) {
           opt.selected = true;
         }
@@ -2572,7 +2585,7 @@ async function loadOverviewAndDevice() {
     if (bwJump && navBwLabel) {
       bwJump.textContent = navBwLabel.textContent + " →";
     }
-    syncNavMenu();
+    updateNavMenuLabel();
 
     renderWebLinks(document.getElementById("target-web-links"), detail.web_urls);
     if (window.PingPointConsole) {
@@ -3710,12 +3723,11 @@ function topologyListRow(node) {
   main.addEventListener("click", function () { selectTopologyNode(node.id); });
   row.appendChild(main);
   if (node.console && window.PingPointConsole && window.PingPointConsole.isAvailable()) {
-    var term = document.createElement("button");
-    term.type = "button";
+    var term = document.createElement("a");
     term.className = "topo-row-term";
     term.textContent = node.console.kind === "vm" ? "GUI" : ">_";
     term.setAttribute("aria-label", (node.console.kind === "vm" ? "Open the screen of " : "Open a terminal on ") + node.label);
-    term.addEventListener("click", function () { window.PingPointConsole.openOverlay(node.console); });
+    window.PingPointConsole.bindLink(term, node.console);
     row.appendChild(term);
   }
   return row;
@@ -4317,23 +4329,20 @@ function renderTopologyGraph() {
       var canTerminal = !!(node.console && window.PingPointConsole && window.PingPointConsole.isAvailable());
       if (canTerminal) {
         termSvg =
-          '<g class="topo-node-term" role="button" aria-label="Open ' + (node.console.kind === "vm" ? "the screen" : "a terminal") + ' of ' + escapeHtml(node.label) + '">' +
+          '<a class="topo-node-term" aria-label="Open ' + (node.console.kind === "vm" ? "the screen" : "a terminal") + ' of ' + escapeHtml(node.label) + '">' +
           '<title>Open ' + (node.console.kind === "vm" ? "the screen" : "a terminal") + ' of ' + escapeHtml(node.label) + '</title>' +
           '<rect x="' + (pos.x + pos.width - 44) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y - 11) + '" width="30" height="22" rx="5"></rect>' +
-          '<text x="' + (pos.x + pos.width - 29) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y) + '">' + (node.console.kind === "vm" ? "GUI" : "&gt;_") + '</text></g>';
+          '<text x="' + (pos.x + pos.width - 29) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y) + '">' + (node.console.kind === "vm" ? "GUI" : "&gt;_") + '</text></a>';
       }
 
       nodeGroup.innerHTML = '<title>' + escapeHtml(node.label + (node.ip ? " · " + node.ip : "")) + '</title>' + cardInner + termSvg;
       if (canTerminal) {
         (function (consoleTarget) {
           var termEl = nodeGroup.querySelector(".topo-node-term");
-          ["pointerdown", "mousedown", "touchstart", "dblclick"].forEach(function (name) {
+          ["pointerdown", "mousedown", "touchstart", "dblclick", "keydown"].forEach(function (name) {
             termEl.addEventListener(name, function (ev) { ev.stopPropagation(); });
           });
-          termEl.addEventListener("click", function (ev) {
-            ev.stopPropagation();
-            window.PingPointConsole.openOverlay(consoleTarget);
-          });
+          window.PingPointConsole.bindLink(termEl, consoleTarget);
         })(node.console);
       }
 
@@ -8568,6 +8577,7 @@ function getPaletteCommands() {
         desc: target.kind === "vm" ? "Open the screen of a VM of " + target.machine
           : "Open a console on " + (target.kind === "node" ? "the hypervisor" : "a container of " + target.machine),
         words: "console shell login cli gui screen vnc display " + (target.kind === "node" ? "proxmox hypervisor host" : (target.kind === "vm" ? "vm virtual machine qemu" : "lxc container ct")),
+        href: window.PingPointConsole.tabUrl(target),
         action: function () { window.PingPointConsole.openOverlay(target); }
       });
     });
@@ -8742,7 +8752,11 @@ function renderPaletteResults(query) {
 
   ranked.forEach(function (r, i) {
     var cmd = r.item;
-    var row = document.createElement("div");
+    var row = document.createElement(cmd.href ? "a" : "div");
+    if (cmd.href) {
+      row.href = cmd.href;
+      row.tabIndex = -1;
+    }
     row.className = "cmd-item";
     row.id = "cmd-opt-" + i;
     row.setAttribute("role", "option");
@@ -8755,7 +8769,11 @@ function renderPaletteResults(query) {
         "<span class='cmd-item-desc'>" + escapeHtml(cmd.desc) + "</span>" +
       "</div>" +
       "<span class='cmd-item-side'>" + keys + "<span class='cmd-item-badge'>" + escapeHtml(cmd.category) + "</span></span>";
-    row.addEventListener("click", function () {
+    row.addEventListener("click", function (event) {
+      if (cmd.href) {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+      }
       runPaletteItem(i);
     });
     row.addEventListener("mousemove", function () {
@@ -12544,13 +12562,17 @@ function setNavMenuOpen(open) {
   }
 }
 
-// Copy the active tab's name into the button and close the list (called by switchTab for every change of view).
-function syncNavMenu() {
+// A background refresh can rename the active view while someone is choosing another one.
+function updateNavMenuLabel() {
   var label = document.getElementById("nav-menu-label");
   var active = document.querySelector(".nav-tab-btn.active");
   if (label && active) {
     label.textContent = active.textContent.replace(/\s+/g, " ").trim();
   }
+}
+
+function syncNavMenu() {
+  updateNavMenuLabel();
   setNavMenuOpen(false);
 }
 

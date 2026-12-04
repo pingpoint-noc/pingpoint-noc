@@ -250,6 +250,7 @@ function getPaletteCommands() {
         desc: target.kind === "vm" ? "Open the screen of a VM of " + target.machine
           : "Open a console on " + (target.kind === "node" ? "the hypervisor" : "a container of " + target.machine),
         words: "console shell login cli gui screen vnc display " + (target.kind === "node" ? "proxmox hypervisor host" : (target.kind === "vm" ? "vm virtual machine qemu" : "lxc container ct")),
+        href: window.PingPointConsole.tabUrl(target),
         action: function () { window.PingPointConsole.openOverlay(target); }
       });
     });
@@ -424,7 +425,11 @@ function renderPaletteResults(query) {
 
   ranked.forEach(function (r, i) {
     var cmd = r.item;
-    var row = document.createElement("div");
+    var row = document.createElement(cmd.href ? "a" : "div");
+    if (cmd.href) {
+      row.href = cmd.href;
+      row.tabIndex = -1;
+    }
     row.className = "cmd-item";
     row.id = "cmd-opt-" + i;
     row.setAttribute("role", "option");
@@ -437,7 +442,11 @@ function renderPaletteResults(query) {
         "<span class='cmd-item-desc'>" + escapeHtml(cmd.desc) + "</span>" +
       "</div>" +
       "<span class='cmd-item-side'>" + keys + "<span class='cmd-item-badge'>" + escapeHtml(cmd.category) + "</span></span>";
-    row.addEventListener("click", function () {
+    row.addEventListener("click", function (event) {
+      if (cmd.href) {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+      }
       runPaletteItem(i);
     });
     row.addEventListener("mousemove", function () {

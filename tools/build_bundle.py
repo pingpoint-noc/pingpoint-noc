@@ -36,10 +36,11 @@ MODULES = [
 ]
 
 
-def bundle_app_js():
+def bundle_app_js(target=None):
     root = Path(__file__).resolve().parent.parent
     js_dir = root / "web" / "static" / "js"
-    target = root / "web" / "static" / "app.js"
+    if target is None:
+        target = root / "web" / "static" / "app.js"
 
     chunks = [
         "// Mini-NOC Dashboard Client Bundle\n",

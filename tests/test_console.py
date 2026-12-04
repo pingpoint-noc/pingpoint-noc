@@ -13,7 +13,7 @@ from unittest import mock
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from api import console
+from api import auth, console
 from api.app import create_app
 from storage import create_repository
 
@@ -218,6 +218,18 @@ class ConsoleApiTest(unittest.TestCase):
         self.assertIsNone(tickets.redeem(ticket, NOW + console.TICKET_SECONDS))
         again = tickets.issue("admin", {}, NOW)
         self.assertEqual(tickets.redeem(again, NOW + 5)["username"], "admin")
+
+    def test_revocation_before_connect_keeps_the_hypervisor_session_closed(self):
+        self.repo.create_user("operator", auth.hash_password("demo-password"), "admin", NOW)
+        login = self.client.post("/api/login", json={"username": "operator", "password": "demo-password"}, headers=PAGE)
+        self.assertEqual(login.status_code, 200)
+        ticket = self.ticket(headers=PAGE)
+        self.repo.bump_token_version("operator")
+        with self.assertRaises(WebSocketDisconnect) as caught:
+            with self.connect(ticket):
+                pass
+        self.assertEqual(caught.exception.code, 4403)
+        self.assertEqual(self.harness.targets, [])
 
     def test_typing_resizing_and_output_are_translated(self):
         with self.connect(self.ticket()) as ws:

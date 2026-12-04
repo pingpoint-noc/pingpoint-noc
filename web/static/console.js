@@ -28,6 +28,27 @@
     return node;
   }
 
+  function consoleHelp(text) {
+    var details = el("details", "pp-console-hint");
+    details.open = !window.matchMedia("(pointer: coarse), (max-width: 700px)").matches;
+    details.appendChild(el("summary", "", "Console controls"));
+    details.appendChild(el("p", "", text));
+    return details;
+  }
+
+  function followViewport(container) {
+    var viewport = window.visualViewport;
+    if (!viewport || !container.classList.contains("pp-console-full")) {
+      return function () {};
+    }
+    function resize() {
+      container.style.height = viewport.height + "px";
+    }
+    resize();
+    viewport.addEventListener("resize", resize);
+    return function () { viewport.removeEventListener("resize", resize); };
+  }
+
   function addScript(src) {
     return new Promise(function (resolve, reject) {
       var tag = document.createElement("script");
@@ -118,6 +139,29 @@
     return "/static/console.html?" + query.toString();
   }
 
+  function bindConsoleLink(link, target) {
+    link.setAttribute("href", tabUrl(target));
+    link.addEventListener("click", function (event) {
+      event.stopPropagation();
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      openOverlay(target);
+    });
+  }
+
+  function newTabLink(target, onMove) {
+    var link = el("a", "btn btn-secondary btn-small", "New tab ↗");
+    link.href = tabUrl(target);
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.addEventListener("click", function (event) {
+      if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+        window.setTimeout(onMove, 0);
+      }
+    });
+    return link;
+  }
+
   // ---- A VM's screen (VNC through noVNC) --------------------------------------------------------------------------------------
   // Same bar, same one-use ticket and same WebSocket as the terminal. The NOC hands over the VNC password (valid for this one
   // connection) in a text frame and then only relays bytes; noVNC is loaded when a screen is opened.
@@ -174,7 +218,7 @@
     var cad = barButton("Ctrl+Alt+Del");
     var fit = barButton("Fit to window: on");
     var keyboard = barButton("Keyboard");
-    var inTab = barButton("New tab ↗");
+    var inTab = newTabLink(target, shut);
     var close = barButton("Close", "btn btn-primary btn-small");
     [title, status, reconnect, cad, fit, keyboard].forEach(function (node) { bar.appendChild(node); });
     if (options.canOpenInTab !== false) {
@@ -191,10 +235,10 @@
     typing.setAttribute("spellcheck", "false");
     typing.setAttribute("aria-label", "Keyboard input for the screen");
     // What the buttons do, written on the screen (not only in a tooltip): Ctrl+Alt+Del restarts a Linux machine
-    var hint = el("p", "pp-console-hint");
-    hint.textContent = "Click the screen to use the keyboard and the mouse (on a phone: tap and drag). Ctrl+Alt+Del sends that key " +
+    var stopFollowing = followViewport(container);
+    var hint = consoleHelp("Click the screen to use the keyboard and the mouse (on a phone: tap and drag). Ctrl+Alt+Del sends that key " +
       "combination: it RESTARTS a Linux VM (it asks first) and opens the security screen on Windows. Fit to window scales the screen. " +
-      "Keyboard opens the phone keyboard; Esc, Tab, Enter, delete and the arrows send those keys. Closed after 30 minutes without use.";
+      "Keyboard opens the phone keyboard; Esc, Tab, Enter, delete and the arrows send those keys. Closed after 30 minutes without use.");
     root.appendChild(bar);
     root.appendChild(hint);
     root.appendChild(screen);
@@ -222,15 +266,27 @@
       keys.appendChild(button);
     });
 
-    typing.addEventListener("input", function () {
+    function sendTypedText() {
       var text = typing.value;
       typing.value = "";
       Array.from(text).forEach(function (character) {
         var code = character.codePointAt(0);
         press(code < 0x100 ? code : 0x01000000 + code);
       });
+    }
+    typing.addEventListener("input", function (event) {
+      if (!event.isComposing) sendTypedText();
+    });
+    typing.addEventListener("compositionend", sendTypedText);
+    typing.addEventListener("beforeinput", function (event) {
+      var key = { deleteContentBackward: "Backspace", insertLineBreak: "Enter", insertParagraph: "Enter" }[event.inputType];
+      if (key && event.cancelable && !event.isComposing) {
+        event.preventDefault();
+        press(KEYSYM[key]);
+      }
     });
     typing.addEventListener("keydown", function (event) {
+      if (event.isComposing || event.keyCode === 229) return;
       if (KEYSYM[event.key] !== undefined) {
         event.preventDefault();
         press(KEYSYM[event.key]);
@@ -244,24 +300,29 @@
       }
       // On a Linux machine this key combination reboots it at once: ask first
       if (window.confirm("Ctrl+Alt+Del RESTARTS most Linux machines (TrueNAS, Home Assistant, ...) and opens the security screen on " +
-          "Windows.\n\nSend it to " + (target.label || "this VM") + "?")) {
+          "Windows.\n\nSend it to " + title.textContent + "?")) {
         state.rfb.sendCtrlAltDel();
       }
     });
     fit.addEventListener("click", function () {
       state.fit = !state.fit;
+      fit.setAttribute("aria-pressed", String(state.fit));
       fit.textContent = "Fit to window: " + (state.fit ? "on" : "off");
       if (state.rfb) {
         state.rfb.scaleViewport = state.fit;
         state.rfb.clipViewport = !state.fit;
         state.rfb.dragViewport = !state.fit;
+        state.rfb.focus();
       }
     });
+    fit.setAttribute("aria-pressed", "true");
 
     function startScreen(socket, password, RFB) {
       screen.innerHTML = "";
       var rfb = new RFB(screen, socket, { credentials: { password: password } });
       rfb.scaleViewport = state.fit;
+      rfb.clipViewport = !state.fit;
+      rfb.dragViewport = !state.fit;
       rfb.resizeSession = false;
       rfb.background = cssColor("--bg-inset", "#0c0e13");
       rfb.addEventListener("connect", function () { setStatus("Connected", false); rfb.focus(); });
@@ -285,6 +346,9 @@
       reconnect.classList.add("hidden");
       setStatus("Connecting...", false);
       return Promise.all([requestSession(target), loadRfb()]).then(function (results) {
+        if (state.closed) return;
+        if (results[0].label) title.textContent = results[0].label;
+        if (document.body.hasAttribute("data-console-page")) document.title = title.textContent + " - PingPoint NOC";
         var socket = openSocket(results[0]);
         var RFB = results[1];
         state.ws = socket;
@@ -315,6 +379,7 @@
 
     function shut() {
       state.closed = true;
+      stopFollowing();
       if (state.rfb) {
         try { state.rfb.disconnect(); } catch (e) { /* already closed */ }
       }
@@ -335,10 +400,6 @@
       }
       connect();
     });
-    inTab.addEventListener("click", function () {
-      window.open(tabUrl(target), "_blank", "noopener");
-      shut();
-    });
 
     connect();
     return { close: shut };
@@ -357,21 +418,24 @@
     var status = el("span", "pp-console-state", "Loading...");
     var reconnect = el("button", "btn btn-secondary btn-small hidden", "Reconnect");
     reconnect.type = "button";
-    var inTab = el("button", "btn btn-secondary btn-small", "New tab ↗");
-    inTab.type = "button";
+    var inTab = newTabLink(target, shut);
     var close = el("button", "btn btn-primary btn-small", "Close");
     close.type = "button";
     [title, status, reconnect].forEach(function (node) { bar.appendChild(node); });
+    var keyboard = el("button", "btn btn-secondary btn-small pp-terminal-keyboard", "Keyboard");
+    keyboard.type = "button";
+    keyboard.addEventListener("click", function () { if (state.term) state.term.focus(); });
+    bar.appendChild(keyboard);
     if (options.canOpenInTab !== false) {
       bar.appendChild(inTab);
     }
     bar.appendChild(close);
     var termBox = el("div", "pp-console-term");
     var keys = el("div", "pp-console-keys");
-    var hint = el("p", "pp-console-hint");
-    hint.textContent = "Everything you type goes to the machine. Ctrl arms the next letter as a Ctrl key (Ctrl, then C = Ctrl+C). " +
+    var stopFollowing = followViewport(container);
+    var hint = consoleHelp("Everything you type goes to the machine. Ctrl arms the next letter as a Ctrl key (Ctrl, then C = Ctrl+C). " +
       "Paste pastes your clipboard; Esc, Tab, the arrows and the symbols send those keys. Reconnect opens a new session. " +
-      "Closed after 30 minutes without typing.";
+      "Closed after 30 minutes without typing.");
     root.appendChild(bar);
     root.appendChild(hint);
     root.appendChild(termBox);
@@ -403,6 +467,7 @@
       }
       state.ctrl = false;
       ctrlButton.classList.remove("pp-key-armed");
+      ctrlButton.setAttribute("aria-pressed", "false");
       var code = data.toUpperCase().charCodeAt(0);
       return code >= 64 && code <= 95 ? String.fromCharCode(code & 0x1f) : data;
     }
@@ -417,6 +482,7 @@
         if (pair[1] === "ctrl") {
           state.ctrl = !state.ctrl;
           button.classList.toggle("pp-key-armed", state.ctrl);
+          button.setAttribute("aria-pressed", String(state.ctrl));
         } else if (pair[1] === "paste") {
           if (navigator.clipboard && navigator.clipboard.readText) {
             navigator.clipboard.readText().then(function (text) { if (text) { send("i" + text); } }, function () {});
@@ -430,6 +496,7 @@
       });
       if (pair[1] === "ctrl") {
         ctrlButton = button;
+        button.setAttribute("aria-pressed", "false");
       }
       keys.appendChild(button);
     });
@@ -450,6 +517,9 @@
           });
         })
         .then(function (session) {
+          if (state.closed) return;
+          if (session.label) title.textContent = session.label;
+          if (document.body.hasAttribute("data-console-page")) document.title = title.textContent + " - PingPoint NOC";
           var scheme = window.location.protocol === "https:" ? "wss://" : "ws://";
           var socket = new WebSocket(scheme + window.location.host + "/api/console/ws?ticket=" + encodeURIComponent(session.ticket));
           socket.binaryType = "arraybuffer";
@@ -496,9 +566,7 @@
       if (state.observer) {
         state.observer.disconnect();
       }
-      if (state.viewportHandler && window.visualViewport) {
-        window.visualViewport.removeEventListener("resize", state.viewportHandler);
-      }
+      stopFollowing();
       if (state.term) {
         state.term.dispose();
       }
@@ -512,10 +580,6 @@
     reconnect.addEventListener("click", function () {
       state.term.write("\r\n\u001b[2m--- reconnecting ---\u001b[0m\r\n");
       connect();
-    });
-    inTab.addEventListener("click", function () {
-      window.open(tabUrl(target), "_blank", "noopener");
-      shut();
     });
 
     loadLibrary().then(function () {
@@ -533,18 +597,10 @@
       state.term.onData(function (data) { send("i" + applyCtrl(data)); });
       state.term.onResize(function () { sendSize(); });
       var refit = function () {
-        // The layer follows the visible part of the screen, so the on-screen keyboard does not cover the cursor.
-        if (window.visualViewport && container.classList.contains("pp-console-full")) {
-          container.style.height = window.visualViewport.height + "px";
-        }
         try { state.fit.fit(); } catch (e) { /* hidden or not laid out yet */ }
       };
       state.observer = new ResizeObserver(refit);
       state.observer.observe(termBox);
-      if (window.visualViewport) {
-        state.viewportHandler = refit;
-        window.visualViewport.addEventListener("resize", refit);
-      }
       refit();
       return connect();
     }).catch(function (err) {
@@ -600,15 +656,15 @@
       container.innerHTML = "";
       var group = el("span", "web-link");
       var isScreen = target.kind === "vm";
-      var open = el("button", "btn btn-primary btn-small web-link-open", isScreen ? "Console" : ">_ Terminal");
-      open.type = "button";
+      var open = el("a", "btn btn-primary btn-small web-link-open", isScreen ? "Console" : ">_ Terminal");
       open.title = (isScreen ? "Open the screen of " : "Open a terminal on ") + (target.label || "this machine");
-      open.addEventListener("click", function () { openOverlay(target); });
-      var tab = el("button", "btn btn-secondary btn-small web-link-tab", "↗");
-      tab.type = "button";
+      bindConsoleLink(open, target);
+      var tab = el("a", "btn btn-secondary btn-small web-link-tab", "↗");
+      tab.href = tabUrl(target);
+      tab.target = "_blank";
+      tab.rel = "noopener";
       tab.title = isScreen ? "Open the screen in a new tab" : "Open the terminal in a new tab";
       tab.setAttribute("aria-label", tab.title);
-      tab.addEventListener("click", function () { window.open(tabUrl(target), "_blank", "noopener"); });
       group.appendChild(open);
       group.appendChild(tab);
       container.appendChild(group);
@@ -629,6 +685,7 @@
   }
 
   window.PingPointConsole = {
+    bindLink: bindConsoleLink, tabUrl: tabUrl,
     open: openConsole, openOverlay: openOverlay, renderButtons: renderButtons, available: available,
     refreshTargets: refreshTargets, targets: function () { return targetList; },
     isAvailable: function () {

@@ -235,6 +235,26 @@ def project_growth(xs, ys, target, current, min_points, min_span_days, unit_note
     return out
 
 
+def project_disk_growth(xs, ys, total, used, min_points, min_span_days):
+    """Keep the weekly estimate only when the last 48 hours support that rate of growth."""
+    weekly = project_growth(xs, ys, total, used, min_points, min_span_days)
+    if weekly["reason"] == "reached":
+        return weekly
+
+    recent = [(x, y) for x, y in zip(xs, ys) if x >= -2]
+    recent_xs = [x for x, _ in recent]
+    recent_ys = [y for _, y in recent]
+    current_trend = project_growth(recent_xs, recent_ys, total, used, min_points, min_span_days)
+    if (
+        weekly["confidence"] == current_trend["confidence"] == "clear"
+        and weekly["days_to_target"] is not None
+        and current_trend["days_to_target"] is not None
+        and weekly["slope_per_day"] <= current_trend["slope_per_day"]
+    ):
+        return weekly
+    return current_trend
+
+
 def daily_p95(intervals, now_ts, days=FORECAST_DAYS):
     """p95 of the busier direction for each rolling 24 h window ending at now (index 0 = last 24 h)."""
     intervals = valid_intervals(intervals)

@@ -42,11 +42,10 @@ class TestWebAssets(unittest.TestCase):
 
         target = Path(__file__).resolve().parent.parent / "web" / "static" / "app.js"
         original = target.read_bytes()
-        try:
-            bundle_app_js()
-            rebuilt = target.read_bytes()
-        finally:
-            target.write_bytes(original)
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "app.js"
+            bundle_app_js(output)
+            rebuilt = output.read_bytes()
         self.assertEqual(original.replace(b"\r\n", b"\n"), rebuilt.replace(b"\r\n", b"\n"))
 
     def test_top_interfaces_block_can_really_be_hidden(self):
@@ -1031,7 +1030,7 @@ console.log(JSON.stringify([
         # The open list used the operating system's look (bright blue highlight, square corners). Chromium can style it with
         # appearance: base-select; other browsers keep the native list, which at least gets the theme colours.
         css = self._css()
-        block = css[css.rindex("@supports (appearance: base-select)"):]
+        block = css[css.index("@supports (appearance: base-select) {"):]
         for needle in ("::picker(select)", "option:checked", "option::checkmark", "select::picker-icon", "var(--bg-hover)", "var(--bg-active)"):
             self.assertIn(needle, block)
         self.assertRegex(css, r"select option\s*\{[^}]*background")

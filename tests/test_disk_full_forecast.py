@@ -21,9 +21,15 @@ class DiskFullForecastTest(unittest.TestCase):
 
     def fill(self, used_start, used_now, hours=72, noise=0.0):
         """Hourly samples ending now; the disk used grows in a straight line (plus `noise` of the total, alternating)."""
-        for i in range(hours):
-            ts = NOW - (hours - 1 - i) * 3600
-            used = used_start + (used_now - used_start) * i / (hours - 1) + (noise * TOTAL if i % 2 else -noise * TOTAL)
+        used = [
+            used_start + (used_now - used_start) * i / (hours - 1) + (noise * TOTAL if i % 2 else -noise * TOTAL)
+            for i in range(hours)
+        ]
+        self.add_samples(used, used_now)
+
+    def add_samples(self, values, used_now):
+        for i, used in enumerate(values):
+            ts = NOW - (len(values) - 1 - i) * 3600
             self.repo.record_device_metrics(HOST, ts, {
                 "capacity_db_bytes": 1000, "capacity_wal_bytes": 10,
                 "capacity_disk_total_bytes": TOTAL, "capacity_disk_free_bytes": TOTAL - used})
@@ -87,6 +93,31 @@ class DiskFullForecastTest(unittest.TestCase):
     def test_a_flat_disk_stays_quiet(self):
         self.fill(500e9, 500e9)
         self.assertEqual(self.run_rule(), [])
+
+    def test_a_backup_batch_followed_by_flat_or_falling_usage_does_not_forecast_a_full_disk(self):
+        from api import services
+
+        used = [600e9] * 72 + [850e9] * 24 + [840e9 - i * 0.1e9 for i in range(49)]
+        self.add_samples(used, used[-1])
+
+        forecast = services.get_capacity_view(self.repo, NOW, include_sources=False)["disk"]["forecast"]
+        self.assertEqual(forecast["reason"], "no_growth")
+        self.assertIsNone(forecast["days_to_target"])
+        self.assertEqual(self.run_rule(), [])
+
+    def test_recent_growth_sets_the_estimate_when_it_slows_after_a_large_batch(self):
+        from api import services
+
+        used = [600e9] * 72 + [800e9] * 24 + [800e9 + i * 0.1e9 for i in range(49)]
+        self.add_samples(used, used[-1])
+
+        forecast = services.get_capacity_view(self.repo, NOW, include_sources=False)["disk"]["forecast"]
+        self.assertAlmostEqual(forecast["days_to_target"], 81.3, delta=0.1)
+        self.assertEqual(self.run_rule(), [])
+
+    def test_a_disk_already_full_is_critical_even_without_samples(self):
+        self.add_samples([], TOTAL)
+        self.assertEqual(self.run_rule()[0]["severity"], "critical")
 
     def test_too_little_history_stays_quiet(self):
         self.fill(600e9, 700e9, hours=3)

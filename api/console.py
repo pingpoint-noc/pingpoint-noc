@@ -486,6 +486,10 @@ def attach_console(app, *, repo, authorize_admin, record_audit, clock, connector
             await websocket.close(code=4401)
             return
         username, target = entry["username"], entry["target"]
+        allowed = session_still_valid(username, entry["fingerprint"])
+        if not await asyncio.to_thread(allowed):
+            await websocket.close(code=4403)
+            return
         if not counter.acquire(username):
             await websocket.close(code=4429)
             return
@@ -505,7 +509,6 @@ def attach_console(app, *, repo, authorize_admin, record_audit, clock, connector
             opened = True
             record_audit(username, "console.open", [target["label"]])
             await websocket.send_text("ready")
-            allowed = session_still_valid(username, entry["fingerprint"])
             if target["kind"] == "vm":
                 # The viewer needs the VNC password and must be attached before the server's first bytes ("RFB 003.008") arrive:
                 # it says "go" when it is, and only then does anything flow.

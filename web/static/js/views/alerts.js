@@ -445,6 +445,7 @@ function rememberAlertsLayout(activeCount) {
       var section = document.getElementById("alerts-section");
       if (section && STATE.activeTab === "tab-overview" && section.offsetHeight > 0) {
         localStorage.setItem("mini-noc-alerts-h", String(Math.round(section.offsetHeight)));
+        localStorage.setItem("mini-noc-alerts-width", String(window.innerWidth));
       }
     } catch (e) {
       // storage blocked: nothing is remembered

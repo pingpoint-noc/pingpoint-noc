@@ -224,6 +224,12 @@ async function loadOverviewAndDevice() {
 
     if (devSelect) {
       var devHolder = beginOptions(devSelect);
+      if (CSS.supports("appearance", "base-select")) {
+        var face = document.createElement("button");
+        face.type = "button";
+        face.appendChild(document.createElement("selectedcontent"));
+        devHolder.appendChild(face);
+      }
       var i = 0;
       var allOpt = document.createElement("option");
       allOpt.value = ALL_VALUE;
@@ -234,7 +240,13 @@ async function loadOverviewAndDevice() {
         var d = overview.devices[i];
         var opt = document.createElement("option");
         opt.value = d.id;
-        opt.textContent = d.name + " (" + d.ip + ")";
+        opt.textContent = d.name || d.ip || d.id;
+        if (d.ip && d.ip !== opt.textContent) {
+          var address = document.createElement("span");
+          address.className = "device-option-address";
+          address.textContent = " (" + d.ip + ")";
+          opt.appendChild(address);
+        }
         if (d.id === STATE.deviceId) {
           opt.selected = true;
         }
@@ -301,7 +313,7 @@ async function loadOverviewAndDevice() {
     if (bwJump && navBwLabel) {
       bwJump.textContent = navBwLabel.textContent + " →";
     }
-    syncNavMenu();
+    updateNavMenuLabel();
 
     renderWebLinks(document.getElementById("target-web-links"), detail.web_urls);
     if (window.PingPointConsole) {
