@@ -16,7 +16,7 @@ class SettingsWithUserTest(BrowserTestCase):
     # Rows of the change log that are settings changes (sign-ins and sign-outs, action "auth.*", are logged there too).
     SETTINGS_ROWS_JS = (
         "Array.from(document.querySelectorAll('#audit-tbody tr'))"
-        ".filter(function (r) { return r.cells[2].textContent.indexOf('auth.') !== 0; }).length"
+        ".filter(function (r) { var t = r.cells[2].textContent; return t.indexOf('auth.') !== 0 && t.indexOf('enroll_token.') !== 0; }).length"
     )
 
     def audit_rows(self, page):
@@ -24,7 +24,8 @@ class SettingsWithUserTest(BrowserTestCase):
         cells = page.locator("#audit-tbody tr")
         for index in range(cells.count()):
             text = cells.nth(index).inner_text()
-            if "\tauth." not in text:  # sign-ins and sign-outs are logged too, but these tests are about settings changes
+            # sign-ins, sign-outs and the Health page reading the enrolment token are logged too (the last one depends on timing)
+            if "\tauth." not in text and "\tenroll_token." not in text:
                 rows.append(text)
         return rows
 

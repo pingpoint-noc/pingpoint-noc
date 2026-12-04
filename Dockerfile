@@ -1,6 +1,6 @@
 # Imagen unica para la API/web, el motor de alertas y la semilla de demo.
 # Los recolectores (snmp/syslog/ipfix) NO van aqui: necesitan rsyslog, nfcapd y UDP del host (ver docs/docker.md).
-FROM python:3.13-slim
+FROM python:3.14-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1

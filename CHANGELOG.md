@@ -7,6 +7,7 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 ## [Unreleased]
 
 ### Changed
+- The suite is checked on Python 3.14 as well as 3.13 (CI matrix; the Docker image is now 3.14). The reference deployment stays on 3.13.
 - Phone layout: Overview section headers stack their title, description and buttons instead of squeezing the description into a
   column a few words wide; indicator cards let the small label drop under the value, and an address no longer breaks mid-number.
   Each syslog line is a card on a phone (time and severity, machine, the whole message, the Inspect button) instead of a table that

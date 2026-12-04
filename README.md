@@ -54,7 +54,7 @@ Project status: early open-source release. Maintainers: Nacho Pola and Martin Lo
 
 ## Quick start (demo, no router needed)
 
-With the sample data in `samples/` you can see the dashboard on any machine with Python 3.13:
+With the sample data in `samples/` you can see the dashboard on any machine with Python 3.13 or newer (checked on 3.13 and 3.14):
 
 ```bash
 python -m venv .venv
