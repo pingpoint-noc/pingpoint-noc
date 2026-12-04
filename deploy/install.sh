@@ -21,7 +21,7 @@ if [ "$RUN_USER" = "root" ]; then
 fi
 id "$RUN_USER" > /dev/null
 # A missing dependency would only show up as a service that restarts forever: check the imports now.
-if ! "$INSTALL_DIR/.venv/bin/python" -c "import fastapi, uvicorn, jinja2, cryptography" 2> /dev/null; then
+if ! "$INSTALL_DIR/.venv/bin/python" -c "import fastapi, uvicorn, jinja2, cryptography, asyncssh" 2> /dev/null; then
     echo "Missing Python packages: $INSTALL_DIR/.venv/bin/pip install -r requirements.txt" >&2
     exit 1
 fi

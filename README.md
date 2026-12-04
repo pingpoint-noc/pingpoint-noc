@@ -82,7 +82,8 @@ sender sends above `MININOC_SYSLOG_MAX_PER_SECOND` (200) and says so in its log;
 
 **First run.** At the end of `deploy/install.sh` it asks whether this machine should report to the NOC too (syslog forwarding and the
 health agent; non-interactive installs follow `MININOC_ONBOARD_SELF=yes|no`, default yes) and prints the one-line command for every other
-kind of machine: a Linux host or container, a Proxmox VE host, a MikroTik router.
+kind of machine: a Linux host or container, a Proxmox VE host, a MikroTik router. An OpenWrt access point or router (SNMP read-only for the NOC only, syslog and the NOC's SSH key
+for the web terminal) is set up by `deploy/openwrt-setup.sh`, which explains its three variables.
 
 **Syslog.** `deploy/install.sh` starts a native receiver on UDP 514 (`mini-noc-syslog-udp`): point any device's syslog at the NOC's address
 (for example `*.* @<noc-address>:514` in rsyslog) and it appears in the inventory by itself. If rsyslog is already collecting on that machine,

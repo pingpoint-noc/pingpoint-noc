@@ -36,7 +36,7 @@ def build_parser():
     parser.add_argument("--id", help="device id (letters, digits, '.', '_' and '-')")
     parser.add_argument("--name", help="name shown in the web (required for a new device)")
     parser.add_argument("--ip", help="IP address of the device (required for a new device)")
-    parser.add_argument("--type", dest="device_type", help="router, switch, server (default for a new device), linux, dns, proxmox or unknown")
+    parser.add_argument("--type", dest="device_type", help="router, switch, ap, server (default for a new device), linux, dns, proxmox or unknown")
     parser.add_argument("--cred", help="SNMP credential profile name; an empty value clears it")
     parser.add_argument("--community", help="SNMPv2c community for this device (instead of a profile)")
     parser.add_argument("--no-snmp", action="store_true", help="the device is not polled by SNMP")
