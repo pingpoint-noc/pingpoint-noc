@@ -56,6 +56,13 @@ class NewGuestsServiceTest(unittest.TestCase):
         self.assertEqual(self.names(), ["Home Assistant", "Web Server"])
         self.assertFalse(services.dismiss_guest(self.repo, "known", 100, NOW))  # not a hypervisor
 
+    def test_the_ignored_ones_are_listed_to_be_brought_back(self):
+        self.assertEqual(services.list_new_guests(self.repo, NOW, ignored=True), [])
+        services.dismiss_guest(self.repo, "hv", 100, NOW)
+        ignored = services.list_new_guests(self.repo, NOW, ignored=True)
+        self.assertEqual([g["name"] for g in ignored], ["Web Server"])
+        self.assertEqual(self.names(), ["Home Assistant"])  # and it is not in the new list at the same time
+
     def test_adding_an_lxc_uses_the_ip_the_hypervisor_reported(self):
         result = services.adopt_guest(self.repo, "hv", 100, NOW)
         self.assertEqual(result, {"device_id": "web-server", "created": True, "name": "Web Server", "ip": "192.0.2.50"})
@@ -134,6 +141,20 @@ class NewGuestsApiTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.client = TestClient(create_app(db_path, clock=lambda: NOW))
         self.admin = {"X-Admin-Token": TOKEN}
+
+    def test_an_ignored_machine_can_be_listed_and_brought_back_through_the_api(self):
+        self.assertEqual(self.client.get("/api/guests/ignored").json(), {"guests": []})
+        self.assertEqual(self.client.post("/api/guests/hv/100/dismiss", json={}, headers=self.admin).status_code, 200)
+        self.assertEqual([g["vmid"] for g in self.client.get("/api/guests/ignored").json()["guests"]], [100])
+        self.assertEqual(self.client.post("/api/guests/hv/100/dismiss", json={"restore": True}, headers=self.admin).status_code, 200)
+        self.assertEqual(self.client.get("/api/guests/ignored").json(), {"guests": []})
+
+    def test_the_new_machine_notice_switch_is_saved_and_defaults_to_on(self):
+        self.assertTrue(self.client.get("/api/settings").json()["digest"]["new_guests"])
+        saved = self.client.put("/api/settings", json={"notify_new_guests": False}, headers=self.admin)
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertFalse(self.client.get("/api/settings").json()["digest"]["new_guests"])
+        self.assertEqual(self.repo.get_settings()["notify_new_guests"], "false")
 
     def test_anyone_can_read_the_list(self):
         names = sorted(g["name"] for g in self.client.get("/api/guests/new").json()["guests"])

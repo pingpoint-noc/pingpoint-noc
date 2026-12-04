@@ -207,6 +207,12 @@
             <p id="settings-inventory-msg" class="settings-msg" role="status" aria-live="polite"></p>
           </div>
 
+          <div class="settings-add-node-bar hidden" id="ignored-guests-bar" aria-labelledby="ignored-guests-title">
+            <h4 class="settings-subheading" id="ignored-guests-title">Ignored machines</h4>
+            <p class="dest-blurb">Machines Proxmox shows that you chose not to monitor. Bring one back and it appears again as a new machine in Topology.</p>
+            <ul class="ignored-guests-list" id="ignored-guests-list"></ul>
+          </div>
+
           <div class="settings-add-node-bar" id="setup-environment-bar">
             <h4 class="settings-subheading">Environment of this NOC</h4>
             <p class="dest-blurb">The network values the NOC runs with and what this machine suggests for them. The NOC does not change its own configuration: copy the lines you accept into <code>mini-noc.env</code> and restart the services.</p>
@@ -658,6 +664,11 @@
                 </div>
                 <small>Only destinations that are configured below can receive it. ntfy is on unless you switch it off; the others start off.</small>
               </fieldset>
+              <div class="settings-field settings-check">
+                <input id="set-new-guests" type="checkbox">
+                <label for="set-new-guests">Also tell me when Proxmox shows a machine nothing monitors yet</label>
+                <small>One message per new machine, to the same destinations. The machines already waiting are learned silently the first time.</small>
+              </div>
               <p id="digest-last" class="dest-blurb"></p>
               <p id="digest-msg" class="settings-msg" role="status" aria-live="polite"></p>
             </div>

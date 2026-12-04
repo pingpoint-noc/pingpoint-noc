@@ -5026,3 +5026,7 @@ a.cmd-item, .web-link-tab { text-decoration: none; }
   .table-container { overscroll-behavior-x: contain; }
   .topology-viewport { touch-action: pan-y; }
 }
+
+/* Ignored machines (Settings > Targets): one line each, the button at the end */
+.ignored-guests-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.ignored-guest { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }

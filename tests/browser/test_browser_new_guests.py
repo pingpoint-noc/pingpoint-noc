@@ -127,6 +127,23 @@ class NewGuestsTest(BrowserTestCase):
         page.click("#drawer-new-guest >> text=Ignore")
         page.wait_for_function("!document.querySelector('.topo-node[data-node-id=\"%s\"]')" % NODE, timeout=15000)
 
+    def test_an_ignored_machine_is_listed_in_settings_and_can_be_brought_back(self):
+        self.seed_guests()
+        page = self.open_page()
+        self.sign_in(page)
+        self.select_new_guest(page)
+        page.click("#drawer-new-guest >> text=Ignore")
+        page.wait_for_function("!document.querySelector('.topo-node[data-node-id=\"%s\"]')" % NODE, timeout=15000)
+        page.locator("button[data-tab='tab-settings']").click()
+        page.click("#settings-nav-bar [data-settings-section='inventory']")
+        row = page.locator("#ignored-guests-list .ignored-guest")
+        row.wait_for(state="visible")
+        self.assertIn("web-new", row.inner_text())
+        row.get_by_role("button", name="Bring back").click()
+        page.locator("#ignored-guests-bar.hidden").wait_for(state="attached")
+        page.click("#nav-tab-topology")
+        page.wait_for_selector('.topo-node[data-node-id="%s"]' % NODE)
+
 
 if __name__ == "__main__":
     unittest.main()

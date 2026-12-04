@@ -3167,16 +3167,17 @@ def _guest_addresses(text):
     return found
 
 
-def list_new_guests(repo, now_ts):
+def list_new_guests(repo, now_ts, ignored=False):
     """Guests of the active Proxmox hypervisors that no monitored device matches, that the administrator has not dismissed
-    and that the poller saw lately. Stopped guests are listed too (a VM that is only switched on now and then is still new)."""
+    and that the poller saw lately. Stopped guests are listed too (a VM that is only switched on now and then is still new).
+    With `ignored=True`, the opposite: the ones the administrator chose to leave alone (to bring them back)."""
     guests = []
     for device in repo.list_inventory_devices():
         if device.get("device_type") != "proxmox" or device.get("status") != "active":
             continue
         dismissed = _dismissed_vmids(repo, device["id"])
         for guest in repo.list_proxmox_guests(device["id"]):
-            if guest.get("matched_device_id") or int(guest["vmid"]) in dismissed:
+            if guest.get("matched_device_id") or (int(guest["vmid"]) in dismissed) != ignored:
                 continue
             if now_ts - int(guest.get("updated_utc") or 0) > GUEST_FRESH_SECONDS:
                 continue

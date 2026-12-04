@@ -27,6 +27,7 @@ from api import __version__, auth, availability, config_changes, flowstore, hist
 from api.console import attach_console
 from api.netguard import client_host, require_local_for_bootstrap
 from alerts import digest, engine
+from alerts import new_guests as new_guest_notice
 from alerts.notify import (
     DESTINATION_NAMES,
     KNOWN_RULE_IDS,
@@ -298,7 +299,7 @@ DEST_SEVERITY_KEYS = tuple(name + "_min_severity" for name in DESTINATION_NAMES)
 SETTING_KEYS = SETTING_KEYS + RULES_KEYS + DEST_SEVERITY_KEYS
 # Daily summary (K66): a switch, a local time and, per destination, whether it receives it.
 DIGEST_DEST_KEYS = tuple(digest.destination_key(name) for name in DESTINATION_NAMES)
-DIGEST_BOOL_KEYS = (digest.KEY_ENABLED,) + DIGEST_DEST_KEYS
+DIGEST_BOOL_KEYS = (digest.KEY_ENABLED, new_guest_notice.KEY_ENABLED) + DIGEST_DEST_KEYS
 SETTING_KEYS = SETTING_KEYS + DIGEST_BOOL_KEYS + (digest.KEY_TIME,)
 DESTINATION_KEYS = {
     "ntfy": ("ntfy_url", "ntfy_token"),
@@ -509,6 +510,7 @@ def settings_view(repo):
         "timezone": scenario.tz_name(),
         "last_sent": (saved.get(digest.KEY_LAST_SENT) or "").strip() or None,
         "destinations": digest.destination_flags(saved),
+        "new_guests": parse_bool(saved.get(new_guest_notice.KEY_ENABLED), True),
     }
     return view
 
@@ -935,6 +937,11 @@ def create_app(db_path, clock=utc_now, console_connector=None):
     def new_guests():
         """VMs and containers a Proxmox hypervisor reports that nothing monitors yet (and nobody dismissed)."""
         return {"guests": services.list_new_guests(repo, clock())}
+
+    @app.get("/api/guests/ignored")
+    def ignored_guests():
+        """The machines an administrator chose to leave out of the new-machines list (the page offers to bring them back)."""
+        return {"guests": services.list_new_guests(repo, clock(), ignored=True)}
 
     @app.post("/api/guests/{hypervisor_id}/{vmid}/adopt")
     def adopt_guest(
@@ -1629,6 +1636,8 @@ def create_app(db_path, clock=utc_now, console_connector=None):
                 name = key[: -len("_digest")]
                 if (value == "true") == digest.DEFAULT_DESTINATIONS.get(name, False):
                     continue
+            if key == new_guest_notice.KEY_ENABLED and key not in before and value == "true":
+                continue  # on is the default: saving it again is not a change
             values[key] = value
 
         to_delete = []

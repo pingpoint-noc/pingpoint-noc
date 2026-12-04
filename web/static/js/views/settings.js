@@ -442,6 +442,7 @@ function showDigest(digest, destinations) {
   }
   document.getElementById("set-digest-enabled").checked = Boolean(digest.enabled);
   document.getElementById("set-digest-time").value = digest.time || "08:00";
+  document.getElementById("set-new-guests").checked = digest.new_guests !== false;
   var chips = digestChips();
   var i = 0;
   for (i = 0; i < chips.length; i += 1) {
@@ -479,6 +480,7 @@ function setDigestMessage(text, isError) {
 function addDigestFields(body) {
   body.digest_enabled = document.getElementById("set-digest-enabled").checked;
   body.digest_time = document.getElementById("set-digest-time").value;
+  body.notify_new_guests = document.getElementById("set-new-guests").checked;
   var chips = digestChips();
   var i = 0;
   for (i = 0; i < chips.length; i += 1) {
@@ -754,6 +756,7 @@ async function loadSetupGuide() {
 
 async function loadSettingsInventory() {
   loadSetupGuide();
+  loadIgnoredGuests();
   loadSetupEnvironment();
   var tbody = document.getElementById("settings-devices-tbody");
   if (!tbody) {

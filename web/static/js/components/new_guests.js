@@ -137,7 +137,7 @@ function newGuestPanel(guest, onChange) {
   ignore.type = "button";
   ignore.className = "btn btn-secondary btn-small";
   ignore.textContent = "Ignore";
-  ignore.title = "Leave it out of this list (it can be brought back later through the API)";
+  ignore.title = "Leave it out of this list (it can be brought back in Settings > Targets, under Ignored machines)";
 
   function busy(on) { add.disabled = on; ignore.disabled = on; }
   async function send(action, body) {
@@ -184,8 +184,56 @@ function newGuestPanel(guest, onChange) {
   return wrap;
 }
 
+// The machines left out of the new-machines list, each with a button that brings it back (administrators only).
+async function loadIgnoredGuests() {
+  var bar = document.getElementById("ignored-guests-bar");
+  var list = document.getElementById("ignored-guests-list");
+  if (!bar || !list) {
+    return;
+  }
+  var data;
+  try {
+    data = await fetchJson("/api/guests/ignored");
+  } catch (err) {
+    bar.classList.add("hidden");
+    return;
+  }
+  var guests = data.guests || [];
+  list.innerHTML = "";
+  bar.classList.toggle("hidden", guests.length === 0);
+  guests.forEach(function (guest) {
+    var item = document.createElement("li");
+    item.className = "ignored-guest";
+    var text = document.createElement("span");
+    text.textContent = guest.name + " (" + (guest.guest_type === "lxc" ? "container" : "VM") + " " + guest.vmid + " on " +
+      guest.hypervisor_name + (guest.ips && guest.ips.length ? ", " + guest.ips[0] : "") + ")";
+    item.appendChild(text);
+    if (canEditSettings()) {
+      var back = document.createElement("button");
+      back.type = "button";
+      back.className = "btn btn-secondary btn-small";
+      back.textContent = "Bring back";
+      back.addEventListener("click", async function () {
+        back.disabled = true;
+        try {
+          await sendSettingsRequest("POST", "/api/guests/" + encodeURIComponent(guest.hypervisor_id) + "/" + guest.vmid + "/dismiss",
+            { restore: true });
+          showToast(guest.name + " is a new machine again");
+          refreshAfterGuestChange();
+        } catch (err) {
+          back.disabled = false;
+          showToast(err.message);
+        }
+      });
+      item.appendChild(back);
+    }
+    list.appendChild(item);
+  });
+}
+
 // What to refresh after a machine was added or ignored, wherever the panel was shown.
 function refreshAfterGuestChange() {
+  loadIgnoredGuests();
   if (typeof loadTopology === "function") { loadTopology(); }
   if (typeof loadSetupGuide === "function") { loadSetupGuide(); }
   if (typeof loadSettingsInventory === "function") { loadSettingsInventory(); }
