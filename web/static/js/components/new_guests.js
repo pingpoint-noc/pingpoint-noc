@@ -6,7 +6,7 @@
 // ==========================================================================
 
 var GUEST_ROLES = [
-  ["linux", "Linux host"], ["server", "Server"], ["dns", "DNS resolver"], ["switch", "Switch"], ["unknown", "Other"]
+  ["linux", "Linux host"], ["server", "Server"], ["dns", "DNS resolver"], ["switch", "Switch"], ["ap", "Access point"], ["unknown", "Other"]
 ];
 
 function guestCommand() {

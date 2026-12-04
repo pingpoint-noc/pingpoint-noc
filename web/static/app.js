@@ -710,7 +710,7 @@ function renderWebLinks(container, links) {
 // ==========================================================================
 
 var GUEST_ROLES = [
-  ["linux", "Linux host"], ["server", "Server"], ["dns", "DNS resolver"], ["switch", "Switch"], ["unknown", "Other"]
+  ["linux", "Linux host"], ["server", "Server"], ["dns", "DNS resolver"], ["switch", "Switch"], ["ap", "Access point"], ["unknown", "Other"]
 ];
 
 function guestCommand() {
@@ -2600,7 +2600,7 @@ async function loadOverviewAndDevice() {
     if (targetSecDesc) {
       // The role is what the device is (its type); the sources are what is really collected from it
       var roleNames = {
-        router: "Router / gateway", switch: "Switch", server: "Server", linux: "Linux host",
+        router: "Router / gateway", switch: "Switch", ap: "Wi-Fi access point", server: "Server", linux: "Linux host",
         proxmox: "Proxmox VE hypervisor", dns: "DNS resolver", platform: "NOC host"
       };
       var roleName = roleNames[detail.device_type] || (isRouter ? "Network device" : "Host");
@@ -10145,7 +10145,8 @@ function parentOptionsHtml(nodes, node) {
 // The roles a device can have (the same list the API accepts); the current one is always offered, even a legacy value.
 var DEVICE_ROLES = [
   ["router", "router / gateway"],
-  ["switch", "switch / access point"],
+  ["switch", "switch"],
+  ["ap", "access point"],
   ["server", "server / NAS"],
   ["linux", "linux host"],
   ["proxmox", "hypervisor (Proxmox)"],

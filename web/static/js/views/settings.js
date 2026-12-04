@@ -534,7 +534,8 @@ function parentOptionsHtml(nodes, node) {
 // The roles a device can have (the same list the API accepts); the current one is always offered, even a legacy value.
 var DEVICE_ROLES = [
   ["router", "router / gateway"],
-  ["switch", "switch / access point"],
+  ["switch", "switch"],
+  ["ap", "access point"],
   ["server", "server / NAS"],
   ["linux", "linux host"],
   ["proxmox", "hypervisor (Proxmox)"],

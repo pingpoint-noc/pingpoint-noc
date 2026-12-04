@@ -18,6 +18,16 @@ class DeviceOrderTest(unittest.TestCase):
         ]
         self.assertEqual(self.ids(devices), ["gateway", "hv1", "apps", "wazuh", "nas", "alpha-host", "zeta-host"])
 
+    def test_an_access_point_sits_after_the_switch_and_before_the_hypervisor(self):
+        devices = [dev("hv", "proxmox"), dev("ap", "ap"), dev("sw", "switch"), dev("gw", "router"), dev("other", "unknown")]
+        self.assertEqual(self.ids(devices), ["gw", "sw", "ap", "hv", "other"])
+
+    def test_an_access_point_is_an_accepted_type_with_a_web_interface_by_default(self):
+        from api import services
+        self.assertIn("ap", services.ALLOWED_DEVICE_TYPES)
+        suggestion = services.suggest_web_urls({"device_type": "ap", "ip": "192.0.2.7", "poll_config_json": "{}"})
+        self.assertEqual(suggestion, [{"label": "Web UI", "url": "http://192.0.2.7"}])
+
     def test_depends_on_is_used_when_there_is_no_hypervisor(self):
         devices = [dev("host"), dev("gw", "router")]
         devices[0]["depends_on"] = "gw"

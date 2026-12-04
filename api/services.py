@@ -339,7 +339,7 @@ def device_summary(device, collectors, now_ts):
 
 
 # Where a device type sits in lists: the gateway first, then the hypervisor and the rest, "other" last.
-DEVICE_TYPE_RANK = {"router": 0, "switch": 1, "proxmox": 2, "server": 3, "dns": 4, "linux": 5}
+DEVICE_TYPE_RANK = {"router": 0, "switch": 1, "ap": 2, "proxmox": 3, "server": 4, "dns": 5, "linux": 6}
 
 
 def order_by_hierarchy(devices):
@@ -356,7 +356,7 @@ def order_by_hierarchy(devices):
         return None
 
     def key(d):
-        return (DEVICE_TYPE_RANK.get(d.get("device_type"), 6), str(d.get("name") or d["id"]).lower(), d["id"])
+        return (DEVICE_TYPE_RANK.get(d.get("device_type"), 7), str(d.get("name") or d["id"]).lower(), d["id"])
 
     children = {}
     roots = []
@@ -2511,7 +2511,7 @@ def register_proxmox_node_in_inventory(
 
 
 
-ALLOWED_DEVICE_TYPES = ("router", "dns", "linux", "switch", "server", "proxmox", "unknown")
+ALLOWED_DEVICE_TYPES = ("router", "dns", "linux", "switch", "ap", "server", "proxmox", "unknown")
 
 
 # "Leave the dependency as it is" for update_node_in_inventory (None already means "remove it").
@@ -2643,7 +2643,7 @@ def suggest_web_urls(device):
             suggestions.append({"label": "Web UI", "url": _check_web_url(api_url.strip())})
         except ValueError:
             pass
-    elif device.get("device_type") in ("router", "switch") and ip:
+    elif device.get("device_type") in ("router", "switch", "ap") and ip:
         suggestions.append({"label": "Web UI", "url": "http://%s" % ip})
     return suggestions
 

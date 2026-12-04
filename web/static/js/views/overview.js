@@ -328,7 +328,7 @@ async function loadOverviewAndDevice() {
     if (targetSecDesc) {
       // The role is what the device is (its type); the sources are what is really collected from it
       var roleNames = {
-        router: "Router / gateway", switch: "Switch", server: "Server", linux: "Linux host",
+        router: "Router / gateway", switch: "Switch", ap: "Wi-Fi access point", server: "Server", linux: "Linux host",
         proxmox: "Proxmox VE hypervisor", dns: "DNS resolver", platform: "NOC host"
       };
       var roleName = roleNames[detail.device_type] || (isRouter ? "Network device" : "Host");
