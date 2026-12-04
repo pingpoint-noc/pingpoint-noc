@@ -30,6 +30,12 @@ function applyQuietTarget() {
   mark(box("ov-host-top-peer"), quietFlows);
   mark(box("ov-host-log-count"), quietLogs);
   mark(document.getElementById("overview-router-bw-wrap"), quietFlows);
+  function sidePanel(id) {
+    var node = document.getElementById(id);
+    return node ? node.closest(".side-panel") : null;
+  }
+  mark(sidePanel("overview-talkers-title"), quietFlows);  // the empty panels would only repeat the note
+  mark(sidePanel("overview-syslog-title"), quietLogs);
   var note = document.getElementById("overview-quiet-note");
   if (note) {
     note.classList.toggle("hidden", !(quietFlows && quietLogs));

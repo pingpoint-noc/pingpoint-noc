@@ -34,6 +34,9 @@ class QuietTargetTest(BrowserTestCase):
             self.assertFalse(page.locator(selector).is_visible(), selector)
         self.assertFalse(page.locator("#overview-host-activity-wrap").is_visible())
         self.assertTrue(page.locator("#overview-quiet-note").is_visible())
+        # the empty side panels would only repeat the note
+        self.assertFalse(page.locator("#overview-talkers-title").is_visible())
+        self.assertFalse(page.locator("#overview-syslog-title").is_visible())
 
     def test_a_machine_that_sends_data_keeps_its_cards(self):
         page = self.open_target(self.server.default_machine())

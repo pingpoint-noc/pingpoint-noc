@@ -5046,3 +5046,4 @@ a.cmd-item, .web-link-tab { text-decoration: none; }
 /* Cards with nothing to show for a machine that never sends that kind of data (see applyQuietTarget) */
 .no-data { display: none !important; }
 .host-activity-container:not(:has(.host-stat-box:not(.no-data))) { display: none !important; }
+.overview-split-layout:not(:has(.side-panel:not(.no-data))) { grid-template-columns: minmax(0, 1fr); }
