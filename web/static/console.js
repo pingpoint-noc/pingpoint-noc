@@ -28,11 +28,33 @@
     return node;
   }
 
+  // The help box is open the first time a console is ever opened (a phone starts closed) and then follows what the person last
+  // chose, in every console: closing it once closes it everywhere, opening it keeps it open.
+  var HINT_KEY = "pingpoint.console.hint";
+  function storedGet(key) {
+    try { return window.localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function storedSet(key, value) {
+    try { window.localStorage.setItem(key, value); } catch (e) { /* private mode: it just asks again next time */ }
+  }
+
+  var FONT_KEY = "pingpoint.console.font";
+  function defaultFont() {
+    return window.matchMedia("(pointer: coarse)").matches ? 13 : 14;
+  }
+
   function consoleHelp(text) {
     var details = el("details", "pp-console-hint");
-    details.open = !window.matchMedia("(pointer: coarse), (max-width: 700px)").matches;
-    details.appendChild(el("summary", "", "Console controls"));
+    var remembered = storedGet(HINT_KEY);
+    details.open = remembered === null ? !window.matchMedia("(pointer: coarse), (max-width: 700px)").matches : remembered === "open";
+    if (remembered === null) {
+      storedSet(HINT_KEY, "closed");  // seen once: the next console starts closed unless it is opened by hand
+    }
+    var summary = el("summary", "", "Console controls");
+    details.appendChild(summary);
     details.appendChild(el("p", "", text));
+    // Only the person's own click is remembered (the "toggle" event also fires for the state set above)
+    summary.addEventListener("click", function () { storedSet(HINT_KEY, details.open ? "closed" : "open"); });
     return details;
   }
 
@@ -505,6 +527,30 @@
     keyboard.type = "button";
     keyboard.addEventListener("click", function () { if (state.term) state.term.focus(); });
     bar.appendChild(keyboard);
+    // Text size, remembered for every terminal (Ctrl + mouse wheel does the same on a computer)
+    var sizeGroup = el("span", "pp-console-size");
+    var smaller = el("button", "btn btn-secondary btn-small", "A−");
+    var bigger = el("button", "btn btn-secondary btn-small", "A+");
+    smaller.type = "button";
+    bigger.type = "button";
+    smaller.title = "Smaller text";
+    bigger.title = "Bigger text";
+    smaller.setAttribute("aria-label", "Smaller text");
+    bigger.setAttribute("aria-label", "Bigger text");
+    sizeGroup.appendChild(smaller);
+    sizeGroup.appendChild(bigger);
+    bar.appendChild(sizeGroup);
+    function changeFont(delta) {
+      var size = Math.max(10, Math.min(28, (Number(storedGet(FONT_KEY)) || defaultFont()) + delta));
+      storedSet(FONT_KEY, String(size));
+      if (state.term) {
+        state.term.options.fontSize = size;
+        try { state.fit.fit(); } catch (e) { /* not laid out */ }
+        state.term.focus();
+      }
+    }
+    smaller.addEventListener("click", function () { changeFont(-1); });
+    bigger.addEventListener("click", function () { changeFont(1); });
     if (options.canOpenInTab !== false) {
       bar.appendChild(inTab);
     }
@@ -692,7 +738,7 @@
         return;
       }
       state.term = new window.Terminal({
-        cursorBlink: true, scrollback: 5000, fontSize: window.matchMedia("(pointer: coarse)").matches ? 13 : 14,
+        cursorBlink: true, scrollback: 5000, fontSize: Number(storedGet(FONT_KEY)) || defaultFont(),
         fontFamily: cssColor("--font-mono", "ui-monospace, Menlo, Consolas, monospace"), theme: terminalTheme(),
         allowProposedApi: false
       });
@@ -730,6 +776,17 @@
           state.term.clearSelection();
         } else {
           pasteClipboard();
+        }
+      });
+      termBox.addEventListener("wheel", function (event) {
+        if (event.ctrlKey) {  // Ctrl + wheel: text size, not the page zoom
+          event.preventDefault();
+          changeFont(event.deltaY < 0 ? 1 : -1);
+        }
+      }, { passive: false });
+      termBox.addEventListener("click", function () {  // the padding around the text is part of the terminal
+        if (state.term && !state.term.hasSelection()) {
+          state.term.focus();
         }
       });
       state.term.onResize(function () { sendSize(); });

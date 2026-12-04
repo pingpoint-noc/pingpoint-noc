@@ -119,6 +119,35 @@ class SshConsoleBrowserTest(BrowserTestCase):
         page.locator("#console-overlay .pp-console-state", has_text="Copied").wait_for()
         self.assertEqual(page.evaluate("navigator.clipboard.readText()"), "hello")
 
+    def test_the_text_has_room_from_the_left_edge_and_the_text_size_can_change(self):
+        page = self.connected_page()
+        box = page.locator("#console-overlay .pp-console-term").bounding_box()
+        rows = page.locator("#console-overlay .xterm-rows").bounding_box()
+        self.assertGreaterEqual(rows["x"] - box["x"], 12)
+        size = page.locator("#console-overlay .xterm-rows").evaluate("el => parseFloat(getComputedStyle(el).fontSize)")
+        page.get_by_role("button", name="Bigger text").click()
+        bigger = page.locator("#console-overlay .xterm-rows").evaluate("el => parseFloat(getComputedStyle(el).fontSize)")
+        self.assertGreater(bigger, size)
+        page.get_by_role("button", name="Smaller text").click()
+        page.get_by_role("button", name="Smaller text").click()
+        smaller = page.locator("#console-overlay .xterm-rows").evaluate("el => parseFloat(getComputedStyle(el).fontSize)")
+        self.assertLess(smaller, size)
+        # the choice is kept for the next terminal
+        self.assertEqual(page.evaluate("window.localStorage.getItem('pingpoint.console.font')"), str(int(smaller)))
+
+    def test_the_help_box_opens_once_and_then_stays_as_it_was_left(self):
+        page = self.connected_page()
+        hint = page.locator("#console-overlay .pp-console-hint")
+        self.assertTrue(hint.evaluate("el => el.open"))  # the first console ever opened
+        page.locator("#console-overlay .pp-console-bar").get_by_role("button", name="Close").click()
+        page.locator("#console-overlay").wait_for(state="detached")
+        self.open_ssh_button(page).click()
+        page.get_by_role("button", name="Trust and continue").click() if page.get_by_role("button", name="Trust and continue").count() else None
+        page.locator("#console-overlay .pp-console-hint").wait_for()
+        self.assertFalse(page.locator("#console-overlay .pp-console-hint").evaluate("el => el.open"))  # not again
+        page.locator("#console-overlay .pp-console-hint summary").click()  # opened by hand: it stays open next time
+        self.assertEqual(page.evaluate("window.localStorage.getItem('pingpoint.console.hint')"), "open")
+
     def test_ctrl_z_and_the_other_control_keys_reach_the_machine(self):
         page = self.connected_page()
         page.keyboard.press("Control+Z")  # the browser's own "undo" must not take it

@@ -3963,8 +3963,12 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
 .pp-console-state { font-size: var(--fs-xs); color: var(--text-muted); }
 .pp-console-hint { margin: 0; padding: 0.4rem 0.75rem; font-size: var(--fs-xs); line-height: 1.45; color: var(--text-muted); background: var(--bg-nav); border-bottom: 1px solid var(--border-subtle); }
 .pp-console-error { color: var(--color-danger); }
-.pp-console-term { flex: 1 1 auto; min-height: 0; padding: 0.25rem 0.35rem; background: var(--bg-inset); overflow: hidden; }
-.pp-console-term .xterm { height: 100%; }
+.pp-console-term { flex: 1 1 auto; min-height: 0; padding: 0; background: var(--bg-inset); overflow: hidden; cursor: text; }
+.pp-console-term .xterm { height: 100%; padding: 14px 18px; }  /* room around the text; the fit addon counts this padding */
+.pp-console-size { display: inline-flex; gap: 1px; }
+.pp-console-size .btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.pp-console-size .btn:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
+@media (pointer: coarse), (max-width: 700px) { .pp-console-term .xterm { padding: 6px 8px; } }
 /* SSH questions (the machine's key, the login): a card over the terminal until answered */
 .pp-console { position: relative; }
 .pp-console-prompt {
