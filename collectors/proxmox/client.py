@@ -75,7 +75,12 @@ class ProxmoxApiClient:
             return ctx
 
         if self.ca_cert_path:
-            return ssl.create_default_context(cafile=self.ca_cert_path)
+            ctx = ssl.create_default_context(cafile=self.ca_cert_path)
+            ctx.check_hostname = False  # a hypervisor is reached by IP address; the certificate must still chain to that CA
+            # Python 3.13 checks X.509 strictly by default and refuses Proxmox's own CA (it has no key usage extension); the
+            # chain, validity and signature are still verified.
+            ctx.verify_flags &= ~ssl.VERIFY_X509_STRICT
+            return ctx
 
         return ssl.create_default_context()
 

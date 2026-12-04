@@ -59,7 +59,9 @@ class ConsoleSettings:
         self.token_id = env.get("MININOC_PVE_CONSOLE_TOKEN_ID", "").strip()
         self.secret = env.get("MININOC_PVE_CONSOLE_SECRET", "").strip()
         self.verify_tls = env.get("MININOC_PVE_CONSOLE_VERIFY_TLS", "").strip().lower() in ("1", "true", "yes", "on")
-        self.ca_file = env.get("MININOC_PVE_CONSOLE_CA_FILE", "").strip()
+        self.ca_file = (env.get("MININOC_PVE_CONSOLE_CA_FILE", "") or env.get("MININOC_PVE_CA_FILE", "")).strip()
+        if self.ca_file:
+            self.verify_tls = True  # naming the CA is how the certificate gets checked
 
     @property
     def configured(self):
@@ -245,6 +247,7 @@ class ConsoleCounter:
 def _ssl_context(settings):
     context = ssl.create_default_context(cafile=settings.ca_file or None)
     context.check_hostname = False  # the hypervisor is reached by IP address
+    context.verify_flags &= ~ssl.VERIFY_X509_STRICT  # Proxmox's own CA has no key usage extension, which Python 3.13 refuses
     if not settings.verify_tls:
         context.verify_mode = ssl.CERT_NONE  # a Proxmox certificate is self-signed unless the person installed one
     return context

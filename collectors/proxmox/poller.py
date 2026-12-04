@@ -47,6 +47,7 @@ def resolve_proxmox_credentials(device, environ=None):
     node_name = "proxmox"
     port = 8006
     verify_ssl = False
+    ca_file = ""
 
     # 1. From device poll_config_json if present
     cfg_raw = device.get("poll_config_json")
@@ -59,6 +60,7 @@ def resolve_proxmox_credentials(device, environ=None):
                 node_name = str(cfg.get("node_name", "proxmox")).strip() or "proxmox"
                 port = int(cfg.get("port", 8006))
                 verify_ssl = bool(cfg.get("verify_ssl", False))
+                ca_file = str(cfg.get("ca_file", "")).strip()
         except (json.JSONDecodeError, TypeError, ValueError):
             LOGGER.warning("Malformed poll_config_json for device %s", device.get("id"))
 
@@ -75,12 +77,17 @@ def resolve_proxmox_credentials(device, environ=None):
     if not node_name or node_name == "proxmox":
         node_name = env.get(f"MININOC_PVE_{dev_id_norm}_NODE_NAME", env.get("MININOC_PVE_NODE_NAME", node_name)).strip()
 
+    if not ca_file:
+        ca_file = env.get(f"MININOC_PVE_{dev_id_norm}_CA_FILE", env.get("MININOC_PVE_CA_FILE", "")).strip()
+    # Naming the hypervisor's CA is how the certificate gets checked (it is self-signed by Proxmox's own CA, so the system store
+    # cannot vouch for it): a CA file turns verification on.
     return {
         "token_id": token_id,
         "token_secret": token_secret,
         "node_name": node_name,
         "port": port,
-        "verify_ssl": verify_ssl,
+        "verify_ssl": verify_ssl or bool(ca_file),
+        "ca_file": ca_file,
     }
 
 
@@ -121,6 +128,7 @@ def poll_proxmox_device(repo, device, now_ts=None, client_factory=None, environ=
             token_id=creds["token_id"],
             token_secret=creds["token_secret"],
             verify_ssl=creds["verify_ssl"],
+            **({"ca_cert_path": creds["ca_file"]} if creds["ca_file"] else {}),
         )
     else:
         client = ProxmoxApiClient(
@@ -129,6 +137,7 @@ def poll_proxmox_device(repo, device, now_ts=None, client_factory=None, environ=
             token_id=creds["token_id"],
             token_secret=creds["token_secret"],
             verify_ssl=creds["verify_ssl"],
+            ca_cert_path=creds["ca_file"] or None,
         )
 
     node_name = creds["node_name"]
