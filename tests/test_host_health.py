@@ -96,6 +96,12 @@ class TestHealthEdgeCases(unittest.TestCase):
         self.assertAlmostEqual(metrics[("disk_used_pct", "/var")], 25.0)
         self.assertEqual(len(metrics), 2)
 
+    def test_the_read_only_firmware_image_of_an_openwrt_device_is_not_a_disk_to_watch(self):
+        lines = storage_row(1, "iso.3.6.1.2.1.25.2.1.4", "/rom", 1024, 8192, 8192)
+        lines += storage_row(2, "iso.3.6.1.2.1.25.2.1.4", "/overlay", 1024, 35000, 1200)
+        metrics = as_map(build_health_metrics(poller.parse_snmpwalk_lines(lines)))
+        self.assertEqual(list(metrics), [("disk_used_pct", "/overlay")])
+
     def test_the_type_is_also_understood_when_pysnmp_prints_the_mib_name(self):
         lines = storage_row(1, "HOST-RESOURCES-TYPES::hrStorageRam", "main memory", 1024, 200, 50)
         metrics = as_map(build_health_metrics(poller.parse_snmpwalk_lines(lines)))

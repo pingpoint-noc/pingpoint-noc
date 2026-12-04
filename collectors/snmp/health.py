@@ -36,6 +36,9 @@ DISK_TYPE = "hrStorageFixedDisk"
 DISK_OID_SUFFIX = ".25.2.1.4"
 
 
+# Read-only squashfs images (OpenWrt keeps its firmware in /rom, always 100 % used)
+READ_ONLY_IMAGES = ("/rom",)
+
 def _storage_kind(type_text):
     """'ram', 'disk' or None. PySNMP may print the OID or its MIB name; both are accepted."""
     text = str(type_text).strip()
@@ -111,6 +114,8 @@ def build_health_metrics(oid_value_pairs):
             continue
         if kind == "ram":
             metrics.append({"metric_name": "memory_used_pct", "label": "", "value": value})
+        elif row.get("descr", "") in READ_ONLY_IMAGES:
+            continue  # the firmware image of a router is full by construction and nothing can be done about it
         else:
             metrics.append({"metric_name": "disk_used_pct", "label": row.get("descr", ""), "value": value})
 
