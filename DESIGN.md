@@ -74,7 +74,7 @@ página. El logo y el nombre son un enlace a inicio. Primer elemento enfocable: 
 
 ## Pendiente de diseño: tercer tema «Console» (vintage sobrio)
 
-Decidido el 24-11: va como **tercer tema** (la tecla `T` rotaría claro, oscuro, console), sin sustituir a los actuales. Tokens, contrastes (texto ≥ 7:1, componentes ≥ 3:1) y requisitos en `ROADMAP.md` («Tema vintage sobrio, oscuro»); los tokens se documentarán aquí para copiarlos al SOC (se copian, no se importan). `theme-init.js` y el selector solo aceptan hoy `light` y `dark`.
+Decidido el 24-11: va como **tercer tema** (la tecla `T` rotaría claro, oscuro, console), sin sustituir a los actuales. Tokens, contrastes (texto ≥ 7:1, componentes ≥ 3:1) y requisitos en `ROADMAP.md` («Tema vintage sobrio, oscuro»); los tokens se documentarán aquí para que cualquiera pueda reutilizarlos (se copian, no se importan). `theme-init.js` y el selector solo aceptan hoy `light` y `dark`.
 
 ## Tipografía
 
