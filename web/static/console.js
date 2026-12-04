@@ -793,7 +793,7 @@
       container.innerHTML = "";
       var group = el("span", "web-link");
       var isScreen = target.kind === "vm";
-      var open = el("a", "btn btn-primary btn-small web-link-open", isScreen ? "Console" : (target.kind === "ssh" ? ">_ SSH" : ">_ Terminal"));
+      var open = el("a", "btn btn-secondary btn-small web-link-open web-link-terminal", isScreen ? "Console" : (target.kind === "ssh" ? ">_ SSH" : ">_ Terminal"));
       open.title = (isScreen ? "Open the screen of " : "Open a terminal on ") + (target.label || "this machine");
       bindConsoleLink(open, target);
       var tab = el("a", "btn btn-secondary btn-small web-link-tab", "↗");

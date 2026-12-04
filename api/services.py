@@ -2643,11 +2643,12 @@ def suggest_web_urls(device):
     api_url = config.get("api_url") if isinstance(config, dict) else None
     if isinstance(api_url, str):
         try:
-            suggestions.append({"label": "Web UI", "url": _check_web_url(api_url.strip())})
+            dns_label = {"adguard": "AdGuard", "pihole": "Pi-hole"}.get(str(config.get("dns_type") or "").lower(), "Web UI")
+            suggestions.append({"label": dns_label, "url": _check_web_url(api_url.strip())})
         except ValueError:
             pass
     elif device.get("device_type") in ("router", "switch", "ap") and ip:
-        suggestions.append({"label": "Web UI", "url": "http://%s" % ip})
+        suggestions.append({"label": "Router" if device.get("device_type") == "router" else "Web UI", "url": "http://%s" % ip})
     return suggestions
 
 

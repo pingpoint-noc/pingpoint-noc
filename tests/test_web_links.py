@@ -146,8 +146,8 @@ class DefaultLinksTest(unittest.TestCase):
 
     def test_the_hypervisor_the_router_and_a_dns_service_have_a_link_by_default(self):
         self.assertEqual(self.urls("hv"), {"Proxmox": "https://192.0.2.10:8006"})
-        self.assertEqual(self.urls("gw"), {"Web UI": "http://192.0.2.1"})
-        self.assertEqual(self.urls("dns"), {"Web UI": "http://192.0.2.70:3000"})
+        self.assertEqual(self.urls("gw"), {"Router": "http://192.0.2.1"})
+        self.assertEqual(self.urls("dns"), {"AdGuard": "http://192.0.2.70:3000"})
         self.assertEqual(self.nodes["nas"]["web_urls"], [])  # nothing to go on: it needs to be saved by hand
 
     def test_a_vm_links_to_its_page_in_proxmox_not_to_the_bare_console(self):
@@ -173,7 +173,7 @@ class DefaultLinksTest(unittest.TestCase):
     def test_the_device_detail_has_the_same_links(self):
         detail = services.get_device_detail(self.repo, "ha", NOW)
         self.assertEqual([l["label"] for l in detail["web_urls"]], ["VM in Proxmox"])
-        self.assertEqual([l["label"] for l in services.get_device_detail(self.repo, "gw", NOW)["web_urls"]], ["Web UI"])
+        self.assertEqual([l["label"] for l in services.get_device_detail(self.repo, "gw", NOW)["web_urls"]], ["Router"])
 
 
 if __name__ == "__main__":
