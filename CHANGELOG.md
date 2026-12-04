@@ -40,6 +40,7 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 - The last machine picked is remembered in the browser.
 
 ### Fixed
+- The agent no longer reports a socket-activated service (`ssh` on Debian 13 and Ubuntu) as inactive while its socket is listening; that raised a false `host_service_down` warning.
 - `dns_service_down` raised two false critical alerts: a single slow answer (1031 ms between samples of 0.3 ms) and the collector's own
   `Storage error: database is locked` while the hourly retention held the write lock. Latency now has to stay over the threshold in 3
   consecutive samples (about 90 s); a storage error of the collector no longer counts as a DNS outage (a probe timeout or SERVFAIL still

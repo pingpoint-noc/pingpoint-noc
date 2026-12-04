@@ -215,6 +215,11 @@ for svc in $SERVICES_TO_CHECK; do
             failed) status="failed" ;;
             *) status="inactive" ;;
         esac
+        # Socket activation (ssh on Debian 13 and Ubuntu): the service sleeps until someone connects, but its socket is listening,
+        # so the service is available and not down.
+        if [ "$status" = "inactive" ] && [ "$(systemctl is-active "$svc.socket" 2>/dev/null || true)" = "active" ]; then
+            status="active"
+        fi
     elif command -v service >/dev/null 2>&1; then
         if service "$svc" status >/dev/null 2>&1; then
             status="active"

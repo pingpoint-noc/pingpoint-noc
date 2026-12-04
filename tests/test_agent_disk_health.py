@@ -247,3 +247,23 @@ class BootstrapDiskHealthOptionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+FAKE_SYSTEMCTL = """#!/bin/sh
+# ssh sleeps (inactive) behind its listening socket, as on Debian 13; cron is really stopped
+case "$1 $2" in
+  "list-unit-files "*) exit 0 ;;
+  "is-active ssh") echo inactive; exit 3 ;;
+  "is-active ssh.socket") echo active; exit 0 ;;
+  *) echo inactive; exit 3 ;;
+esac
+"""
+
+
+class AgentSocketActivatedServiceTests(AgentDiskHealthTests):
+    def test_a_service_asleep_behind_its_listening_socket_is_not_reported_down(self):
+        (self.bindir / "systemctl").write_bytes(FAKE_SYSTEMCTL.encode("utf-8"))
+        (self.bindir / "systemctl").chmod(0o755)
+        services = {s["name"]: s["status"] for s in self.post()["services"]}
+        self.assertEqual(services["ssh"], "active")
+        self.assertEqual(services["cron"], "inactive")
