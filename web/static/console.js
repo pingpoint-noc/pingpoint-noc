@@ -853,7 +853,8 @@
       var open = el("a", "btn btn-secondary btn-small web-link-open web-link-terminal", isScreen ? "Console" : (target.kind === "ssh" ? ">_ SSH" : ">_ Terminal"));
       open.title = (isScreen ? "Open the screen of " : "Open a terminal on ") + (target.label || "this machine");
       bindConsoleLink(open, target);
-      var tab = el("a", "btn btn-secondary btn-small web-link-tab", "↗");
+      var tab = el("a", "btn btn-secondary btn-small web-link-tab");
+      tab.innerHTML = "<svg class='web-link-icon' viewBox='0 0 16 16' width='14' height='14' aria-hidden='true' focusable='false'><path d='M6 3.5h6.5V10M12.5 3.5 3.5 12.5' fill='none' stroke='currentColor' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>";
       tab.href = tabUrl(target);
       tab.target = "_blank";
       tab.rel = "noopener";

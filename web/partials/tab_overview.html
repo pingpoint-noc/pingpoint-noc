@@ -184,6 +184,24 @@
           <span id="kpi-host-logs-caption" class="kpi-caption">Security &amp; system feed</span>
         </div>
 
+        <!-- Ping: round-trip time and loss of a machine that is watched by ping (shown for hosts that have no other indicators) -->
+        <div class="kpi-card no-data" id="kpi-ping-rtt">
+          <span class="kpi-label">Round-trip time</span>
+          <div class="kpi-main">
+            <span id="kpi-ping-rtt-val" class="kpi-value text-cyan">--</span>
+            <span class="kpi-sub">Average of the last ping</span>
+          </div>
+          <span id="kpi-ping-rtt-caption" class="kpi-caption">--</span>
+        </div>
+        <div class="kpi-card no-data" id="kpi-ping-loss">
+          <span class="kpi-label">Packet loss</span>
+          <div class="kpi-main">
+            <span id="kpi-ping-loss-val" class="kpi-value text-emerald">--</span>
+            <span class="kpi-sub">Of the last ping</span>
+          </div>
+          <span id="kpi-ping-loss-caption" class="kpi-caption">--</span>
+        </div>
+
         <!-- DNS Only: Resolution Latency (hidden for routers/hosts) -->
         <div class="kpi-card hidden" id="kpi-dns-latency">
           <div class="kpi-header-row">

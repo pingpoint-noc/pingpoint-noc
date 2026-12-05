@@ -4041,10 +4041,15 @@ body.console-page { display: block; min-height: 100dvh; }
 /* One look for every split button (a link or a terminal, with its open-in-a-new-tab arrow): same height, a square arrow, the terminal
    told apart by the accent colour instead of a solid fill that outshouts the links beside it. */
 .web-link .web-link-open { padding-inline: 0.8rem; font-weight: 600; }
-.web-link .web-link-tab { min-width: 2rem; justify-content: center; padding-inline: 0; font-size: 1rem; line-height: 1; color: var(--text-dim); }
+.web-link .web-link-tab { min-width: 2rem; justify-content: center; padding-inline: 0; color: var(--text-dim); }
+.web-link-icon { display: block; flex: none; }  /* an SVG arrow sits in the middle of the button; the text glyph hung low and to one side */
 .web-link .web-link-tab:hover, .web-link .web-link-tab:focus-visible { color: var(--text-main); }
+/* Hovering either half lights the whole button (same border, same fill) instead of one half in a different colour */
+.web-link:hover a, .web-link:focus-within a { background: var(--bg-hover); border-color: var(--border-focus); color: var(--text-main); }
+.web-link:hover .web-link-tab { color: var(--text-main); }
+.web-link a:hover, .web-link a:focus-visible { position: relative; z-index: 1; }
 .web-link .web-link-terminal { background: var(--accent-soft); border-color: var(--accent-soft-border); color: var(--border-focus); font-family: var(--font-mono, ui-monospace, monospace); font-weight: 600; }
-.web-link .web-link-terminal:hover { background: var(--accent-soft); border-color: var(--border-focus); color: var(--text-main); }
+.web-link:hover .web-link-terminal, .web-link:focus-within .web-link-terminal { background: var(--accent-soft); }
 .web-link a:focus-visible { position: relative; z-index: 1; }
 @media (max-width: 700px) { .web-link a { min-height: 40px; } }
 

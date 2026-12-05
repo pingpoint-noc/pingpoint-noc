@@ -67,7 +67,7 @@ class OverviewFirstScreenTest(BrowserTestCase):
         self.assertLessEqual(b["scrollWidth"], b["clientWidth"])
         # every indicator of both strips sits on that row
         tops = page.evaluate(
-            "[...document.querySelectorAll('.kpi-ribbon .kpi-card:not(.hidden)')]"
+            "[...document.querySelectorAll('.kpi-ribbon .kpi-card:not(.hidden):not(.no-data)')]"
             ".map(el => Math.round(el.getBoundingClientRect().top + scrollY))"
         )
         self.assertGreaterEqual(len(tops), 6)
@@ -94,7 +94,7 @@ class OverviewFirstScreenTest(BrowserTestCase):
             width = page.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
             self.assertLessEqual(width[0], width[1], "horizontal overflow with target " + device_id)
             right = page.evaluate(
-                "Math.max(...[...document.querySelectorAll('.kpi-ribbon .kpi-card:not(.hidden)')]"
+                "Math.max(...[...document.querySelectorAll('.kpi-ribbon .kpi-card:not(.hidden):not(.no-data)')]"
                 ".map(el => el.getBoundingClientRect().right))"
             )
             self.assertLessEqual(right, width[1], "indicator outside the page with target " + device_id)

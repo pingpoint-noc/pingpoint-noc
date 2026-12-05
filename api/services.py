@@ -422,6 +422,7 @@ def get_device_detail(repo, device_id, now_ts, p95_range="1h"):
     hypervisor_row = repo.get_device_status(guest_row["hypervisor_id"]) if guest_row else None
     detail["web_urls"] = effective_web_urls(device, repo.get_device_settings(device_id).get("web_urls", ""), guest_row, hypervisor_row)
     detail["console"] = target_for_device(repo, device)  # what a terminal on this machine would open (None: none)
+    detail["ping"] = device_ping_summary(repo, device_id, now_ts)  # None: never pinged; the Overview shows it for a machine with little else
 
     raw_interfaces = repo.get_device_interfaces(device_id)
     latest_poll_utc = None
@@ -1125,6 +1126,21 @@ def icmp_rtt_p95(repo, device_id, now_ts):
     if len(values) < ICMP_P95_MIN_SAMPLES:
         return None
     return round(capacity.nearest_rank(values, 95), 2)
+
+
+def device_ping_summary(repo, device_id, now_ts):
+    """The newest ping sample of one device (loss, round-trip time, jitter, p95 of the day), or None when it was never pinged."""
+    values = {row["metric_name"]: row for row in repo.get_latest_metric_rows(device_id, ICMP_METRICS)}
+    loss_row = values.get("icmp_loss_pct")
+    if loss_row is None:
+        return None
+    summary = {"loss_pct": loss_row["value"], "rtt_avg_ms": None, "rtt_max_ms": None, "jitter_ms": None,
+               "age_seconds": now_ts - loss_row["ts_utc"], "rtt_p95_ms_24h": icmp_rtt_p95(repo, device_id, now_ts)}
+    for key, name in (("rtt_avg_ms", "icmp_rtt_avg_ms"), ("rtt_max_ms", "icmp_rtt_max_ms"), ("jitter_ms", "icmp_jitter_ms")):
+        row = values.get(name)
+        if row is not None and row["ts_utc"] == loss_row["ts_utc"]:
+            summary[key] = row["value"]
+    return summary
 
 
 def get_icmp_health_view(repo, now_ts, thresholds):

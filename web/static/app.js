@@ -684,7 +684,7 @@ function webLinksHtml(links) {
     html += "<span class='web-link'>" +
       "<a class='btn btn-secondary btn-small web-link-open' href='" + href + "' rel='noopener noreferrer'>" + label + "</a>" +
       "<a class='btn btn-secondary btn-small web-link-tab' href='" + href + "' target='_blank' rel='noopener noreferrer'" +
-      " title='Open " + label + " in a new tab' aria-label='Open " + label + " in a new tab'>&#8599;</a>" +
+      " title='Open " + label + " in a new tab' aria-label='Open " + label + " in a new tab'><svg class='web-link-icon' viewBox='0 0 16 16' width='14' height='14' aria-hidden='true' focusable='false'><path d='M6 3.5h6.5V10M12.5 3.5 3.5 12.5' fill='none' stroke='currentColor' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg></a>" +
       "</span>";
   }
   return html;
@@ -2332,6 +2332,34 @@ function targetDevice() {
   return null;
 }
 
+// Round-trip time and loss of the last ping, in the space a ping-only machine would leave empty.
+function renderPingCards(ping) {
+  STATE.ping = ping || null;
+  var rtt = document.getElementById("kpi-ping-rtt-val");
+  var rttCap = document.getElementById("kpi-ping-rtt-caption");
+  var loss = document.getElementById("kpi-ping-loss-val");
+  var lossCap = document.getElementById("kpi-ping-loss-caption");
+  if (!ping) {
+    return;
+  }
+  function ms(value) {
+    return value === null || value === undefined ? "--" : Number(value).toFixed(value < 10 ? 2 : 1) + " ms";
+  }
+  if (rtt) {
+    rtt.textContent = ms(ping.rtt_avg_ms);
+  }
+  if (rttCap) {
+    rttCap.textContent = "p95 (24 h): " + ms(ping.rtt_p95_ms_24h) + " · jitter: " + ms(ping.jitter_ms);
+  }
+  if (loss) {
+    loss.textContent = Number(ping.loss_pct).toFixed(ping.loss_pct % 1 === 0 ? 0 : 1) + " %";
+    loss.className = "kpi-value " + (ping.loss_pct >= 40 ? "text-rose" : (ping.loss_pct > 0 ? "text-amber" : "text-emerald"));
+  }
+  if (lossCap) {
+    lossCap.textContent = "Slowest ping: " + ms(ping.rtt_max_ms);
+  }
+}
+
 function applyQuietTarget() {
   var quietFlows = !STATE.isRouter && !STATE.allMachines && STATE.quietFlows === true;
   var quietLogs = !STATE.isRouter && !STATE.allMachines && STATE.quietLogs === true;
@@ -2356,6 +2384,9 @@ function applyQuietTarget() {
   }
   mark(sidePanel("overview-talkers-title"), quietFlows);  // the empty panels would only repeat the note
   mark(sidePanel("overview-syslog-title"), quietLogs);
+  var showPing = quietFlows && quietLogs && STATE.ping !== null && STATE.ping !== undefined;
+  mark(document.getElementById("kpi-ping-rtt"), !showPing);
+  mark(document.getElementById("kpi-ping-loss"), !showPing);
   var note = document.getElementById("overview-quiet-note");
   if (note) {
     note.classList.toggle("hidden", !(quietFlows && quietLogs));
@@ -2848,6 +2879,9 @@ async function loadOverviewAndDevice() {
       STATE.selectedIfIndex = null;
       STATE.selectedIfName = null;
     }
+
+    renderPingCards(detail.ping);
+    applyQuietTarget();
 
     // Update KPI Ribbon
     var kpiReachVal = document.getElementById("kpi-reach-val");

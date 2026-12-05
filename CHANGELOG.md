@@ -7,6 +7,7 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 ## [Unreleased]
 
 ### Changed
+- A machine watched only by ping shows its round-trip time and packet loss in the Overview ribbon instead of an empty gap. The link buttons light up as one piece on hover and their arrow is an icon centred in its button.
 - A machine that only answers ping (a switch, a host with no agent, syslog or flows) no longer shows traffic and log cards full of zeros: they are hidden and a note says why. A machine that normally sends that data keeps them, so a real quiet window still shows 0.
 - Terminals: room around the text (it no longer touches the left edge), A−/A+ and Ctrl + wheel change the text size (remembered), a click anywhere in the terminal focuses it, and the "Console controls" help opens only the first time ever; after that every console starts as the person last left it.
 - Web link and terminal buttons share one look (the terminal is accent-outlined instead of a solid blue block, a square arrow beside each); suggested links are named after what they open (Router, AdGuard, Pi-hole).

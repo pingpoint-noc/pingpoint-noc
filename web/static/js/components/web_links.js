@@ -21,7 +21,7 @@ function webLinksHtml(links) {
     html += "<span class='web-link'>" +
       "<a class='btn btn-secondary btn-small web-link-open' href='" + href + "' rel='noopener noreferrer'>" + label + "</a>" +
       "<a class='btn btn-secondary btn-small web-link-tab' href='" + href + "' target='_blank' rel='noopener noreferrer'" +
-      " title='Open " + label + " in a new tab' aria-label='Open " + label + " in a new tab'>&#8599;</a>" +
+      " title='Open " + label + " in a new tab' aria-label='Open " + label + " in a new tab'><svg class='web-link-icon' viewBox='0 0 16 16' width='14' height='14' aria-hidden='true' focusable='false'><path d='M6 3.5h6.5V10M12.5 3.5 3.5 12.5' fill='none' stroke='currentColor' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg></a>" +
       "</span>";
   }
   return html;
