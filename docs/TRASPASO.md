@@ -8,6 +8,10 @@ Di **«quiero seguir»** (o pega esto) en un chat nuevo dentro de este repo:
 
 > Quiero seguir con PingPoint NOC. Lee `AGENTS.md`, `docs/TRASPASO.md` (Estado del 24-11 y Pendiente) y `DESIGN.md` (secciones «Alertas: carril, franja y grupos», «Pulso de máquinas», «G21 as built», «Resúmenes por hora» y «Pendiente de diseño: tercer tema Console»). Comprueba con `git log origin/main..HEAD` qué hay sin subir (al cierre del 24-11 hay commits locales sin subir ni desplegar). No hagas push, etiquetas ni despliegues sin que te lo pida. Antes de dar algo por bueno corre la suite completa, y antes de desplegar mide contra la BD real (solo lectura) lo que toque consultas o vistas pesadas.
 
+## Estado (8-12-2026)
+
+Desplegado en el CT de referencia (`95c4ce7`, migración 9; SIN subir a GitHub). Causa de los fallos horarios del agente (`curl` 28 a las :00): la retención leía toda la base dentro de la transacción de escritura (`DELETE ... WHERE ts_utc < ?` sin índice en `device_metrics` e `interface_samples`). Ahora hay índices por `ts_utc` (migración 9, ~90 MB) y el borrado va por lotes de 20 000 filas con pausa (`_purge_older_than`). Además: los mensajes rutinarios de los recolectores pasan a DEBUG (eran el 56 % del syslog del propio NOC y acortaban el historial bajo el tope de 1 GB), `syslog_burst` ignora el `daemon-reload` y el aviso de fork de `unattended-upgrade`, y `host_memory_high` espera 5 min sobre el umbral (`DEFAULT_HOST_MEMORY_HOLD_SECONDS`; ARC de TrueNAS). **Volver atrás:** la base está en la migración 9; restaurar una copia previa. **Por medir:** que desaparezcan los `mininoc-telemetry.service: Failed` en las pasadas de retención y el historial real tras unos días.
+
 ## Estado (4-12-2026)
 
 Todo SUBIDO a GitHub (`origin/main` = `2f69df0`); el CT de referencia corre `dde9d63` (lo posterior es solo CI, Dockerfile y docs: no hace falta redesplegar). Suite completa en verde en Python 3.13 y 3.14.
