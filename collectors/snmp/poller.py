@@ -497,7 +497,9 @@ async def poll_device_once(
                 vendor=getattr(session, "last_vendor", "Generic"),
             )
         await collect_health(repo, session, device_id, ts_utc)
-        LOGGER.info(
+        # DEBUG: a good poll happens every few seconds per device and is already in collector_status. At INFO it made up
+        # half of the host's own syslog and, with the size cap, shortened the history the database keeps.
+        LOGGER.debug(
             "Polled %s (%s): sysUpTime=%s, interfaces=%d",
             device_id,
             router_ip,

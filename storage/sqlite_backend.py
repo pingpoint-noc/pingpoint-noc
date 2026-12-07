@@ -3680,6 +3680,25 @@ class SQLiteRepository(StorageRepository):
     )
     SIZE_CAP_STEP_SECONDS = 6 * 3600
     SIZE_CAP_KEEP_SECONDS = 86400
+    # Rows deleted per transaction, and the pause between two: one transaction over a day of samples held the write lock
+    # for seconds and the collectors' pushes timed out; in small ones they slip in between.
+    PURGE_BATCH_ROWS = 20000
+    PURGE_PAUSE_SECONDS = 0.05
+
+    def _purge_older_than(self, conn, table, column, cutoff):
+        """Delete the rows of `table` whose `column` is below `cutoff`, one batch per transaction. Returns how many went.
+
+        The batch is read through the time index (so it stops as soon as it has enough rows, without sorting); flows has no
+        index on its end time, so there each batch walks the table, which is empty unless flows are collected."""
+        deleted = 0
+        statement = "DELETE FROM %s WHERE id IN (SELECT id FROM %s WHERE %s < ? LIMIT ?);" % (table, table, column)
+        while True:
+            with write_transaction(conn):
+                count = conn.execute(statement, (cutoff, self.PURGE_BATCH_ROWS)).rowcount
+            deleted += count
+            if count < self.PURGE_BATCH_ROWS:
+                return deleted
+            time.sleep(self.PURGE_PAUSE_SECONDS)
 
     def run_retention(self, now_ts_utc, retention_days=15, max_db_bytes=0, syslog_max_rows_per_source=None):
         """Delete records older than retention_days, then enforce the size cap (0 = no cap).
@@ -3695,8 +3714,10 @@ class SQLiteRepository(StorageRepository):
         cutoff_utc = int(now_ts_utc - (retention_days * 86400))
         conn = self.open_write()
         try:
+            # The big tables first and in batches (see _purge_older_than); the interface cleanup below needs the samples gone.
+            for table, column in self.SIZE_CAP_TABLES:
+                self._purge_older_than(conn, table, column, float(cutoff_utc) if table == "flows" else cutoff_utc)
             with write_transaction(conn):
-                conn.execute("DELETE FROM interface_samples WHERE ts_utc < ?;", (cutoff_utc,))
                 conn.execute("DELETE FROM interface_state_changes WHERE ts_utc < ?;", (cutoff_utc,))
                 # An interface that stopped appearing (a recreated test-down gets a new ifIndex) is kept while samples
                 # still need its name for the charts; once they have expired the row goes too (decisiones-snmp, point 8).
@@ -3711,9 +3732,7 @@ class SQLiteRepository(StorageRepository):
                     """,
                     (cutoff_utc,),
                 )
-                conn.execute("DELETE FROM device_metrics WHERE ts_utc < ?;", (cutoff_utc,))
                 conn.execute("DELETE FROM device_metrics_hourly WHERE hour_utc < ?;", (cutoff_utc,))
-                conn.execute("DELETE FROM syslog_events WHERE ts_utc < ?;", (cutoff_utc,))
                 if syslog_max_rows_per_source > 0:
                     crowded = conn.execute(
                         "SELECT device_id FROM syslog_events GROUP BY device_id HAVING COUNT(*) > ?;",
@@ -3725,7 +3744,6 @@ class SQLiteRepository(StorageRepository):
                             "SELECT id FROM syslog_events WHERE device_id = ? ORDER BY ts_utc DESC, id DESC LIMIT ?);",
                             (flooder, flooder, syslog_max_rows_per_source),
                         )
-                conn.execute("DELETE FROM flows WHERE ts_end_utc < ?;", (float(cutoff_utc),))
                 conn.execute(
                     "DELETE FROM alerts WHERE status = 'resolved' AND resolved_utc < ?;",
                     (cutoff_utc,),
@@ -3881,10 +3899,10 @@ class SQLiteRepository(StorageRepository):
                     reason = "wal_pinned" if (wal_busy and logical_db_bytes <= cap) else "protected_24h_floor"
                     satisfied = False
                     break
+                for table, column in self.SIZE_CAP_TABLES:
+                    self._purge_older_than(conn, table, column, cut)
+                last_cut = int(cut)
                 with write_transaction(conn):
-                    for table, column in self.SIZE_CAP_TABLES:
-                        conn.execute("DELETE FROM %s WHERE %s < ?;" % (table, column), (cut,))
-                    last_cut = int(cut)
                     conn.execute(self.SETTINGS_DDL)
                     conn.execute(
                         """

@@ -164,6 +164,32 @@ class TestSyslogBurstAlert(unittest.TestCase):
         trouble += ['time="2026-11-21T14:00:00.000000000Z" level=info msg="Container failed to exit within 10s of signal 15 - using the force" container=%d' % i for i in range(30)]
         self.assertEqual(len(self.burst(lines + trouble)), 1)
 
+    def daily_upgrade(self, n):
+        """What the nightly `apt-daily-upgrade` writes on Ubuntu: one daemon-reload per package that restarts a unit, plus the
+        Python fork warning of unattended-upgrade (two lines each). About 15 lines per round, rounds in quick succession."""
+        return [
+            "Reloading requested from client PID %d ('systemctl') (unit apt-daily-upgrade.service)..." % (2000 + n),
+            "Reloading...",
+            "Reloading finished in %d ms." % (300 + n),
+            "/usr/bin/unattended-upgrade:567: DeprecationWarning: This process (pid=%d) is multi-threaded, use of fork() may lead to deadlocks in the child." % (1200 + n),
+            "  pid = os.fork()",
+        ]
+
+    def test_a_package_upgrade_round_is_not_a_burst(self):
+        """It filled 60+ lines in a minute on three guests every morning (the daemon-reload and the fork warning)."""
+        lines = []
+        for n in range(15):
+            lines.extend(self.daily_upgrade(n))
+        self.assertGreaterEqual(len(lines), 70)
+        self.assertEqual(self.burst(lines), [])
+
+    def test_a_failed_unit_still_counts_next_to_a_package_upgrade_round(self):
+        lines = []
+        for n in range(5):
+            lines.extend(self.daily_upgrade(n))
+        trouble = ["Failed to start svc%d.service - Some service." % i for i in range(60)]
+        self.assertEqual(len(self.burst(lines + trouble)), 1)
+
     def test_the_message_is_in_english(self):
         alerts = self.burst(["Failed password for invalid user admin from 203.0.113.%d port 4444 ssh2" % (i % 250) for i in range(80)])
         self.assertIn("usual", alerts[0]["message"])

@@ -497,7 +497,7 @@ def poll_dns_device_once(repo, device_id, dns_ip, config=None, now_ts=None):
         try:
             repo.record_device_metrics(device_id, now_ts, all_metrics)
             repo.record_collector_success("dns", device_id, now_ts)
-            LOGGER.info("Polled DNS metrics for %s: %d metrics recorded", device_id, len(all_metrics))
+            LOGGER.debug("Polled DNS metrics for %s: %d metrics recorded", device_id, len(all_metrics))
             return True
         except Exception as exc:
             repo.record_collector_error("dns", device_id, now_ts, "Storage error: " + str(exc))

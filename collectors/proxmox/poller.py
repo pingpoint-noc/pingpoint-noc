@@ -377,7 +377,8 @@ def correlate_guest_device(repo, hypervisor_id, ips, macs, guest_name, vmid=None
         if not matched_device.get("depends_on"):
             repo.set_depends_on(dev_id, hypervisor_id)
 
-        LOGGER.info(
+        # DEBUG: repeated for every guest on every cycle (see the SNMP poller).
+        LOGGER.debug(
             "Correlated Proxmox guest '%s' with monitored device %s (parent: %s)",
             guest_name,
             dev_id,
@@ -421,7 +422,7 @@ def main():
             results = poll_all_proxmox_devices(repo)
             for r in results:
                 if r.get("ok"):
-                    LOGGER.info(
+                    LOGGER.debug(
                         "Polled Proxmox %s: %d storages, %d guests",
                         r.get("device_id"),
                         r.get("storages_count", 0),

@@ -1025,7 +1025,12 @@ DEFAULT_SYSLOG_BURST_IGNORE = re.compile(
     r"|received task-delete event|stopping restart-manager|sbjoin)"
     # informational systemd lines that appear every time a unit is skipped or notifies from a child process
     r"|\bwas skipped because of an unmet condition check\b"
-    r"|got notification message from pid \d+, but reception only permitted for main pid",
+    r"|got notification message from pid \d+, but reception only permitted for main pid"
+    # a daemon-reload (every package upgrade that touches a unit writes three of these) and the Python fork warning that
+    # unattended-upgrade prints, with its second line: the nightly apt run fills a minute with them on every Ubuntu guest
+    r"|^reloading(?:\.\.\.$| finished in \d+ ms| requested from client pid \d+)"
+    r"|deprecationwarning: this process \(pid=\d+\) is multi-threaded, use of fork\(\)"
+    r"|^\s*pid = os\.fork\(\)$",
     re.IGNORECASE,
 )
 

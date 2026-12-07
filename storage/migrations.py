@@ -97,6 +97,14 @@ def _interface_last_up(conn):
     )
 
 
+def _retention_time_indexes(conn):
+    """Version 9: device_metrics and interface_samples by time alone. Their only index starts with the device, so the hourly
+    retention (``DELETE ... WHERE ts_utc < ?``) and the size cap (``MIN(ts_utc)``) read every row, about the whole 1 GB file,
+    inside the write transaction: the API could not take a sample for 15 s and the agents' 5 s push timed out every hour."""
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_dev_metrics_ts ON device_metrics(ts_utc);")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_if_samples_ts ON interface_samples(ts_utc);")
+
+
 # (version, description, function(conn)); versions are 1, 2, 3, ... without gaps.
 MIGRATIONS = [
     (1, "baseline schema", _baseline),
@@ -107,6 +115,7 @@ MIGRATIONS = [
     (6, "syslog index by time", _syslog_time_index),
     (7, "hourly summaries of device metrics", _metrics_hourly),
     (8, "interface last seen up", _interface_last_up),
+    (9, "time indexes for retention", _retention_time_indexes),
 ]
 
 
