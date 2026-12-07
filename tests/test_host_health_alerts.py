@@ -30,6 +30,7 @@ class HostHealthAlertsTestCase(unittest.TestCase):
         for patcher in (
             mock.patch.object(engine, "NOTIFIER", self.notifier),
             mock.patch.object(engine, "RESOLVE_CYCLES", 1),
+            mock.patch.object(engine, "DEFAULT_HOST_MEMORY_HOLD_SECONDS", 0),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -65,6 +66,19 @@ class HostHealthAlertsTestCase(unittest.TestCase):
         self.assertEqual(alerts[0]["severity"], "warning")
         self.assertIn("94.5", alerts[0]["message"])
         self.assertIn("90", alerts[0]["message"])
+
+    def test_a_short_memory_spike_does_not_alert_but_a_lasting_one_does(self):
+        with mock.patch.object(engine, "DEFAULT_HOST_MEMORY_HOLD_SECONDS", 300):
+            self.record(NOW, memory=92.0)
+            engine.evaluate_once(self.repo, NOW)
+            self.record(NOW + 90, memory=50.0)
+            engine.evaluate_once(self.repo, NOW + 90)
+            self.assertEqual(self.firing(), [])
+            self.record(NOW + 200, memory=92.0)
+            engine.evaluate_once(self.repo, NOW + 200)
+            self.record(NOW + 520, memory=92.0)
+            engine.evaluate_once(self.repo, NOW + 520)
+            self.assertEqual(len(self.firing("host_memory_high")), 1)
 
     def test_memory_resolves_when_it_goes_back_down(self):
         self.record(NOW, memory=95.0)

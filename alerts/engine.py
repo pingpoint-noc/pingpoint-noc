@@ -98,6 +98,8 @@ DEFAULT_DNS_BLOCKLIST_MIN_QUERIES = 100
 # RouterOS CHR of the lab sits at 83 % memory when healthy. CPU must stay high for a while: a peak is normal.
 DEFAULT_HOST_CPU_PCT = 90
 DEFAULT_HOST_CPU_HOLD_SECONDS = 300
+# Memory above the threshold must last this long: a NAS caches in RAM and brushes the limit for a minute or two (ZFS ARC).
+DEFAULT_HOST_MEMORY_HOLD_SECONDS = 300
 DEFAULT_HOST_MEMORY_PCT = 90
 DEFAULT_HOST_DISK_PCT = 90
 # A health sample older than this is not evidence of the present (stale_source reports the silent collector).
@@ -1781,10 +1783,11 @@ def evaluate_host_health_rules(
     memory_pct=DEFAULT_HOST_MEMORY_PCT,
     disk_pct=DEFAULT_HOST_DISK_PCT,
     rule_toggles=None,
+    memory_hold_seconds=None,
 ):
     """Evaluate host_cpu_high, host_memory_high and host_disk_high from the metrics of K76.
 
-    Memory and disk fire at once when the newest sample is above the threshold; CPU only when every sample of the last
+    Disk fires at once when the newest sample is above the threshold; memory and CPU only when every sample of the last
     cpu_hold_seconds is above it (same continuous-run logic as high_bandwidth). Samples older than
     HOST_METRIC_MAX_AGE_SECONDS count as no data, so the alert resolves instead of firing on a value nobody refreshes.
     """
@@ -1811,12 +1814,22 @@ def evaluate_host_health_rules(
     memory_high = (
         memory_row is not None and memory_row["value"] > memory_pct and enabled("rule_host_memory_high_enabled")
     )
+    memory_hold = DEFAULT_HOST_MEMORY_HOLD_SECONDS if memory_hold_seconds is None else memory_hold_seconds
+    memory_run_start = None
+    if memory_high:
+        # The newest samples form a run above the threshold; the hold counts from where that run began.
+        mem_series = repo.get_device_metrics_series(device_id, "memory_used_pct", now_ts - memory_hold - 120, now_ts)
+        idx = len(mem_series) - 1
+        while idx >= 0 and mem_series[idx]["value"] > memory_pct:
+            memory_run_start = mem_series[idx]["ts_utc"]
+            idx -= 1
     memory_msg = ""
     if memory_high:
         memory_msg = "Memory used %.1f %% exceeds the %.0f %% threshold" % (memory_row["value"], float(memory_pct))
     reconcile_alert(
         repo=repo, device_id=device_id, rule_id="host_memory_high", target="memory", severity="warning",
-        is_triggered=memory_high, now_ts=now_ts, hold_seconds=0, message=memory_msg,
+        is_triggered=memory_high, now_ts=now_ts, hold_seconds=memory_hold, message=memory_msg,
+        triggered_since_utc=memory_run_start,
     )
 
     # Disks: one alert per disk; a disk that is no longer reported resolves.
