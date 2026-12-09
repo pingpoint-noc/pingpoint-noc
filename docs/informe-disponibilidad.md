@@ -12,6 +12,11 @@ Amplía el resumen diario ([`resumen-diario.md`](resumen-diario.md)): mismo cál
 
 `GET /api/availability-report?days=30&format=json|csv` (solo lectura, sin token).
 
+El informe recorre hasta 15 días de muestras (5-8 s en una base de 1 GB), y el panel lo pide en cada refresco. Por eso el
+servidor guarda el resultado **5 minutos por valor de `days`** (`AVAILABILITY_CACHE_SECONDS` en `api/app.py`; JSON y CSV
+comparten la misma entrada). El informe se mueve por cortes enteros, no por segundos, así que no pierde exactitud;
+`generated_utc` dice de cuándo es. Reiniciar el servicio la vacía.
+
 | Campo | Significado |
 |---|---|
 | `days_requested`, `days_covered`, `capped` | Días pedidos, días efectivamente cubiertos tras retención/purga por tamaño, y si se recortó respecto a `days_requested` |

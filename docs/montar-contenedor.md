@@ -11,6 +11,18 @@ Debian 13, Python 3.13 y estos paquetes (`sudo apt install ...`): `git`, `python
 `snmp` (trae `snmpwalk`, solo para comprobar) y `sqlite3` (opcional, para mirar la BD). Tu usuario sin privilegios
 (`admin` en el entorno de referencia) debe poder usar `sudo` para instalar los servicios.
 
+**Tamaño del contenedor.** Con la retención por defecto (15 días) la base llega a ~1 GB. SQLite lee de la caché de páginas del
+sistema, así que conviene que quepa en la RAM libre: **2 GB de RAM** es lo mínimo razonable para una base de ese tamaño
+(si la caché no cabe, cada consulta larga vuelve a leer del disco y sube la presión de E/S), y un disco de **16 GB** deja
+sitio para la base, la copia diaria y los flujos. Una pestaña del panel abierta es una carga continua (consulta unos 20
+endpoints cada 15 s): los informes largos (disponibilidad, capacidad) se guardan unos minutos en memoria para que no
+dominen el disco. Si ves `iowait` alto o el swap lleno, mira «Problemas típicos» más abajo.
+
+**Copia diaria de la base.** `sqlite3 .backup` (o `Connection.backup`) escribe una copia completa y sin comprimir antes
+de que `gzip` la reduzca: durante unos minutos necesitas **otra base de espacio libre**. Conserva pocas copias locales
+(3 días es suficiente si además las copias van a otro sitio): cada una pesa ~300 MB comprimida y entran en la previsión
+de disco como un salto puntual.
+
 ## 1. Comprobar que el colector ya recibe (rsyslog y nfcapd)
 
 El PingPoint NOC **no recibe** syslog ni flujos por sí mismo: lee lo que escriben `rsyslog` y `nfcapd`. Comprueba:
@@ -168,4 +180,5 @@ PingPoint NOC solo limita lo suyo: la base de datos (`MININOC_MAX_DB_MB`, `MININ
 | `internal_host` vacío en casi todo, o la WAN como host | `MININOC_INTERNAL_NETS` / `MININOC_ROUTER_OWN_IPS` no coinciden con tu red | Ajusta `mini-noc.env` y reinicia el IPFIX |
 | `database is locked` suelto en el log | Otro escritor tuvo la BD más de 5 s; el ciclo se salta | Normal si es raro; si es continuo, mira descriptores (`/proc/<pid>/fd`) y `df -h` |
 | `MIB file ... not found` o `unable to open database file` en el SNMP | Descriptores agotados (ya corregido) o permisos de `data/` | Cuenta `/proc/<pid>/fd`; `ls -l data/` debe ser de tu usuario |
+| `iowait` alto, swap casi lleno y la alerta `host_cpu_high` del propio NOC con una sola pestaña abierta | Una consulta pesada repetida a cada refresco (el informe de disponibilidad hacía un escaneo completo de 5-8 s por llamada hasta la corrección del 9-12-2026) o una base que no cabe en la RAM | Actualiza; mide con `cat /proc/pressure/io` y `/proc/<pid>/task/*/io` (lectura por hilo del `api`); si la base es mayor que la RAM libre, sube la RAM o baja `MININOC_RETENTION_DAYS`/`MININOC_MAX_DB_MB` |
 | `read-only file system` en un servicio | `ProtectSystem=strict`: solo se puede escribir en `data/` | No escribas fuera de `data/` desde un servicio |
