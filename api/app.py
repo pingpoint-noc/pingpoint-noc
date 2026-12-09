@@ -517,6 +517,10 @@ def settings_view(repo):
 
 CAPACITY_SOURCES_MAX_AGE_SECONDS = 60
 
+# The availability report scans up to 15 days of samples (5-8 s on a 1 GB database) and moves by whole outages, not by seconds.
+# The dashboard asks for it on every refresh, so a few minutes of memory spares the disk ~15 GB an hour per open tab.
+AVAILABILITY_CACHE_SECONDS = 300
+
 
 def create_app(db_path, clock=utc_now, console_connector=None):
     """Build the app. `clock` returns the current UTC epoch seconds (replaced in tests)."""
@@ -1401,6 +1405,8 @@ def create_app(db_path, clock=utc_now, console_connector=None):
             headers={"Content-Disposition": 'attachment; filename="%s"' % filename},
         )
 
+    availability_cache = {}
+
     @app.get("/api/availability-report")
     def availability_report(days: int = 30, format: str = "json"):
         """Availability, MTTR and MTBF per device over up to `days` days (capped at the retention)."""
@@ -1410,10 +1416,17 @@ def create_app(db_path, clock=utc_now, console_connector=None):
             retention_days = int(os.environ.get("MININOC_RETENTION_DAYS", "15"))
         except ValueError:
             retention_days = 15
-        try:
-            report = availability.get_availability_report(repo, clock(), days=days, retention_days=retention_days)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc))
+        hit = availability_cache.get(days)
+        if hit is not None and time.monotonic() - hit[0] < AVAILABILITY_CACHE_SECONDS:
+            report = hit[1]
+        else:
+            try:
+                report = availability.get_availability_report(repo, clock(), days=days, retention_days=retention_days)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
+            if len(availability_cache) >= 8:  # `days` comes from the URL: bound what a client can make the process keep
+                availability_cache.clear()
+            availability_cache[days] = (time.monotonic(), report)
         if format == "csv":
             return Response(
                 content=availability.report_to_csv(report),

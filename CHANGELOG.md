@@ -7,6 +7,7 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 ## [Unreleased]
 
 ### Fixed
+- `/api/availability-report` is kept in memory for 5 minutes (per `days` value). The Health view asks for it on every refresh and each answer scanned up to 15 days of samples (5-8 s on a 1 GB database), which with one open tab read about 15 GB of disk an hour and kept the container's I/O pressure above 20 %. The report moves by whole outages, so five minutes of memory costs no accuracy; its `generated_utc` shows the age.
 - Retention no longer makes the collectors time out every hour. `device_metrics` and `interface_samples` had no index by time, so the hourly purge and the size cap read the whole database inside the write transaction (up to 15 s without a sample). Migration 9 adds the two indexes and old rows now go in batches of 20 000, one transaction each, with a short pause between them.
 - `syslog_burst` ignores a package upgrade's `daemon-reload` and the Python fork warning of `unattended-upgrade`, which filled a minute on every Ubuntu guest each morning.
 

@@ -3,6 +3,7 @@
 import csv
 import io
 import unittest
+from unittest import mock
 
 from fastapi.testclient import TestClient
 
@@ -163,6 +164,43 @@ class ReportApiTest(DigestBase):
         self.assertEqual(as_csv.status_code, 200)
         self.assertIn("text/csv", as_csv.headers["content-type"])
         self.assertIn("attachment", as_csv.headers["content-disposition"])
+
+    def test_a_repeated_request_is_served_from_memory_for_a_few_minutes(self):
+        self.add_router()
+        self.samples("router", range(NOW - DAY, NOW, 15))
+        client = self.client()
+        real = availability.get_availability_report
+        calls = []
+
+        def counting(*args, **kwargs):
+            calls.append(kwargs.get("days"))
+            return real(*args, **kwargs)
+
+        with mock.patch.object(availability, "get_availability_report", counting):
+            first = client.get("/api/availability-report?days=1").json()
+            again = client.get("/api/availability-report?days=1").json()
+            as_csv = client.get("/api/availability-report?days=1&format=csv")
+            other = client.get("/api/availability-report?days=2")
+        self.assertEqual(first, again)
+        self.assertEqual(as_csv.status_code, 200)
+        self.assertEqual(other.status_code, 200)
+        self.assertEqual(calls, [1, 2])  # the second and third asks (JSON and CSV) did not touch the database
+
+    def test_the_memory_expires(self):
+        self.add_router()
+        self.samples("router", range(NOW - DAY, NOW, 15))
+        client = self.client()
+        real = availability.get_availability_report
+        calls = []
+
+        def counting(*args, **kwargs):
+            calls.append(1)
+            return real(*args, **kwargs)
+
+        with mock.patch.object(availability, "get_availability_report", counting), mock.patch("api.app.AVAILABILITY_CACHE_SECONDS", 0):
+            client.get("/api/availability-report?days=1")
+            client.get("/api/availability-report?days=1")
+        self.assertEqual(len(calls), 2)
 
     def test_endpoint_rejects_bad_input(self):
         client = self.client()
