@@ -194,7 +194,7 @@ function switchTab(targetTabId) {
       loadBandwidth();
     }
     if (targetTabId === "tab-timeline" && STATE.cacheTlPoints.length > 0) {
-      renderInteractiveRateChart("tl-canvas", "tl-chart-tooltip", STATE.cacheTlPoints, STATE.cacheTlLogs, {});
+      renderInteractiveRateChart("tl-canvas", "tl-chart-tooltip", STATE.cacheTlPoints, STATE.cacheTlLogs, STATE.tlChartOptions || {});
     }
   }, 40);
 }
@@ -569,6 +569,22 @@ function initDashboard() {
       loadTimeline();
     });
   }
+  [["tl-earlier-btn", -1], ["tl-later-btn", 1]].forEach(function (pair) {
+    var step = document.getElementById(pair[0]);
+    if (step) step.addEventListener("click", function () { stepTimeline(pair[1]); });
+  });
+  var tlList = document.getElementById("tl-logs-list");
+  if (tlList) {
+    var openEvent = function (e) {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      var row = e.target.closest("li[data-ts]");
+      if (!row) return;
+      e.preventDefault();
+      centreTimelineAt(Number(row.getAttribute("data-ts")));
+    };
+    tlList.addEventListener("click", openEvent);
+    tlList.addEventListener("keydown", openEvent);
+  }
   var tlResetBtn = document.getElementById("tl-reset-now-btn");
   if (tlResetBtn) {
     tlResetBtn.addEventListener("click", function () {
@@ -632,7 +648,7 @@ function initDashboard() {
       renderInteractiveRateChart("host-telemetry-canvas", "host-chart-tooltip", STATE.cacheHostPoints, [], STATE.hostChartOptions || {});
     }
     if (STATE.cacheTlPoints.length > 0) {
-      renderInteractiveRateChart("tl-canvas", "tl-chart-tooltip", STATE.cacheTlPoints, STATE.cacheTlLogs, {});
+      renderInteractiveRateChart("tl-canvas", "tl-chart-tooltip", STATE.cacheTlPoints, STATE.cacheTlLogs, STATE.tlChartOptions || {});
     }
   });
 

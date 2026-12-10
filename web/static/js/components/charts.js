@@ -198,7 +198,7 @@ function renderInteractiveRateChart(canvasId, tooltipId, points, logMarkers, opt
       borderWidth: 2,
     });
   }
-  if (STATE.showPeaks) {
+  if (STATE.showPeaks && !(options && options.peaks === false)) {
     datasets.push({
       label: "Peak TX",
       data: txMaxData,
@@ -319,6 +319,26 @@ function renderInteractiveRateChart(canvasId, tooltipId, points, logMarkers, opt
     }
   }
 
+  // Where an instant falls on the x axis: between the two samples around it, so a marker lines up with the lines even when
+  // the samples are not evenly spaced
+  var xOfTs = function (axis, ts) {
+    var j = 0;
+    while (j < points.length - 2 && points[j + 1].ts_utc < ts) j += 1;
+    var next = Math.min(j + 1, points.length - 1);
+    var span = points[next].ts_utc - points[j].ts_utc;
+    var from = axis.getPixelForValue(j);
+    return span > 0 ? from + ((ts - points[j].ts_utc) / span) * (axis.getPixelForValue(next) - from) : from;
+  };
+
+  // The log events nearer to sample i than to its neighbours (each event belongs to one sample): shown in its tooltip
+  var eventsOfSample = function (i) {
+    var lo = i > 0 ? (points[i - 1].ts_utc + points[i].ts_utc) / 2 : -Infinity;
+    var hi = i < points.length - 1 ? (points[i].ts_utc + points[i + 1].ts_utc) / 2 : Infinity;
+    return (logMarkers || []).filter(function (e) { return e.ts_utc >= lo && e.ts_utc < hi && e.ts_utc >= minTs && e.ts_utc <= maxTs; });
+  };
+
+  // Events closer than MARKER_GAP pixels share one line, with their number on top, so a burst does not paint the chart red
+  var MARKER_GAP = 14;
   var incidentMarkersPlugin = {
     id: "incidentMarkers",
     afterDraw: function (chart) {
@@ -328,25 +348,40 @@ function renderInteractiveRateChart(canvasId, tooltipId, points, logMarkers, opt
       var cCtx = chart.ctx;
       var xAxis = chart.scales.x;
       var yAxis = chart.scales.y;
-      cCtx.save();
-      cCtx.strokeStyle = "#ef4444";
-      cCtx.fillStyle = "#ef4444";
-      cCtx.lineWidth = 1.5;
-      var m = 0;
-      for (m = 0; m < logMarkers.length; m += 1) {
-        var evTs = logMarkers[m].ts_utc;
-        if (evTs >= minTs && evTs <= maxTs) {
-          var ratio = (evTs - minTs) / (maxTs - minTs);
-          var mx = xAxis.left + ratio * (xAxis.right - xAxis.left);
-          cCtx.beginPath();
-          cCtx.moveTo(mx, yAxis.top);
-          cCtx.lineTo(mx, yAxis.bottom);
-          cCtx.stroke();
-          cCtx.beginPath();
-          cCtx.arc(mx, yAxis.top + 3, 3, 0, Math.PI * 2);
-          cCtx.fill();
+      var xs = logMarkers.filter(function (e) { return e.ts_utc >= minTs && e.ts_utc <= maxTs; })
+        .map(function (e) { return xOfTs(xAxis, e.ts_utc); })
+        .sort(function (p, q) { return p - q; });
+      var groups = [];
+      xs.forEach(function (x) {
+        var last = groups[groups.length - 1];
+        if (last && x - last.from < MARKER_GAP) {
+          last.sum += x;
+          last.count += 1;
+        } else {
+          groups.push({ from: x, sum: x, count: 1 });
         }
-      }
+      });
+      cCtx.save();
+      cCtx.lineWidth = 1;
+      cCtx.textAlign = "center";
+      cCtx.textBaseline = "middle";
+      cCtx.font = "700 9px " + getComputedStyle(document.body).fontFamily;
+      groups.forEach(function (g) {
+        var mx = g.sum / g.count;
+        cCtx.strokeStyle = "rgba(239, 68, 68, 0.5)";
+        cCtx.beginPath();
+        cCtx.moveTo(mx, yAxis.top);
+        cCtx.lineTo(mx, yAxis.bottom);
+        cCtx.stroke();
+        cCtx.fillStyle = "#ef4444";
+        cCtx.beginPath();
+        cCtx.arc(mx, yAxis.top + 6, g.count > 1 ? 6.5 : 3, 0, Math.PI * 2);
+        cCtx.fill();
+        if (g.count > 1) {
+          cCtx.fillStyle = "#ffffff";
+          cCtx.fillText(g.count > 99 ? "99+" : String(g.count), mx, yAxis.top + 6.5);
+        }
+      });
       cCtx.restore();
     },
   };
@@ -366,7 +401,7 @@ function renderInteractiveRateChart(canvasId, tooltipId, points, logMarkers, opt
       var oCtx = chart.ctx;
       var oX = chart.scales.x;
       var oY = chart.scales.y;
-      var ox = oX.left + ((originTs - minTs) / (maxTs - minTs)) * (oX.right - oX.left);
+      var ox = xOfTs(oX, originTs);
       var warn = themeColor("--color-warn");
       oCtx.save();
       oCtx.strokeStyle = warn;
@@ -421,6 +456,17 @@ function renderInteractiveRateChart(canvasId, tooltipId, points, logMarkers, opt
             bodyFont: { size: 13, lineHeight: 1.3 },
             bodySpacing: 5,
             callbacks: {
+              // The messages the red markers stand for: those nearest to the hovered sample
+              footer: function (items) {
+                if (!items.length) return "";
+                var events = eventsOfSample(items[0].dataIndex);
+                var lines = events.slice(0, 4).map(function (e) {
+                  var text = "(" + e.severity + ") " + e.message;
+                  return text.length > 70 ? text.slice(0, 69) + "…" : text;
+                });
+                if (events.length > 4) lines.push("+" + (events.length - 4) + " more");
+                return lines;
+              },
               // Solid swatch in the line's own colour (peaks are the same hue, dimmer): the default painted the area
               // fill, so every box looked white or grey and Peak TX could not be told from Peak RX.
               labelColor: function (context) {

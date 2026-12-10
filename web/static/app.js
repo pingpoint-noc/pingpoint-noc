@@ -1146,7 +1146,7 @@ function renderInteractiveRateChart(canvasId, tooltipId, points, logMarkers, opt
       borderWidth: 2,
     });
   }
-  if (STATE.showPeaks) {
+  if (STATE.showPeaks && !(options && options.peaks === false)) {
     datasets.push({
       label: "Peak TX",
       data: txMaxData,
@@ -1267,6 +1267,26 @@ function renderInteractiveRateChart(canvasId, tooltipId, points, logMarkers, opt
     }
   }
 
+  // Where an instant falls on the x axis: between the two samples around it, so a marker lines up with the lines even when
+  // the samples are not evenly spaced
+  var xOfTs = function (axis, ts) {
+    var j = 0;
+    while (j < points.length - 2 && points[j + 1].ts_utc < ts) j += 1;
+    var next = Math.min(j + 1, points.length - 1);
+    var span = points[next].ts_utc - points[j].ts_utc;
+    var from = axis.getPixelForValue(j);
+    return span > 0 ? from + ((ts - points[j].ts_utc) / span) * (axis.getPixelForValue(next) - from) : from;
+  };
+
+  // The log events nearer to sample i than to its neighbours (each event belongs to one sample): shown in its tooltip
+  var eventsOfSample = function (i) {
+    var lo = i > 0 ? (points[i - 1].ts_utc + points[i].ts_utc) / 2 : -Infinity;
+    var hi = i < points.length - 1 ? (points[i].ts_utc + points[i + 1].ts_utc) / 2 : Infinity;
+    return (logMarkers || []).filter(function (e) { return e.ts_utc >= lo && e.ts_utc < hi && e.ts_utc >= minTs && e.ts_utc <= maxTs; });
+  };
+
+  // Events closer than MARKER_GAP pixels share one line, with their number on top, so a burst does not paint the chart red
+  var MARKER_GAP = 14;
   var incidentMarkersPlugin = {
     id: "incidentMarkers",
     afterDraw: function (chart) {
@@ -1276,25 +1296,40 @@ function renderInteractiveRateChart(canvasId, tooltipId, points, logMarkers, opt
       var cCtx = chart.ctx;
       var xAxis = chart.scales.x;
       var yAxis = chart.scales.y;
-      cCtx.save();
-      cCtx.strokeStyle = "#ef4444";
-      cCtx.fillStyle = "#ef4444";
-      cCtx.lineWidth = 1.5;
-      var m = 0;
-      for (m = 0; m < logMarkers.length; m += 1) {
-        var evTs = logMarkers[m].ts_utc;
-        if (evTs >= minTs && evTs <= maxTs) {
-          var ratio = (evTs - minTs) / (maxTs - minTs);
-          var mx = xAxis.left + ratio * (xAxis.right - xAxis.left);
-          cCtx.beginPath();
-          cCtx.moveTo(mx, yAxis.top);
-          cCtx.lineTo(mx, yAxis.bottom);
-          cCtx.stroke();
-          cCtx.beginPath();
-          cCtx.arc(mx, yAxis.top + 3, 3, 0, Math.PI * 2);
-          cCtx.fill();
+      var xs = logMarkers.filter(function (e) { return e.ts_utc >= minTs && e.ts_utc <= maxTs; })
+        .map(function (e) { return xOfTs(xAxis, e.ts_utc); })
+        .sort(function (p, q) { return p - q; });
+      var groups = [];
+      xs.forEach(function (x) {
+        var last = groups[groups.length - 1];
+        if (last && x - last.from < MARKER_GAP) {
+          last.sum += x;
+          last.count += 1;
+        } else {
+          groups.push({ from: x, sum: x, count: 1 });
         }
-      }
+      });
+      cCtx.save();
+      cCtx.lineWidth = 1;
+      cCtx.textAlign = "center";
+      cCtx.textBaseline = "middle";
+      cCtx.font = "700 9px " + getComputedStyle(document.body).fontFamily;
+      groups.forEach(function (g) {
+        var mx = g.sum / g.count;
+        cCtx.strokeStyle = "rgba(239, 68, 68, 0.5)";
+        cCtx.beginPath();
+        cCtx.moveTo(mx, yAxis.top);
+        cCtx.lineTo(mx, yAxis.bottom);
+        cCtx.stroke();
+        cCtx.fillStyle = "#ef4444";
+        cCtx.beginPath();
+        cCtx.arc(mx, yAxis.top + 6, g.count > 1 ? 6.5 : 3, 0, Math.PI * 2);
+        cCtx.fill();
+        if (g.count > 1) {
+          cCtx.fillStyle = "#ffffff";
+          cCtx.fillText(g.count > 99 ? "99+" : String(g.count), mx, yAxis.top + 6.5);
+        }
+      });
       cCtx.restore();
     },
   };
@@ -1314,7 +1349,7 @@ function renderInteractiveRateChart(canvasId, tooltipId, points, logMarkers, opt
       var oCtx = chart.ctx;
       var oX = chart.scales.x;
       var oY = chart.scales.y;
-      var ox = oX.left + ((originTs - minTs) / (maxTs - minTs)) * (oX.right - oX.left);
+      var ox = xOfTs(oX, originTs);
       var warn = themeColor("--color-warn");
       oCtx.save();
       oCtx.strokeStyle = warn;
@@ -1369,6 +1404,17 @@ function renderInteractiveRateChart(canvasId, tooltipId, points, logMarkers, opt
             bodyFont: { size: 13, lineHeight: 1.3 },
             bodySpacing: 5,
             callbacks: {
+              // The messages the red markers stand for: those nearest to the hovered sample
+              footer: function (items) {
+                if (!items.length) return "";
+                var events = eventsOfSample(items[0].dataIndex);
+                var lines = events.slice(0, 4).map(function (e) {
+                  var text = "(" + e.severity + ") " + e.message;
+                  return text.length > 70 ? text.slice(0, 69) + "…" : text;
+                });
+                if (events.length > 4) lines.push("+" + (events.length - 4) + " more");
+                return lines;
+              },
               // Solid swatch in the line's own colour (peaks are the same hue, dimmer): the default painted the area
               // fill, so every box looked white or grey and Peak TX could not be told from Peak RX.
               labelColor: function (context) {
@@ -3749,13 +3795,39 @@ async function loadTopology() {
   }
 }
 
-// How many host cards fit in one row of the panel (a phone gets two, a wide screen up to eight)
+// How many host cards go in one row: what pickTopologyPerRow chose for the panel, or by its width before there is a choice
 function topologyHostsPerRow() {
+  if (TOPOLOGY_STATE.perRow) return TOPOLOGY_STATE.perRow;
   var viewport = document.getElementById("topology-viewport");
   var w = (viewport && viewport.clientWidth) || window.innerWidth || 1200;
-  // From a laptop up everything goes in one row (the map is fitted to the panel anyway); a phone gets two
   if (w >= 900) return 8;
   return Math.max(2, Math.min(8, Math.floor((w - 100) / 198)));
+}
+
+// The number of cards per row (2 to 8) for the panel as it is now, width and height both: the longest row that still draws
+// the whole map readably, and when none does, the one that draws it largest. A phone stays at two.
+var TOPOLOGY_READABLE_SCALE = 0.8;
+
+function pickTopologyPerRow(nodes, links) {
+  var viewport = document.getElementById("topology-viewport");
+  TOPOLOGY_STATE.perRow = 0;
+  if (!viewport || !viewport.clientWidth || viewport.clientWidth < 500) return;
+  var scales = [];
+  var bestScale = 0;
+  var n = 0;
+  for (n = 2; n <= 8; n += 1) {
+    TOPOLOGY_STATE.perRow = n;
+    var layout = computeTopologyLayout(nodes, links);
+    var xs = Object.keys(layout.positions).map(function (id) { return layout.positions[id]; });
+    if (!xs.length) break;
+    var width = Math.max.apply(null, xs.map(function (c) { return c.x + c.width; })) - Math.min.apply(null, xs.map(function (c) { return c.x; })) + 64;
+    var height = Math.max.apply(null, xs.map(function (c) { return c.y + c.height; })) - Math.min.apply(null, xs.map(function (c) { return c.y; })) + 64;
+    var scale = Math.min(1.2, (viewport.clientWidth - 48) / width, (viewport.clientHeight - 48) / height);
+    scales.push({ n: n, scale: scale });
+    bestScale = Math.max(bestScale, scale);
+  }
+  var enough = Math.min(bestScale, TOPOLOGY_READABLE_SCALE) - 0.001;
+  TOPOLOGY_STATE.perRow = scales.reduce(function (chosen, c) { return c.scale >= enough ? c.n : chosen; }, 0);
 }
 
 // ---- The same machines as a list ------------------------------------------------------------------------------------------
@@ -4031,47 +4103,134 @@ function computeTopologyLayout(nodes, links) {
     };
   }
 
-  // 3. Position Hosts / Hypervisors (wrapped in rows; each row is centred under the subnets)
+  // 3. Hosts and hypervisors. What a machine sits behind ("Behind", or the host it is hosted on) decides its row: it goes
+  // below that machine, so a dependency arrow always points down. Hypervisors are a band of their own at the bottom (with room
+  // for the caption of their box), so the box drawn around one never cuts through the card of a host that shared its row.
   var totalHostW = hostRowW;
   var hostStartX = 60;
-  // The other hosts come first; the hypervisors are a band of their own below them (with room for the caption of their box), so
-  // the box drawn around a hypervisor and its machines never cuts through the card of a host that shared its row.
+  var STEP_X = CARD_HOST_W + GAP_X;
+  var BAND_GAP = 24;  // extra room between rows where one hangs from the other: the arrow needs it
+  var HV_BAND_GAP = 48;
+  // The link to a hypervisor runs straight down: the cards above it leave that column free, half on each side, otherwise the
+  // line goes behind a card and looks as if it belonged to it.
+  var CENTER_GAP = 56;
+  var hostById = {};
+  layers.hosts.forEach(function (h) { hostById[h.id] = h; });
+  var upstreamOf = function (h) {
+    var up = h.depends_on || h.parent_id;
+    return up && up !== h.id && hostById[up] ? up : null;
+  };
+  var depthOf = function (h) {
+    var seen = {};
+    var cur = h;
+    var depth = 0;
+    while (upstreamOf(cur) && !seen[cur.id]) {
+      seen[cur.id] = true;
+      cur = hostById[upstreamOf(cur)];
+      depth += 1;
+    }
+    return depth;
+  };
   var plainHosts = layers.hosts.filter(function (x) { return x.type !== "hypervisor"; });
   var hypervisorCards = layers.hosts.filter(function (x) { return x.type === "hypervisor"; });
-  var plainRows = Math.ceil(plainHosts.length / perRow);
-  var hypervisorRows = Math.ceil(hypervisorCards.length / perRow);
-  var HV_BAND_GAP = plainHosts.length > 0 && hypervisorCards.length > 0 ? 48 : 0;
-  // The link from the subnet to a hypervisor runs straight down the middle: the hosts above it leave that column free (half on
-  // each side), otherwise the line goes behind a card and looks as if it belonged to it.
-  var CENTER_GAP = 56;
-  var middleX = hostStartX + (hostRowW - rowStagger) / 2;
-  var placeHostBlock = function (list, firstRow, extraY, clearMiddle) {
-    var k = 0;
-    for (k = 0; k < list.length; k += 1) {
-      var h = list[k];
-      var hRow = Math.floor(k / perRow);
-      var hCol = k % perRow;
-      var inThisRow = Math.min(perRow, list.length - hRow * perRow);
-      var thisRowW = inThisRow * (CARD_HOST_W + GAP_X) - GAP_X;
-      var hx = hostStartX + Math.max(0, (hostRowW - rowStagger - thisRowW) / 2) + (hRow % 2 === 1 ? rowStagger : 0) + hCol * (CARD_HOST_W + GAP_X);
-      if (clearMiddle && inThisRow >= 2) {
-        var onLeft = Math.ceil(inThisRow / 2);
-        hx = hCol < onLeft
-          ? middleX - CENTER_GAP / 2 - (onLeft - hCol) * CARD_HOST_W - (onLeft - hCol - 1) * GAP_X
-          : middleX + CENTER_GAP / 2 + (hCol - onLeft) * (CARD_HOST_W + GAP_X);
-      }
-      positions[h.id] = {
-        x: hx,
-        y: Y_HOST + (firstRow + hRow) * ROW_STEP + extraY,
-        width: CARD_HOST_W,
-        height: CARD_HOST_H,
-        node: h
-      };
-    }
+  var bands = [];
+  plainHosts.forEach(function (h) {
+    var d = depthOf(h);
+    (bands[d] = bands[d] || []).push(h);
+  });
+  bands = bands.filter(Boolean);
+
+  var topHosts = bands.length ? bands[0] : [];
+  var topRows = Math.ceil(topHosts.length / perRow);
+  var topRowW = Math.max(0, Math.min(perRow, topHosts.length) * STEP_X - GAP_X) + (topRows > 1 ? rowStagger : 0);
+  if (!topHosts.length) topRowW = hostRowW;
+  var middleX = hostStartX + (topRowW - (topRows > 1 ? rowStagger : 0)) / 2;
+  var looseHypervisor = hypervisorCards.some(function (h) { return !upstreamOf(h); });
+  var centreOf = function (id) { return positions[id] ? positions[id].x + positions[id].width / 2 : middleX; };
+  var put = function (h, x, y) {
+    positions[h.id] = { x: x, y: y, width: CARD_HOST_W, height: CARD_HOST_H, node: h };
   };
-  placeHostBlock(plainHosts, 0, 0, hypervisorCards.length > 0);
-  placeHostBlock(hypervisorCards, plainRows, HV_BAND_GAP);
-  var guestY = Y_GUEST + (plainRows + hypervisorRows - 1) * ROW_STEP + HV_BAND_GAP;
+
+  var nextRowY = Y_HOST;
+  // First band: centred rows under the subnets
+  var k = 0;
+  for (k = 0; k < topHosts.length; k += 1) {
+    var hRow = Math.floor(k / perRow);
+    var hCol = k % perRow;
+    var inThisRow = Math.min(perRow, topHosts.length - hRow * perRow);
+    var thisRowW = inThisRow * STEP_X - GAP_X;
+    var hx = hostStartX + Math.max(0, (topRowW - (topRows > 1 ? rowStagger : 0) - thisRowW) / 2) + (hRow % 2 === 1 ? rowStagger : 0) + hCol * STEP_X;
+    if (looseHypervisor && inThisRow >= 2) {
+      var onLeft = Math.ceil(inThisRow / 2);
+      hx = hCol < onLeft
+        ? middleX - CENTER_GAP / 2 - (onLeft - hCol) * CARD_HOST_W - (onLeft - hCol - 1) * GAP_X
+        : middleX + CENTER_GAP / 2 + (hCol - onLeft) * STEP_X;
+    }
+    put(topHosts[k], hx, nextRowY + hRow * ROW_STEP);
+  }
+  nextRowY += topRows * ROW_STEP;
+
+  // The column the line to a hypervisor takes: under the machine it sits behind
+  var columnX = null;
+  hypervisorCards.some(function (h) {
+    if (upstreamOf(h)) columnX = upstreamOf(h);
+    return columnX !== null;
+  });
+
+  // Cards of one row, each group centred under the machine it sits behind, pushed apart where they would overlap
+  var placeRow = function (row, y, avoidX) {
+    var groups = {};
+    row.forEach(function (h) {
+      var key = upstreamOf(h) || "";
+      (groups[key] = groups[key] || []).push(h);
+    });
+    var wanted = [];
+    Object.keys(groups).forEach(function (key) {
+      var list = groups[key];
+      var mid = key ? centreOf(key) : middleX;
+      var split = avoidX !== null && Math.abs(mid - avoidX) < CARD_HOST_W / 2;
+      var left = Math.ceil(list.length / 2);
+      list.forEach(function (h, i) {
+        var x = split
+          ? (i < left ? avoidX - CENTER_GAP / 2 - (left - i) * STEP_X + GAP_X : avoidX + CENTER_GAP / 2 + (i - left) * STEP_X)
+          : mid + (i - (list.length - 1) / 2) * STEP_X - CARD_HOST_W / 2;
+        wanted.push({ h: h, x: x });
+      });
+    });
+    wanted.sort(function (p, q) { return p.x - q.x; });
+    var xs = wanted.map(function (w) { return w.x; });
+    var i = 0;
+    for (i = 1; i < xs.length; i += 1) xs[i] = Math.max(xs[i], xs[i - 1] + STEP_X);
+    // pushing only goes right: give half of it back to the left so the row stays centred on its parents
+    var drift = 0;
+    for (i = 0; i < xs.length; i += 1) drift += xs[i] - wanted[i].x;
+    drift = xs.length ? drift / xs.length : 0;
+    for (i = 0; i < wanted.length; i += 1) put(wanted[i].h, xs[i] - drift, y);
+  };
+
+  var b = 0;
+  for (b = 1; b < bands.length; b += 1) {
+    var band = bands[b].slice().sort(function (p, q) { return centreOf(upstreamOf(p)) - centreOf(upstreamOf(q)); });
+    var rows = Math.ceil(band.length / perRow);
+    var per = Math.ceil(band.length / rows);
+    var r2 = 0;
+    for (r2 = 0; r2 < rows; r2 += 1) {
+      if (r2 === 0) nextRowY += BAND_GAP;
+      placeRow(band.slice(r2 * per, (r2 + 1) * per), nextRowY, columnX ? centreOf(columnX) : null);
+      nextRowY += ROW_STEP;
+    }
+  }
+
+  if (hypervisorCards.length) {
+    if (plainHosts.length) nextRowY += HV_BAND_GAP;
+    var hvRows = Math.ceil(hypervisorCards.length / perRow);
+    var hvPer = Math.ceil(hypervisorCards.length / hvRows);
+    for (b = 0; b < hvRows; b += 1) {
+      placeRow(hypervisorCards.slice(b * hvPer, (b + 1) * hvPer), nextRowY, null);
+      nextRowY += ROW_STEP;
+    }
+  }
+  var guestY = plainHosts.length || hypervisorCards.length ? nextRowY - ROW_STEP + (Y_GUEST - Y_HOST) : Y_GUEST;
 
   // 4. Position Guests (grouped beneath parent hypervisors)
   // Map parent_id -> list of guests
@@ -4175,7 +4334,7 @@ function computeTopologyLayout(nodes, links) {
       shiftIds(guestIds, hostSpan.mid - guestSpan.mid);
     }
   }
-  hostSpan = layerSpan(hostIds);
+  hostSpan = layerSpan(topHosts.length ? layerIds(topHosts) : hostIds);
   if (hostSpan) {
     shiftIds(layerIds(layers.routers), hostSpan.mid - (layerSpan(layerIds(layers.routers)) || hostSpan).mid);
     shiftIds(layerIds(layers.subnets), hostSpan.mid - (layerSpan(layerIds(layers.subnets)) || hostSpan).mid);
@@ -4279,6 +4438,18 @@ function renderTopologyGraph() {
     });
   }
 
+  // Behind the router is what the cable through its subnet already says: a second line would only run through the subnet card
+  var routers = {};
+  nodes.forEach(function (x) { if (x.type === "router") routers[x.id] = true; });
+  var cabled = {};
+  links.forEach(function (x) {
+    if (routers[x.source]) {
+      links.forEach(function (y) { if (y.source === x.target && y.type === "network") cabled[x.source + ">" + y.target] = true; });
+    }
+  });
+  links = links.filter(function (x) { return x.type !== "dependency" || !cabled[x.source + ">" + x.target]; });
+
+  if (!TOPOLOGY_STATE.userView || !TOPOLOGY_STATE.perRow) pickTopologyPerRow(nodes, links);
   var layout = computeTopologyLayout(nodes, links);
   var savedOffsets = TOPOLOGY_STATE.nodeOffsets || {};
   Object.keys(layout.positions).forEach(function (pid) {
@@ -4371,20 +4542,33 @@ function renderTopologyGraph() {
       var midY = (sy + ty) / 2;
       // A dependency has an arrowhead. It is a solid triangle of its own (a line marker is cut by the dashes and grows with the
       // line), and the line stops where the head begins. Both ends of the curve are vertical, so the head is vertical too.
-      var headDir = 0;
       var ARROW_LEN = 10;
       var STUB_LEN = 22;  // straight and vertical, between the curve and the head
-      var lineEndY = ty;
+      var headD = "";
       var d = "";
-      if (link.type === "dependency") {
-        headDir = sy > ty ? 1 : -1;  // 1: the line comes up from below, the tip points up
-        lineEndY = ty + headDir * ARROW_LEN;
+      if (Math.abs(sPos.y - tPos.y) < sPos.height) {
+        // Side by side (a card dragged, or a loop): from the facing sides, so the line does not run through both cards
+        var dir = tx > sx ? 1 : -1;
+        var fromX = sx + dir * sPos.width / 2;
+        var toX = tx - dir * tPos.width / 2;
+        var fromY = sPos.y + sPos.height / 2;
+        var toY = tPos.y + tPos.height / 2;
+        var endX = link.type === "dependency" ? toX - dir * ARROW_LEN : toX;
+        var midX = (fromX + toX) / 2;
+        d = "M " + fromX + " " + fromY + " C " + midX + " " + fromY + ", " + midX + " " + toY + ", " + endX + " " + toY;
+        if (link.type === "dependency") {
+          headD = "M " + toX + " " + toY + " L " + endX + " " + (toY - 5) + " L " + endX + " " + (toY + 5) + " Z";
+        }
+      } else if (link.type === "dependency") {
+        var headDir = sy > ty ? 1 : -1;  // 1: the line comes up from below, the tip points up
+        var lineEndY = ty + headDir * ARROW_LEN;
         var curveEndY = ty + headDir * (ARROW_LEN + STUB_LEN);
         var curveMidY = (sy + curveEndY) / 2;
         d = "M " + sx + " " + sy + " C " + sx + " " + curveMidY + ", " + tx + " " + curveMidY + ", " + tx + " " + curveEndY +
           " L " + tx + " " + lineEndY;
+        headD = "M " + tx + " " + ty + " L " + (tx - 5) + " " + lineEndY + " L " + (tx + 5) + " " + lineEndY + " Z";
       } else {
-        d = "M " + sx + " " + sy + " C " + sx + " " + midY + ", " + tx + " " + midY + ", " + tx + " " + lineEndY;
+        d = "M " + sx + " " + sy + " C " + sx + " " + midY + ", " + tx + " " + midY + ", " + tx + " " + ty;
       }
 
       var pathEl = document.createElementNS("http://www.w3.org/2000/svg", "path");
@@ -4394,19 +4578,15 @@ function renderTopologyGraph() {
       pathEl.setAttribute("data-source", link.source);
       pathEl.setAttribute("data-target", link.target);
 
-      if (link.type === "hypervisor") {
-        pathEl.setAttribute("marker-end", "url(#topo-arrow-hyp)");
-      } else if (false) {
-        pathEl.setAttribute("marker-end", "url(#topo-arrow-dep)");
-      } else if (link.type === "hypervisor") {
+      if (link.type === "hypervisor_host") {
         pathEl.setAttribute("marker-end", "url(#topo-arrow-hyp)");
       }
 
       layerLinks.appendChild(pathEl);
-      if (headDir !== 0) {
+      if (headD) {
         // right after its line: the stylesheet dims and highlights it together with the line (adjacent sibling)
         var headEl = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        headEl.setAttribute("d", "M " + tx + " " + ty + " L " + (tx - 5) + " " + lineEndY + " L " + (tx + 5) + " " + lineEndY + " Z");
+        headEl.setAttribute("d", headD);
         headEl.setAttribute("class", "topo-link-head");
         layerLinks.appendChild(headEl);
       }
@@ -4428,7 +4608,7 @@ function renderTopologyGraph() {
       nodeGroup.setAttribute("aria-label", node.label + " (" + node.type + ")");
 
       var stColor = getNodeStatusColor(node.status);
-      var badgeText = (node.unmonitored ? "NEW · " : "") + getNodeTypeBadge(node.type, node.meta);
+      var badgeText = (node.unmonitored ? "NEW · " : node.status === "stopped" ? "OFF · " : "") + getNodeTypeBadge(node.type, node.meta);
       var subText = node.ip || (node.meta && node.meta.vmid ? "VMID " + node.meta.vmid : "");
       var titleText = node.label;
       if (node.type === "subnet") {
@@ -4641,7 +4821,7 @@ function applyTopologyFilters() {
 
     var matchIssues = true;
     if (onlyIssues) {
-      matchIssues = (n.status !== "ok" && n.status !== "unknown") || (n.active_alerts_count && n.active_alerts_count > 0);
+      matchIssues = (n.status !== "ok" && n.status !== "unknown" && n.status !== "stopped") || (n.active_alerts_count && n.active_alerts_count > 0);
     }
 
     if (matchQuery && matchFilter && matchIssues) {
@@ -5127,43 +5307,42 @@ function initTopologyControls() {
 // A hidden tab reports width 0: nothing to do until it is shown, which fires the observer again.
 function watchTopologyResize(viewport) {
   if (!viewport || typeof ResizeObserver === "undefined") return;
-  var lastWidth = 0;
-  var lastPerRow = 0;
+  var lastSize = "";
   var timer = null;
   new ResizeObserver(function () {
     if (timer) window.clearTimeout(timer);
     timer = window.setTimeout(function () {
       timer = null;
-      var width = viewport.clientWidth;
-      if (!width || !TOPOLOGY_STATE.data) return;
-      var perRow = topologyHostsPerRow();
-      if (width === lastWidth) return;
-      lastWidth = width;
-      if (lastPerRow !== 0 && perRow !== lastPerRow) renderTopologyGraph();
-      lastPerRow = perRow;
-      if (!TOPOLOGY_STATE.userView) fitTopologyView();
+      var size = viewport.clientWidth + "x" + viewport.clientHeight;
+      if (!viewport.clientWidth || !TOPOLOGY_STATE.data || size === lastSize) return;
+      lastSize = size;
+      if (!TOPOLOGY_STATE.userView) {
+        renderTopologyGraph();
+        fitTopologyView();
+      }
     }, 120);
   }).observe(viewport);
 }
 
 function fitTopologyView() {
   var viewport = document.getElementById("topology-viewport");
-  if (!viewport || !TOPOLOGY_STATE.data || !TOPOLOGY_STATE.data.nodes || TOPOLOGY_STATE.data.nodes.length === 0) return;
-
-  var layout = computeTopologyLayout(TOPOLOGY_STATE.data.nodes, TOPOLOGY_STATE.data.links || []);
-  var bounds = layout.bounds;
+  var root = document.getElementById("topology-root-group");
+  if (!viewport || !root || !TOPOLOGY_STATE.data) return;
+  // What is actually drawn (moved cards, cluster boxes, captions), not what the layout would have drawn
+  var box = root.getBBox();
+  if (!box.width || !box.height) return;
 
   var vw = viewport.clientWidth || 800;
   var vh = viewport.clientHeight || 600;
 
-  var scaleX = (vw - 80) / bounds.width;
-  var scaleY = (vh - 80) / bounds.height;
+  var scaleX = (vw - 48) / box.width;
+  var scaleY = (vh - 48) / box.height;
   var fitScale = Math.min(1.2, Math.max(TOPOLOGY_MIN_SCALE, Math.min(scaleX, scaleY)));
 
   TOPOLOGY_STATE.scale = fitScale;
   TOPOLOGY_STATE.userView = false;
-  TOPOLOGY_STATE.panX = Math.max(20, (vw - bounds.width * fitScale) / 2);
-  TOPOLOGY_STATE.panY = Math.max(20, (vh - bounds.height * fitScale) / 2);
+  TOPOLOGY_STATE.panX = (vw - box.width * fitScale) / 2 - box.x * fitScale;
+  TOPOLOGY_STATE.panY = (vh - box.height * fitScale) / 2 - box.y * fitScale;
   applyTopologyTransform();
 }
 // --- END: views/topology.js ---
@@ -6948,8 +7127,17 @@ async function loadTimeline() {
     var noTrafficNote = document.getElementById("tl-no-traffic");
     if (noTrafficNote) noTrafficNote.classList.toggle("hidden", !noTraffic);
 
-    renderInteractiveRateChart("tl-canvas", "tl-chart-tooltip", data.bandwidth.points, data.logs.events,
-      { originTs: originAlert === null ? null : Number(originAlert.fired_utc) });
+    // Kept for the redraws after a tab switch or a window resize. The names are the legend's; the samples of this view are
+    // not buckets, so their "peak" would only repeat the value.
+    STATE.tlChartOptions = {
+      originTs: originAlert === null ? null : Number(originAlert.fired_utc),
+      rxLabel: tlLegendRx ? tlLegendRx.textContent : "RX Rate",
+      txLabel: tlLegendTx ? tlLegendTx.textContent : "TX Rate",
+      peaks: false
+    };
+    renderInteractiveRateChart("tl-canvas", "tl-chart-tooltip", data.bandwidth.points, data.logs.events, STATE.tlChartOptions);
+    var laterBtn = document.getElementById("tl-later-btn");
+    if (laterBtn) laterBtn.disabled = STATE.timelineAtUtc === null;
 
     var logCountEl = document.getElementById("tl-log-count");
     if (logCountEl) logCountEl.textContent = String(data.logs.count);
@@ -6967,6 +7155,9 @@ async function loadTimeline() {
           li.className = "ev-warn";
         }
         li.textContent = "[" + formatLocal(ev.ts_utc) + "] (" + ev.severity + ") " + ev.message;
+        li.setAttribute("data-ts", String(ev.ts_utc));
+        li.setAttribute("tabindex", "0");
+        li.setAttribute("title", "Centre the timeline on this event");
         tlLogsHolder.appendChild(li);
       }
       if (data.logs.events.length === 0) {
@@ -6998,6 +7189,23 @@ async function loadTimeline() {
   } catch (err) {
     console.error("Failed to load incident timeline:", err);
   }
+}
+
+// Centre the window on an instant (null: follow the present again)
+function centreTimelineAt(ts) {
+  STATE.timelineAtUtc = ts;
+  routeSync("replace");
+  updateTimelineOrigin();
+  loadTimeline();
+}
+
+// Half a window back (-1) or forward (+1). Forward past the present goes back to live.
+function stepTimeline(direction) {
+  var now = Math.floor(Date.now() / 1000);
+  var half = Math.round(STATE.timelineSpanSeconds / 2);
+  var centre = STATE.timelineAtUtc === null ? now - half : STATE.timelineAtUtc;
+  var next = centre + direction * half;
+  centreTimelineAt(next >= now - half ? null : next);
 }
 
 // 7. PLATFORM HEALTH
@@ -9699,6 +9907,9 @@ function updateScrollHint(container) {
   }
   if (right) {
     right.hidden = !wrap.classList.contains("more-right");
+    // beside a column pinned to the right edge, not on top of its buttons
+    var pinned = container.querySelector(".sticky-actions thead th:last-child");
+    right.style.right = pinned && pinned.offsetWidth ? (pinned.offsetWidth + 6) + "px" : "";
   }
 }
 
@@ -12732,7 +12943,7 @@ function switchTab(targetTabId) {
       loadBandwidth();
     }
     if (targetTabId === "tab-timeline" && STATE.cacheTlPoints.length > 0) {
-      renderInteractiveRateChart("tl-canvas", "tl-chart-tooltip", STATE.cacheTlPoints, STATE.cacheTlLogs, {});
+      renderInteractiveRateChart("tl-canvas", "tl-chart-tooltip", STATE.cacheTlPoints, STATE.cacheTlLogs, STATE.tlChartOptions || {});
     }
   }, 40);
 }
@@ -13107,6 +13318,22 @@ function initDashboard() {
       loadTimeline();
     });
   }
+  [["tl-earlier-btn", -1], ["tl-later-btn", 1]].forEach(function (pair) {
+    var step = document.getElementById(pair[0]);
+    if (step) step.addEventListener("click", function () { stepTimeline(pair[1]); });
+  });
+  var tlList = document.getElementById("tl-logs-list");
+  if (tlList) {
+    var openEvent = function (e) {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      var row = e.target.closest("li[data-ts]");
+      if (!row) return;
+      e.preventDefault();
+      centreTimelineAt(Number(row.getAttribute("data-ts")));
+    };
+    tlList.addEventListener("click", openEvent);
+    tlList.addEventListener("keydown", openEvent);
+  }
   var tlResetBtn = document.getElementById("tl-reset-now-btn");
   if (tlResetBtn) {
     tlResetBtn.addEventListener("click", function () {
@@ -13170,7 +13397,7 @@ function initDashboard() {
       renderInteractiveRateChart("host-telemetry-canvas", "host-chart-tooltip", STATE.cacheHostPoints, [], STATE.hostChartOptions || {});
     }
     if (STATE.cacheTlPoints.length > 0) {
-      renderInteractiveRateChart("tl-canvas", "tl-chart-tooltip", STATE.cacheTlPoints, STATE.cacheTlLogs, {});
+      renderInteractiveRateChart("tl-canvas", "tl-chart-tooltip", STATE.cacheTlPoints, STATE.cacheTlLogs, STATE.tlChartOptions || {});
     }
   });
 

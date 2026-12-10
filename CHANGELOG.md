@@ -6,7 +6,14 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 
 ## [Unreleased]
 
+### Added
+- Incident Timeline: arrows to move the window, click an event to centre on it, the syslog messages in the chart's tooltip, markers grouped with a count, series named as in the legend (no more duplicate "Peak" series there).
+
 ### Fixed
+- Topology places a machine below what it sits behind, so a switch is no longer drawn under the machines that depend on it and the dependency arrows point down. The "Proxmox Hosted Guest" lines get their dashed style (they never did). The map picks the cards per row from the width and height of the panel, is centred on what is drawn and redraws when the window changes.
+- The Topology toolbar and legend keep their places at any width; the header's Refresh icon is level with its label below 1101 px; the Save/Remove column of the settings tables stays in view.
+- The "Alert fired" line of the Incident Timeline no longer disappears on a window resize.
+- A Proxmox guest that is stopped and not set to start with the host raises no ping, stale-source or interface alert and shows as "Switched off in Proxmox". A stopped guest with autostart still alerts.
 - `/api/availability-report` is kept in memory for 5 minutes (per `days` value). The Health view asks for it on every refresh and each answer scanned up to 15 days of samples (5-8 s on a 1 GB database), which with one open tab read about 15 GB of disk an hour and kept the container's I/O pressure above 20 %. The report moves by whole outages, so five minutes of memory costs no accuracy; its `generated_utc` shows the age.
 - Retention no longer makes the collectors time out every hour. `device_metrics` and `interface_samples` had no index by time, so the hourly purge and the size cap read the whole database inside the write transaction (up to 15 s without a sample). Migration 9 adds the two indexes and old rows now go in batches of 20 000, one transaction each, with a short pause between them.
 - `syslog_burst` ignores a package upgrade's `daemon-reload` and the Python fork warning of `unattended-upgrade`, which filled a minute on every Ubuntu guest each morning.

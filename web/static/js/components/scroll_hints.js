@@ -18,6 +18,9 @@ function updateScrollHint(container) {
   }
   if (right) {
     right.hidden = !wrap.classList.contains("more-right");
+    // beside a column pinned to the right edge, not on top of its buttons
+    var pinned = container.querySelector(".sticky-actions thead th:last-child");
+    right.style.right = pinned && pinned.offsetWidth ? (pinned.offsetWidth + 6) + "px" : "";
   }
 }
 

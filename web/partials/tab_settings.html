@@ -82,7 +82,7 @@
           <div id="audit-box" class="auth-audit hidden">
             <h4 id="audit-title">Change log</h4>
             <div tabindex="0" role="region" aria-labelledby="audit-title" class="table-container">
-              <table class="data-table">
+              <table class="data-table sticky-actions">
                 <thead>
                   <tr>
                     <th>When ({{ tz }})</th>
@@ -159,7 +159,7 @@
             <strong>Behind</strong> says which device this one sits behind (for example a host behind the router): while the parent is down or sends no telemetry, the &ldquo;down&rdquo; alerts of its children stay on screen but are not sent as notifications.</p>
 
           <div tabindex="0" role="region" aria-labelledby="inventory-editor-title" class="table-container">
-            <table class="data-table">
+            <table class="data-table sticky-actions">
               <thead>
                 <tr>
                   <th>Device ID</th>
@@ -309,7 +309,7 @@
           <p class="dest-blurb">During a window the matching alerts are still evaluated, recorded and shown (marked <strong>In maintenance</strong>), but no notification is sent. If an alert is still firing when the window ends, it is announced then. Times are in {{ tz }}; when the clocks go back, a time that happens twice means its first occurrence.</p>
 
           <div tabindex="0" role="region" aria-labelledby="maintenance-title" class="table-container">
-            <table class="data-table table-stack" id="maintenance-table">
+            <table class="data-table sticky-actions table-stack" id="maintenance-table">
               <thead>
                 <tr>
                   <th>State</th>

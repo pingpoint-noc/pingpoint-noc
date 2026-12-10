@@ -121,8 +121,17 @@ async function loadTimeline() {
     var noTrafficNote = document.getElementById("tl-no-traffic");
     if (noTrafficNote) noTrafficNote.classList.toggle("hidden", !noTraffic);
 
-    renderInteractiveRateChart("tl-canvas", "tl-chart-tooltip", data.bandwidth.points, data.logs.events,
-      { originTs: originAlert === null ? null : Number(originAlert.fired_utc) });
+    // Kept for the redraws after a tab switch or a window resize. The names are the legend's; the samples of this view are
+    // not buckets, so their "peak" would only repeat the value.
+    STATE.tlChartOptions = {
+      originTs: originAlert === null ? null : Number(originAlert.fired_utc),
+      rxLabel: tlLegendRx ? tlLegendRx.textContent : "RX Rate",
+      txLabel: tlLegendTx ? tlLegendTx.textContent : "TX Rate",
+      peaks: false
+    };
+    renderInteractiveRateChart("tl-canvas", "tl-chart-tooltip", data.bandwidth.points, data.logs.events, STATE.tlChartOptions);
+    var laterBtn = document.getElementById("tl-later-btn");
+    if (laterBtn) laterBtn.disabled = STATE.timelineAtUtc === null;
 
     var logCountEl = document.getElementById("tl-log-count");
     if (logCountEl) logCountEl.textContent = String(data.logs.count);
@@ -140,6 +149,9 @@ async function loadTimeline() {
           li.className = "ev-warn";
         }
         li.textContent = "[" + formatLocal(ev.ts_utc) + "] (" + ev.severity + ") " + ev.message;
+        li.setAttribute("data-ts", String(ev.ts_utc));
+        li.setAttribute("tabindex", "0");
+        li.setAttribute("title", "Centre the timeline on this event");
         tlLogsHolder.appendChild(li);
       }
       if (data.logs.events.length === 0) {
@@ -171,6 +183,23 @@ async function loadTimeline() {
   } catch (err) {
     console.error("Failed to load incident timeline:", err);
   }
+}
+
+// Centre the window on an instant (null: follow the present again)
+function centreTimelineAt(ts) {
+  STATE.timelineAtUtc = ts;
+  routeSync("replace");
+  updateTimelineOrigin();
+  loadTimeline();
+}
+
+// Half a window back (-1) or forward (+1). Forward past the present goes back to live.
+function stepTimeline(direction) {
+  var now = Math.floor(Date.now() / 1000);
+  var half = Math.round(STATE.timelineSpanSeconds / 2);
+  var centre = STATE.timelineAtUtc === null ? now - half : STATE.timelineAtUtc;
+  var next = centre + direction * half;
+  centreTimelineAt(next >= now - half ? null : next);
 }
 
 // 7. PLATFORM HEALTH

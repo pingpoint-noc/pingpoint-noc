@@ -19,7 +19,7 @@
 
     <!-- Topology Control Toolbar -->
     <div class="topology-toolbar" role="toolbar" aria-label="Topology map controls">
-      <div class="topology-toolbar-group">
+      <div class="topology-toolbar-group topo-tool-search">
         <label for="topo-search-input" class="visually-hidden">Search node</label>
         <div class="topo-search-wrap">
           <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
@@ -27,14 +27,14 @@
         </div>
       </div>
 
-      <div class="topology-toolbar-group">
+      <div class="topology-toolbar-group topo-tool-view">
         <div class="pill-group" role="group" aria-label="Show the machines as" id="topology-view-toggle">
           <button type="button" class="btn-pill active" data-topo-view="map" aria-pressed="true">Map</button>
           <button type="button" class="btn-pill" data-topo-view="list" aria-pressed="false">List</button>
         </div>
       </div>
 
-      <div class="topology-toolbar-group">
+      <div class="topology-toolbar-group topo-tool-filter">
         <span class="toolbar-label">Filter:</span>
         <div class="pill-group" role="group" aria-label="Device type filter">
           <button type="button" class="btn-pill active" data-topo-filter="all" aria-pressed="true">All</button>
@@ -62,15 +62,19 @@
 
     <!-- Status Legend Strip -->
     <div class="topology-legend" aria-label="Status legend">
+      <span class="legend-group">
       <span class="legend-item"><span class="legend-dot status-healthy"></span> Healthy</span>
       <span class="legend-item"><span class="legend-dot status-warning"></span> Warning Alert</span>
       <span class="legend-item"><span class="legend-dot status-critical"></span> Critical / Down</span>
       <span class="legend-item"><span class="legend-dot status-suppressed"></span> Suppressed by Parent</span>
       <span class="legend-item"><span class="legend-dot status-maintenance"></span> Maintenance</span>
-      <span class="legend-sep">&vert;</span>
+      <span class="legend-item"><span class="legend-dot status-off"></span> Switched off in Proxmox</span>
+      </span>
+      <span class="legend-group">
       <span class="legend-item"><span class="legend-line line-network"></span> Subnet Link</span>
       <span class="legend-item"><span class="legend-line line-hypervisor"></span> Proxmox Hosted Guest</span>
       <span class="legend-item"><span class="legend-line line-dependency"></span> Dependency</span>
+      </span>
     </div>
 
     <!-- Map and detail drawer share one positioned box: the drawer is absolute, so without it it was anchored to the document

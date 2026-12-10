@@ -1511,6 +1511,17 @@ button.btn { font-family: "NOC Button", var(--font-sans); }
   border-bottom: 1px solid var(--border-default);
 }
 
+/* The buttons of a row stay on screen at any width: the last column does not scroll away with the rest */
+.data-table.sticky-actions th:last-child,
+.data-table.sticky-actions td:last-child {
+  position: sticky;
+  right: 0;
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border-default);
+}
+.data-table.sticky-actions thead th:last-child { z-index: 11; background: var(--bg-inset); }
+.data-table.sticky-actions tbody td select { white-space: nowrap; text-overflow: ellipsis; }
+
 .data-table tbody tr {
   transition: background-color 0.1s ease;
 }
@@ -1885,6 +1896,8 @@ button.btn { font-family: "NOC Button", var(--font-sans); }
 }
 
 /* Severity is a leading dot plus a tinted background, not a coloured stripe on one side. */
+.timeline-event-list li[data-ts] { cursor: pointer; }
+.timeline-event-list li[data-ts]:hover { background: var(--bg-hover); }
 .timeline-event-list li.ev-err,
 .timeline-event-list li.ev-warn {
   --ev-color: var(--color-danger);
@@ -2877,8 +2890,8 @@ select.alert-silence-minutes:not([multiple]):not([size]) { padding-top: 1px; pad
   justify-content: center;
 }
 #refresh-btn { gap: 0.45rem; padding-block: 0; }
-/* Optical centring: icon centre minus the centre of the label's capitals, measured with the font's own metrics (0 = aligned). */
-#refresh-btn .refresh-icon { flex: none; translate: 0 1px; }
+/* Icon and label are centred by flex alone: a hand-tuned nudge matched one font and window size and no other */
+#refresh-btn .refresh-icon { flex: none; }
 .tool-item svg { translate: 0 1px; }
 .noc-navbar-controls .form-select { display: block; }
 
@@ -3521,12 +3534,13 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
 /* Topology View (tab-topology)                                  */
 /* ============================================================== */
 
+/* Named areas, not a wrapping row: search, view and map buttons on top, filters below, each always in the same place */
 .topology-toolbar {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-areas: "search view zoom" "filter filter filter";
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1rem;
+  gap: 0.6rem 1rem;
   margin-bottom: 0.75rem;
   padding: 0.5rem 0.75rem;
   background: var(--bg-card);
@@ -3536,9 +3550,14 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
 
 .topology-toolbar-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
+
+.topo-tool-search { grid-area: search; }
+.topo-tool-view { grid-area: view; }
+.topo-tool-filter { grid-area: filter; }
 
 .topo-search-wrap {
   position: relative;
@@ -3588,11 +3607,19 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
 }
 
 .topo-zoom-controls {
-  margin-left: auto;
-  /* Eight buttons (zoom, fit, reset, undo, redo): on a phone they wrap instead of widening the page. */
+  grid-area: zoom;
+  justify-self: end;
+  /* Six buttons (zoom, fit, reset, undo, redo): on a phone they wrap instead of widening the page. */
   flex-wrap: wrap;
-  justify-content: flex-end;
   max-width: 100%;
+}
+
+/* No room for the three on one line: the map buttons move down together, whole */
+@media (max-width: 1000px) {
+  .topology-toolbar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "search view" "zoom zoom" "filter filter"; }
+  .topo-zoom-controls { justify-self: start; }
+  .topo-search-wrap, .topo-search-wrap .topo-search-input { width: 100%; min-width: 0; }
+  .topo-tool-search .topo-search-wrap { max-width: 22rem; }
 }
 
 .topo-zoom-btn {
@@ -3603,11 +3630,19 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
   min-width: 30px;
 }
 
-.topology-legend {
+.legend-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
+}
+
+/* Two groups (states, line types): when they do not fit side by side a whole group moves to the next line */
+.topology-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 2.5rem;
   margin-bottom: 0.75rem;
   font-size: var(--fs-xs);
   color: var(--text-muted);
@@ -3648,6 +3683,7 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
 .status-warning { background: var(--color-warn); }
 .status-critical { background: var(--color-danger); }
 .status-suppressed { background: var(--color-cyan); }
+.status-off { background: var(--text-muted); }
 .status-maintenance {
   background: repeating-linear-gradient(45deg, var(--color-warn), var(--color-warn) 3px, transparent 3px, transparent 6px);
 }
@@ -3655,7 +3691,7 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
 .topology-viewport {
   position: relative;
   width: 100%;
-  height: clamp(420px, calc(100vh - 340px), 900px); /* follows the window; the map is fitted to it */
+  height: clamp(520px, calc(100vh - 240px), 1000px); /* follows the window; the map is fitted to it */
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: 6px;
@@ -3702,7 +3738,7 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
   transition: stroke 0.15s ease, stroke-width 0.15s ease;
 }
 
-.topo-link.link-hypervisor {
+.topo-link.link-hypervisor_host {
   stroke: var(--color-cyan);
   stroke-dasharray: 4 4;
   stroke-width: 1.5;
@@ -4334,10 +4370,6 @@ body:not([data-active-tab="tab-overview"]) .active-alerts-list { max-height: min
 .alerts-banner.firing.warn-only .alert-icon-wrap { background: var(--color-warn-bg); color: var(--color-warn); }
 .alert-item-card { background: var(--color-danger-bg); }
 .alert-item-card.sev-warning { background: var(--color-warn-bg); }
-
-/* Refresh: the old 1 px nudge of the icon was calibrated for a 34 px button; in the 26 px button of the header group it left the icon
-   1 px below the centre of the capitals (measured on the pixels: icon 9-19, "R" 9-17). */
-@media (min-width: 1101px) { .auto-refresh-group #refresh-btn .refresh-icon { translate: 0 0; } }
 
 /* Brand: 14 px between the logo and the name (it was 12 px, short next to a 38 px logo) */
 @media (min-width: 1101px) { .brand-link { gap: 14px; } }

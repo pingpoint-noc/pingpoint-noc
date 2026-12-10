@@ -17,6 +17,7 @@ from urllib.parse import urlencode, urlsplit
 
 import scenario
 from api import capacity
+from alerts import guest_power
 from alerts.holds import HoldContext
 from alerts.notify import KNOWN_RULE_IDS
 from api.console import target_for_device, target_for_guest
@@ -3724,6 +3725,8 @@ def get_network_topology(repo, now_ts):
         # Node status
         if in_maint:
             status = "maintenance"
+        elif guest_power.powered_off(repo, dev_id, now_ts):
+            status = "stopped"
         elif is_suppressed:
             status = "suppressed"
         elif not reachable:
@@ -3911,6 +3914,9 @@ def get_network_topology(repo, now_ts):
     for node in nodes:
         # A guest hangs from its hypervisor: a second cable to the subnet would only cross the cluster box.
         hosted = bool(node.get("parent_device_id")) and node.get("parent_device_id") in node_by_id
+        # So does a machine behind another host: that line already says where it hangs. Behind the router it keeps its cable.
+        behind = node_by_id.get(node.get("depends_on"))
+        hosted = hosted or bool(behind) and behind["device_type"] != "router"
         if node["device_type"] != "router" and not hosted:
             s_id, _, _ = infer_subnet_for_ip(node["ip"])
             if s_id in subnets_map:

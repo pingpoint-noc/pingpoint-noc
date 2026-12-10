@@ -19,7 +19,7 @@ import os
 import re
 import time
 
-from alerts import digest, new_guests
+from alerts import digest, guest_power, new_guests
 from alerts.holds import HoldContext, dependency_depth
 from alerts.notify import build_notifiers
 from urllib.parse import quote
@@ -2244,8 +2244,13 @@ def evaluate_all_devices(
     for entry in devices:
         by_id[entry["id"]] = entry
     devices = sorted(devices, key=lambda entry: dependency_depth(by_id, entry["id"]))
+    configured_toggles = rule_toggles
     for device in devices:
         device_id = device["id"]
+        # A guest switched off on purpose is not an outage: its "cannot reach it" rules count as off, which resolves them too
+        rule_toggles = configured_toggles
+        if guest_power.powered_off(repo, device_id, now_ts):
+            rule_toggles = dict(configured_toggles or {}, **{key: False for key in guest_power.SILENCED_RULES})
         evaluate_interface_rules(
             repo,
             device_id,
@@ -2352,7 +2357,7 @@ def evaluate_all_devices(
             )
 
     # Host-wide: the disk of the machine that runs the NOC (not one device's)
-    evaluate_disk_forecast_rule(repo, now_ts, rule_toggles=rule_toggles)
+    evaluate_disk_forecast_rule(repo, now_ts, rule_toggles=configured_toggles)
 
 
 def evaluate_once_guarded(

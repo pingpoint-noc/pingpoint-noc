@@ -978,7 +978,8 @@ console.log(JSON.stringify([
         for selector in ("#refresh-btn", ".countdown-indicator", "#pause-btn", ".time-range-toggle"):
             self.assertIn(selector, block)
         self.assertRegex(block, r"height:\s*var\(--control-h\)")
-        self.assertRegex(block, r"#refresh-btn \.refresh-icon[^}]*translate:")
+        # Flex alone centres the Refresh icon: a hand-tuned nudge left it 1.5 px low below 1101 px
+        self.assertNotRegex(css, r"refresh-icon[^}]*translate:")
         self.assertRegex(block, r"\.tool-item svg\s*\{[^}]*translate:")
         html = self.client.get("/").text
         self.assertNotIn("↻", html)
