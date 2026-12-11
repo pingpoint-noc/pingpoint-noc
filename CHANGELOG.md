@@ -7,6 +7,7 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 ## [Unreleased]
 
 ### Added
+- Topology cards say DNS, SWITCH or AP when the device has that role.
 - Incident Timeline: arrows to move the window, click an event to centre on it, the syslog messages in the chart's tooltip, markers grouped with a count, series named as in the legend (no more duplicate "Peak" series there).
 
 ### Fixed

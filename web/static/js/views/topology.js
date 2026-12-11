@@ -271,7 +271,7 @@ function topologyRowSubtitle(node) {
   } else if (node.meta && node.meta.vmid) {
     parts.push("VMID " + node.meta.vmid);
   }
-  parts.push((node.unmonitored ? "NEW " : "") + getNodeTypeBadge(node.type, node.meta));
+  parts.push((node.unmonitored ? "NEW " : "") + getNodeTypeBadge(node.type, node.meta, node.device_type));
   return parts.join(" · ");
 }
 
@@ -797,7 +797,10 @@ function getNodeStatusColor(status) {
   return "var(--text-muted, #94a3b8)";
 }
 
-function getNodeTypeBadge(type, meta) {
+// What a machine that is not a router, hypervisor or guest says on its card, when its role is a telling one
+var TOPOLOGY_ROLE_BADGES = { dns: "DNS", switch: "SWITCH", ap: "AP" };
+
+function getNodeTypeBadge(type, meta, deviceType) {
   if (type === "router") return "ROUTER";
   if (type === "subnet") return "SUBNET";
   if (type === "hypervisor") return "PROXMOX";
@@ -805,7 +808,7 @@ function getNodeTypeBadge(type, meta) {
     if (meta && meta.guest_type) return meta.guest_type.toUpperCase();
     return "VM/CT";
   }
-  return "HOST";
+  return TOPOLOGY_ROLE_BADGES[deviceType] || "HOST";
 }
 
 function renderTopologyGraph() {
@@ -1028,7 +1031,7 @@ function renderTopologyGraph() {
       nodeGroup.setAttribute("aria-label", node.label + " (" + node.type + ")");
 
       var stColor = getNodeStatusColor(node.status);
-      var badgeText = (node.unmonitored ? "NEW · " : node.status === "stopped" ? "OFF · " : "") + getNodeTypeBadge(node.type, node.meta);
+      var badgeText = (node.unmonitored ? "NEW · " : node.status === "stopped" ? "OFF · " : "") + getNodeTypeBadge(node.type, node.meta, node.device_type);
       var subText = node.ip || (node.meta && node.meta.vmid ? "VMID " + node.meta.vmid : "");
       var titleText = node.label;
       if (node.type === "subnet") {
@@ -1350,7 +1353,7 @@ function selectTopologyNode(nodeId) {
   var viewOverviewBtn = document.getElementById("drawer-view-overview-btn");
 
   if (typeBadge) {
-    var bText = getNodeTypeBadge(node.type, node.meta);
+    var bText = getNodeTypeBadge(node.type, node.meta, node.device_type);
     var v = (node.meta && node.meta.vendor) || node.vendor;
     if (v && v !== "Generic") {
       bText += " · " + v;

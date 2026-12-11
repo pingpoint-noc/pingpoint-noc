@@ -25,7 +25,7 @@ TOPOLOGY = {
     "nodes": [
         node("router", "router"),
         node("access-point", "server", behind="switch"),
-        node("dns", "server", behind="switch"),
+        node("dns", "server", behind="switch", device_type="dns"),
         node("switch", "server", behind="router"),
         node("pve", "hypervisor", behind="switch"),
         node("service", "server", behind="core"),
@@ -110,6 +110,12 @@ class TopologyBehindTest(BrowserTestCase):
         self.assertEqual(page.evaluate(CROSSINGS.replace(".link-dependency", ".link-network")), [])
         self.assertEqual(page.evaluate(CROSSINGS), [])
         self.assertEqual(page.evaluate(OVERLAPS), [])
+
+    def test_a_dns_server_says_so_on_its_card(self):
+        page = self.open_page()
+        self.open_fixture(page)
+        self.assertEqual(page.locator('.topo-node[data-node-id="dns"] .topo-node-badge').text_content(), "DNS")
+        self.assertEqual(page.locator('.topo-node[data-node-id="access-point"] .topo-node-badge').text_content(), "HOST")
 
     def test_hosted_guest_lines_have_the_style_of_the_legend(self):
         page = self.open_page()
