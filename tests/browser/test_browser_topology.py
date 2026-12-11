@@ -18,6 +18,8 @@ def open_topology(page):
     # the panel starts below the fold: bring it up so that mouse coordinates are inside the window
     page.evaluate("document.getElementById('topology-viewport').scrollIntoView({block: 'start'})")
     page.click("#topo-zoom-fit")
+    if page.locator("#topo-lock").get_attribute("aria-pressed") != "true":
+        page.click("#topo-lock")
     page.evaluate("document.getElementById('topology-viewport').scrollIntoView({block: 'start'})")
     page.wait_for_timeout(50)
 

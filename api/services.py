@@ -391,7 +391,9 @@ def get_overview(repo, now_ts):
     newest = None
     for device in order_by_hierarchy(repo.list_monitored_devices()):
         collectors = collector_views(repo, device["id"], now_ts)
-        devices.append(device_summary(device, collectors, now_ts))
+        summary = device_summary(device, collectors, now_ts)
+        summary["powered_off"] = guest_power.powered_off(repo, device["id"], now_ts)
+        devices.append(summary)
         contact = device["last_ok_utc"]
         if contact is None:
             contact = device["last_seen_utc"]

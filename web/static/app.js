@@ -3923,7 +3923,13 @@ function topologyListRow(node) {
   if (node.console && window.PingPointConsole && window.PingPointConsole.isAvailable()) {
     var term = document.createElement("a");
     term.className = "topo-row-term";
-    term.textContent = node.console.kind === "vm" ? "GUI" : ">_";
+    var glyph = document.createElement("span");
+    glyph.textContent = node.console.kind === "vm" ? "GUI" : ">_";
+    glyph.setAttribute("aria-hidden", "true");
+    var word = document.createElement("span");
+    word.className = "topo-row-term-word";
+    word.textContent = node.console.kind === "vm" ? "Screen" : "Terminal";
+    term.append(glyph, word);
     term.setAttribute("aria-label", (node.console.kind === "vm" ? "Open the screen of " : "Open a terminal on ") + node.label);
     window.PingPointConsole.bindLink(term, node.console);
     row.appendChild(term);
@@ -5146,7 +5152,7 @@ function initTopologyControls() {
     };
 
     viewport.addEventListener("pointerdown", function (e) {
-      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (!TOPOLOGY_STATE.unlocked || (e.pointerType === "mouse" && e.button !== 0)) return;
       pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (pointerCount() === 2) {
         var ps0 = pinchState();
@@ -5212,6 +5218,7 @@ function initTopologyControls() {
 
     // Wheel (and a trackpad pinch, which arrives as ctrl + wheel) zooms around the cursor
     viewport.addEventListener("wheel", function (e) {
+      if (!TOPOLOGY_STATE.unlocked && !e.ctrlKey) return;  // scrolling past the map scrolls the page
       e.preventDefault();
       var wrect = viewport.getBoundingClientRect();
       var factor = e.deltaY < 0 ? 1.1 : 0.9;
@@ -5242,6 +5249,10 @@ function initTopologyControls() {
       applyTopologyTransform();
     });
   }
+
+  var lockBtn = document.getElementById("topo-lock");
+  if (lockBtn) lockBtn.addEventListener("click", function () { setTopologyUnlocked(!TOPOLOGY_STATE.unlocked); });
+  setTopologyUnlocked(false);
 
   // Zoom buttons (around the centre of the panel)
   if (zoomInBtn) zoomInBtn.addEventListener("click", function () { topologyZoomCentered(1.2); });
@@ -5331,12 +5342,28 @@ function initTopologyControls() {
     });
   }
 
-  // Escape key closes drawer
+  // Escape closes the drawer; with no drawer open it locks the map again
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && TOPOLOGY_STATE.selectedNodeId) {
+    if (e.key !== "Escape") return;
+    if (TOPOLOGY_STATE.selectedNodeId) {
       selectTopologyNode(null);
+    } else if (TOPOLOGY_STATE.unlocked) {
+      setTopologyUnlocked(false);
     }
   });
+}
+
+// Locked (the default), the map is a picture to read: the wheel and the finger move the page, a click still opens a card.
+// Unlocked, the wheel zooms and a drag moves the map or a card. The zoom buttons and the keyboard work either way.
+function setTopologyUnlocked(unlocked) {
+  TOPOLOGY_STATE.unlocked = unlocked;
+  var viewport = document.getElementById("topology-viewport");
+  if (viewport) viewport.classList.toggle("unlocked", unlocked);
+  var button = document.getElementById("topo-lock");
+  if (button) {
+    button.setAttribute("aria-pressed", unlocked ? "true" : "false");
+    button.textContent = unlocked ? "Done" : "Move & zoom";
+  }
 }
 
 // The panel follows the window: when its size changes the map is laid out again if the number of cards per row changed,
@@ -12182,15 +12209,19 @@ function renderAvailability(devices) {
   }
   var stripHolder = beginRows(strip);
   var pills = [];
-  var PILL_RANK = { down: 0, stale: 1, indeterminate: 2, ok: 3 };
+  var PILL_RANK = { down: 0, stale: 1, indeterminate: 2, ok: 3, off: 4 };
   var okCount = 0;
+  var offCount = 0;
   var attention = 0;
   var i = 0;
   for (i = 0; i < devices.length; i += 1) {
     var d = devices[i];
     var state = "ok";
     var detail = "data age " + formatDuration(d.age_seconds);
-    if (d.source_status === "indeterminate" || d.probe_status === "pending") {
+    if (d.powered_off) {  // switched off on purpose: not something that needs anybody
+      state = "off";
+      detail = "switched off in Proxmox";
+    } else if (d.source_status === "indeterminate" || d.probe_status === "pending") {
       state = "indeterminate";
       detail = "probing / pending telemetry";
     } else if (d.reachable && d.source_status !== "down") {
@@ -12207,6 +12238,8 @@ function renderAvailability(devices) {
     }
     if (state === "ok") {
       okCount += 1;
+    } else if (state === "off") {
+      offCount += 1;
     } else if (state !== "indeterminate") {
       attention += 1;
     }
@@ -12264,8 +12297,8 @@ function renderAvailability(devices) {
   // On a phone the summary replaces the pills that are fine (the Target menu in the header picks the device).
   var summary = document.getElementById("welcome-devices-summary");
   if (summary) {
-    var rest = devices.length - okCount;
-    summary.textContent = okCount + " of " + devices.length + " devices up" +
+    var rest = devices.length - okCount - offCount;
+    summary.textContent = okCount + " of " + (devices.length - offCount) + " devices up" +
       (rest > 0 ? " · " + rest + (rest === 1 ? " needs" : " need") + " attention:" : "");
   }
 }

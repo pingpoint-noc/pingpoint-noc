@@ -46,15 +46,19 @@ function renderAvailability(devices) {
   }
   var stripHolder = beginRows(strip);
   var pills = [];
-  var PILL_RANK = { down: 0, stale: 1, indeterminate: 2, ok: 3 };
+  var PILL_RANK = { down: 0, stale: 1, indeterminate: 2, ok: 3, off: 4 };
   var okCount = 0;
+  var offCount = 0;
   var attention = 0;
   var i = 0;
   for (i = 0; i < devices.length; i += 1) {
     var d = devices[i];
     var state = "ok";
     var detail = "data age " + formatDuration(d.age_seconds);
-    if (d.source_status === "indeterminate" || d.probe_status === "pending") {
+    if (d.powered_off) {  // switched off on purpose: not something that needs anybody
+      state = "off";
+      detail = "switched off in Proxmox";
+    } else if (d.source_status === "indeterminate" || d.probe_status === "pending") {
       state = "indeterminate";
       detail = "probing / pending telemetry";
     } else if (d.reachable && d.source_status !== "down") {
@@ -71,6 +75,8 @@ function renderAvailability(devices) {
     }
     if (state === "ok") {
       okCount += 1;
+    } else if (state === "off") {
+      offCount += 1;
     } else if (state !== "indeterminate") {
       attention += 1;
     }
@@ -128,8 +134,8 @@ function renderAvailability(devices) {
   // On a phone the summary replaces the pills that are fine (the Target menu in the header picks the device).
   var summary = document.getElementById("welcome-devices-summary");
   if (summary) {
-    var rest = devices.length - okCount;
-    summary.textContent = okCount + " of " + devices.length + " devices up" +
+    var rest = devices.length - okCount - offCount;
+    summary.textContent = okCount + " of " + (devices.length - offCount) + " devices up" +
       (rest > 0 ? " · " + rest + (rest === 1 ? " needs" : " need") + " attention:" : "");
   }
 }

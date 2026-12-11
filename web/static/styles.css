@@ -2460,6 +2460,7 @@ html[data-welcome="compact"] .welcome-more { display: none; }
 .avail-summary { display: none; margin: 0 0 0.5rem; color: var(--text-muted); font-size: var(--fs-sm); }
 .avail-pill.avail-stale .avail-dot { background: var(--color-warn); }
 .avail-pill.avail-down .avail-dot { background: var(--color-danger); }
+.avail-pill.avail-off .avail-dot { background: var(--text-muted); }
 /* Indeterminate or pending telemetry: hollow grey dot, so it is not read as an outage */
 .avail-pill.avail-indeterminate .avail-dot,
 .avail-pill.avail-nosnmp .avail-dot { background: transparent; border: 2px solid var(--text-dim); }
@@ -3142,6 +3143,7 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
 @media (max-width: 700px) {
   .avail-summary { display: block; }
   .avail-pill.avail-ok { display: none; }
+  .avail-pill.avail-off { display: none; }
   .avail-strip:not(:has(.avail-pill:not(.avail-ok))) { display: none; }
 }
 
@@ -3844,6 +3846,7 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
   flex-direction: column;
   z-index: 40;
   overflow-y: auto;
+  overscroll-behavior: contain;
   transition: transform 0.2s ease;
 }
 
@@ -4348,7 +4351,13 @@ body:not([data-active-tab="tab-overview"]) .active-alerts-list { max-height: min
   * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 }
 /* Topology: touch drags the map instead of scrolling the page; the cards can be dragged */
-.topology-viewport { touch-action: none; }
+.topology-viewport.unlocked { touch-action: none; }
+.topology-viewport.unlocked { border-color: var(--border-focus); }
+.topology-viewport:not(.unlocked), .topology-viewport:not(.unlocked) .topo-node { cursor: default; }
+.topology-viewport:not(.unlocked) .topo-node { cursor: pointer; }
+.topology-stage > .topo-lock { position: absolute; top: 0.6rem; right: 0.6rem; z-index: 5; background: var(--bg-elevated); }
+.topology-stage > .topo-lock[aria-pressed="true"] { background: var(--bg-active); border-color: var(--border-focus); }
+.topology-as-list .topology-stage > .topo-lock { display: none; }
 .topology-viewport:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
 .topo-node { cursor: grab; }
 .topology-viewport.dragging .topo-node { cursor: grabbing; }
@@ -5049,9 +5058,10 @@ body[data-all-machines="1"] #tab-syslog > #logs-panel { display: block; }
 .topo-row-alerts { flex: none; min-width: 1.4rem; padding: 0.1rem 0.4rem; text-align: center; font-size: var(--fs-xs); font-weight: 700; background: var(--color-danger); color: var(--on-accent); border-radius: 999px; }
 .topo-row-term {
   display: grid; place-items: center; text-decoration: none;
-  flex: none; min-width: 3.25rem; background: var(--bg-inset); color: var(--text-muted); font-family: var(--font-mono);
+  align-content: center; gap: 0.15rem; flex: none; min-width: 5.5rem; background: var(--bg-inset); color: var(--text-main); font-family: var(--font-mono);
   font-weight: 700; border: 1px solid var(--border-default); border-radius: var(--radius-md); cursor: pointer;
 }
+.topo-row-term-word { font-family: var(--font-sans, inherit); font-size: var(--fs-xs); font-weight: 600; color: var(--text-muted); }
 a.cmd-item, .web-link-tab { text-decoration: none; }
 .topo-list-empty { padding: 1rem; color: var(--text-muted); text-align: center; }
 
@@ -5061,6 +5071,8 @@ a.cmd-item, .web-link-tab { text-decoration: none; }
     position: fixed; top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: none; height: auto; max-height: 82dvh;
     border-left: 0; border-top: 1px solid var(--border-default); border-radius: var(--radius-lg) var(--radius-lg) 0 0; z-index: 120;
   }
+  /* While the sheet is open the page behind it does not scroll (a swipe at the end of the sheet moved the page) */
+  html:has(#tab-topology.active #topology-drawer:not(.hidden)) { overflow: hidden; }
 }
 
 /* Touch screens and narrow windows: nothing inside the page scrolls on its own. A box with its own scrolling keeps the swipe that
@@ -5072,6 +5084,7 @@ a.cmd-item, .web-link-tab { text-decoration: none; }
   .timeline-event-list, .timeline-hosts-list { max-height: none; overflow-y: visible; overscroll-behavior: auto; }
   .table-container { overscroll-behavior-x: contain; }
   .topology-viewport { touch-action: pan-y; }
+  .topology-stage > .topo-lock { min-height: 40px; }
 }
 
 /* Ignored machines (Settings > Targets): one line each, the button at the end */

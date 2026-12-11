@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from alerts import guest_power
-from api.services import get_network_topology
+from api.services import get_network_topology, get_overview
 from storage import create_repository
 
 NOW = 1_800_000_000
@@ -30,6 +30,11 @@ class GuestPowerTest(unittest.TestCase):
                                ({"updated": NOW - 3600}, False)):
             self.report(**case)
             self.assertEqual(guest_power.powered_off(self.repo, "vm", NOW), expected, case)
+
+    def test_the_overview_says_it_is_off_so_it_is_not_counted_as_needing_attention(self):
+        self.report()
+        flags = {d["id"]: d["powered_off"] for d in get_overview(self.repo, NOW)["devices"]}
+        self.assertEqual((flags["vm"], flags["hv"]), (True, False))
 
     def test_the_topology_shows_it_as_stopped(self):
         self.report()

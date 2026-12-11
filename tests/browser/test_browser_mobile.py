@@ -183,7 +183,10 @@ class DesktopKeepsItsMapTest(BrowserTestCase):
         page.wait_for_selector(".topo-node")
         self.assertTrue(page.locator("#topology-viewport").is_visible())
         self.assertFalse(page.locator("#topology-list").is_visible())
-        self.assertEqual(page.evaluate("getComputedStyle(document.getElementById('topology-viewport')).touchAction"), "none")
+        touch = "getComputedStyle(document.getElementById('topology-viewport')).touchAction"
+        self.assertEqual(page.evaluate(touch), "auto")  # locked: a finger scrolls the page
+        page.click("#topo-lock")
+        self.assertEqual(page.evaluate(touch), "none")
 
 
 if __name__ == "__main__":

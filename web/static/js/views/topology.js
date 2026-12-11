@@ -309,7 +309,13 @@ function topologyListRow(node) {
   if (node.console && window.PingPointConsole && window.PingPointConsole.isAvailable()) {
     var term = document.createElement("a");
     term.className = "topo-row-term";
-    term.textContent = node.console.kind === "vm" ? "GUI" : ">_";
+    var glyph = document.createElement("span");
+    glyph.textContent = node.console.kind === "vm" ? "GUI" : ">_";
+    glyph.setAttribute("aria-hidden", "true");
+    var word = document.createElement("span");
+    word.className = "topo-row-term-word";
+    word.textContent = node.console.kind === "vm" ? "Screen" : "Terminal";
+    term.append(glyph, word);
     term.setAttribute("aria-label", (node.console.kind === "vm" ? "Open the screen of " : "Open a terminal on ") + node.label);
     window.PingPointConsole.bindLink(term, node.console);
     row.appendChild(term);
@@ -1532,7 +1538,7 @@ function initTopologyControls() {
     };
 
     viewport.addEventListener("pointerdown", function (e) {
-      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (!TOPOLOGY_STATE.unlocked || (e.pointerType === "mouse" && e.button !== 0)) return;
       pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (pointerCount() === 2) {
         var ps0 = pinchState();
@@ -1598,6 +1604,7 @@ function initTopologyControls() {
 
     // Wheel (and a trackpad pinch, which arrives as ctrl + wheel) zooms around the cursor
     viewport.addEventListener("wheel", function (e) {
+      if (!TOPOLOGY_STATE.unlocked && !e.ctrlKey) return;  // scrolling past the map scrolls the page
       e.preventDefault();
       var wrect = viewport.getBoundingClientRect();
       var factor = e.deltaY < 0 ? 1.1 : 0.9;
@@ -1628,6 +1635,10 @@ function initTopologyControls() {
       applyTopologyTransform();
     });
   }
+
+  var lockBtn = document.getElementById("topo-lock");
+  if (lockBtn) lockBtn.addEventListener("click", function () { setTopologyUnlocked(!TOPOLOGY_STATE.unlocked); });
+  setTopologyUnlocked(false);
 
   // Zoom buttons (around the centre of the panel)
   if (zoomInBtn) zoomInBtn.addEventListener("click", function () { topologyZoomCentered(1.2); });
@@ -1717,12 +1728,28 @@ function initTopologyControls() {
     });
   }
 
-  // Escape key closes drawer
+  // Escape closes the drawer; with no drawer open it locks the map again
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && TOPOLOGY_STATE.selectedNodeId) {
+    if (e.key !== "Escape") return;
+    if (TOPOLOGY_STATE.selectedNodeId) {
       selectTopologyNode(null);
+    } else if (TOPOLOGY_STATE.unlocked) {
+      setTopologyUnlocked(false);
     }
   });
+}
+
+// Locked (the default), the map is a picture to read: the wheel and the finger move the page, a click still opens a card.
+// Unlocked, the wheel zooms and a drag moves the map or a card. The zoom buttons and the keyboard work either way.
+function setTopologyUnlocked(unlocked) {
+  TOPOLOGY_STATE.unlocked = unlocked;
+  var viewport = document.getElementById("topology-viewport");
+  if (viewport) viewport.classList.toggle("unlocked", unlocked);
+  var button = document.getElementById("topo-lock");
+  if (button) {
+    button.setAttribute("aria-pressed", unlocked ? "true" : "false");
+    button.textContent = unlocked ? "Done" : "Move & zoom";
+  }
 }
 
 // The panel follows the window: when its size changes the map is laid out again if the number of cards per row changed,
