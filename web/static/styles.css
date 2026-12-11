@@ -76,6 +76,7 @@ html { scrollbar-gutter: stable; }
   --on-accent: #f8fafd;
   --stripe: rgba(234, 237, 242, 0.02);
   --overlay-soft: rgba(6, 8, 12, 0.45);
+  --scrim: rgba(6, 8, 12, 0.6);
   --banner-ok: linear-gradient(90deg, rgba(55, 212, 146, 0.09) 0%, rgba(20, 23, 28, 0.85) 100%);
   --banner-firing: linear-gradient(90deg, rgba(255, 103, 98, 0.18) 0%, rgba(32, 10, 8, 0.95) 100%);
   color-scheme: dark;
@@ -143,6 +144,7 @@ html { scrollbar-gutter: stable; }
   --on-accent: #fafcfe;
   --stripe: rgba(23, 28, 37, 0.03);
   --overlay-soft: rgba(23, 28, 37, 0.04);
+  --scrim: rgba(23, 28, 37, 0.35);
   --banner-ok: linear-gradient(90deg, rgba(0, 110, 66, 0.08) 0%, rgba(252, 253, 255, 0.9) 100%);
   --banner-firing: linear-gradient(90deg, rgba(183, 0, 27, 0.12) 0%, rgba(252, 253, 255, 0.95) 100%);
   color-scheme: light;
@@ -3831,24 +3833,25 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
   text-anchor: start;
 }
 
-/* Topology Side Drawer */
+/* Machine detail: a dialog in the middle of the window, as tall as what it says (the phone gets a bottom sheet, below) */
 .topology-drawer {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 340px;
-  max-width: 100%;
-  height: 100%;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(520px, calc(100% - 2rem));
+  max-height: min(85dvh, 780px);
   background: var(--bg-card);
-  border-left: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg), 0 0 0 100vmax var(--scrim);
   display: flex;
   flex-direction: column;
-  z-index: 40;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  z-index: 120;
   transition: transform 0.2s ease;
 }
+
+.drawer-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 
 .topology-drawer.hidden {
   display: none;
@@ -3986,13 +3989,16 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
   font-size: var(--fs-xs);
 }
 
-.drawer-footer {
-  padding: 1rem 1.25rem;
-  border-top: 1px solid var(--border-subtle);
+.drawer-actions {
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--border-subtle);
   background: var(--bg-card);
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 0.6rem;
 }
+.drawer-actions #drawer-view-overview-btn { margin-left: auto; }
 
 /* The terminal (static/console.js): a full-screen layer over the dashboard, or the whole tab of console.html. The layer's height
    follows the visible part of the screen (script), so the on-screen keyboard never covers the cursor. */
@@ -5068,8 +5074,14 @@ a.cmd-item, .web-link-tab { text-decoration: none; }
 /* Touch screens and narrow windows: the detail is a sheet at the bottom of the screen, not a strip over the map */
 @media (max-width: 700px) {
   .topology-drawer {
-    position: fixed; top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: none; height: auto; max-height: 82dvh;
-    border-left: 0; border-top: 1px solid var(--border-default); border-radius: var(--radius-lg) var(--radius-lg) 0 0; z-index: 120;
+    top: auto; bottom: 0; left: 0; right: 0; transform: none; width: auto; max-height: 85dvh;
+    border-width: 1px 0 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+  /* The handle: this sheet is pulled down to close it */
+  .topology-drawer .drawer-header { position: relative; padding-top: 1.35rem; touch-action: none; }
+  .topology-drawer .drawer-header::before {
+    content: ""; position: absolute; top: 0.5rem; left: 50%; width: 2.5rem; height: 4px; margin-left: -1.25rem;
+    border-radius: 999px; background: var(--border-default);
   }
   /* While the sheet is open the page behind it does not scroll (a swipe at the end of the sheet moved the page) */
   html:has(#tab-topology.active #topology-drawer:not(.hidden)) { overflow: hidden; }

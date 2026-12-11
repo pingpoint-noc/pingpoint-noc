@@ -6,7 +6,19 @@ Un único fichero que se sobrescribe en cada cierre. No contiene datos de ningú
 
 Di **«quiero seguir»** (o pega esto) en un chat nuevo dentro de este repo:
 
-> Quiero seguir con PingPoint NOC. Lee `AGENTS.md`, `docs/TRASPASO.md` (Estado del 24-11 y Pendiente) y `DESIGN.md` (secciones «Alertas: carril, franja y grupos», «Pulso de máquinas», «G21 as built», «Resúmenes por hora» y «Pendiente de diseño: tercer tema Console»). Comprueba con `git log origin/main..HEAD` qué hay sin subir (al cierre del 24-11 hay commits locales sin subir ni desplegar). No hagas push, etiquetas ni despliegues sin que te lo pida. Antes de dar algo por bueno corre la suite completa, y antes de desplegar mide contra la BD real (solo lectura) lo que toque consultas o vistas pesadas.
+> Quiero seguir con PingPoint NOC. Lee `AGENTS.md` y `docs/TRASPASO.md` (Estado del 11-12 y Pendiente). **Primero corre la suite completa** y arregla lo que salga. Comprueba con `git log origin/main..HEAD` qué hay sin subir. No hagas push, etiquetas ni despliegues sin que te lo pida.
+
+## Estado (11-12-2026)
+
+Subido a GitHub y desplegado en el CT de referencia (`.deployed-sha` lo dice).
+
+- **Topología:** los equipos se colocan por «Behind» (`depends_on` o `parent_id`), así las flechas bajan; las tarjetas por fila salen del ancho real y el encuadre usa lo dibujado. El mapa está **bloqueado** hasta pulsar *Move & zoom* (la rueda solo hace zoom con Ctrl). Rótulos DNS/SWITCH/AP. En la lista, toda la fila abre el detalle y el botón de terminal es más grande.
+- **Detalle de equipo:** ventana centrada (hoja inferior en el móvil) con título y accesos (terminal, webs, Overview) fijos arriba y el resto con scroll propio; se cierra con clic fuera, Escape, la X o, en el móvil, deslizando hacia abajo (`watchTopologyDrawerDismiss`).
+- **VM apagada:** un invitado *stopped* en Proxmox y sin arranque automático no alerta ni cuenta en «needs attention» (`alerts/guest_power.py`).
+- **Barra, Refresh, Incident Timeline y tabla Monitored Targets** arreglados al redimensionar (detalle en `CHANGELOG.md`).
+- **SUITE COMPLETA PENDIENTE (primera tarea):** tras estos bloques solo corrieron los tests de las zonas tocadas (167 en la última pasada; uno, `test_keyboard_controls_leave_room_for_the_session`, falló una vez y luego pasó 3 de 3: intermitente).
+- **Sin verificar:** el gesto de cerrar y el scroll en un móvil real (solo navegador simulado); posible solape de recuadros con dos nodos Proxmox (anterior a esto).
+- **Sin commitear:** `ROADMAP.md` (de otra sesión).
 
 ## Estado (9-12-2026)
 

@@ -119,6 +119,17 @@
         <button type="button" id="drawer-close-btn" class="btn-icon drawer-close-btn" title="Close details panel" aria-label="Close details panel"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
       </div>
 
+      <!-- The ways into the machine stay at hand, under the title -->
+      <div class="drawer-actions">
+        <div id="drawer-terminal" class="web-links hidden" aria-label="Terminal on this machine"></div>
+        <div id="drawer-web-links" class="web-links hidden" aria-label="Web interfaces of this machine"></div>
+        <button type="button" id="drawer-view-overview-btn" class="btn btn-primary btn-small">
+          Inspect in Overview &rarr;
+        </button>
+      </div>
+
+      <!-- What there is to read scrolls; title and actions stay -->
+      <div class="drawer-scroll">
       <div class="drawer-body">
         <!-- Status summary card -->
         <div class="drawer-status-card" id="drawer-status-card">
@@ -156,13 +167,8 @@
 
       <div id="drawer-new-guest" class="drawer-section hidden"></div>
 
-      <div class="drawer-footer">
-        <div id="drawer-terminal" class="web-links hidden" aria-label="Terminal on this machine"></div>
-        <div id="drawer-web-links" class="web-links hidden" aria-label="Web interfaces of this machine"></div>
-        <button type="button" id="drawer-view-overview-btn" class="btn btn-primary btn-small">
-          Inspect in Overview &rarr;
-        </button>
       </div>
+
     </aside>
     </div>
   </section>

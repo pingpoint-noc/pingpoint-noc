@@ -9,6 +9,8 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 ### Added
 - Topology cards say DNS, SWITCH or AP when the device has that role.
 - The Topology map is locked until "Move & zoom" is pressed, so scrolling the page no longer zooms or drags it; the console button of the list is larger and says what it opens; the page behind the phone's detail sheet no longer scrolls.
+- The machine detail is a dialog in the middle of the window (a bottom sheet on a phone), with its own scroll between a fixed
+  title and the ways in (terminal, web interfaces, Overview), kept at the top; it closes with a click outside and, on a phone, by pulling it down.
 - Incident Timeline: arrows to move the window, click an event to centre on it, the syslog messages in the chart's tooltip, markers grouped with a count, series named as in the legend (no more duplicate "Peak" series there).
 
 ### Fixed

@@ -1322,6 +1322,10 @@ function selectTopologyNode(nodeId) {
     return;
   }
 
+  var scroller = drawer && drawer.querySelector(".drawer-scroll");
+  if (scroller && drawer.getAttribute("data-node-id") !== nodeId) scroller.scrollTop = 0;
+  if (drawer) drawer.setAttribute("data-node-id", nodeId);
+
   // Update SVG node classes
   var i = 0;
   for (i = 0; i < nodeEls.length; i += 1) {
@@ -1728,6 +1732,8 @@ function initTopologyControls() {
     });
   }
 
+  watchTopologyDrawerDismiss();
+
   // Escape closes the drawer; with no drawer open it locks the map again
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
@@ -1750,6 +1756,54 @@ function setTopologyUnlocked(unlocked) {
     button.setAttribute("aria-pressed", unlocked ? "true" : "false");
     button.textContent = unlocked ? "Done" : "Move & zoom";
   }
+}
+
+// The detail dialog closes with a click outside it, and the phone's bottom sheet also by pulling it down
+function watchTopologyDrawerDismiss() {
+  var drawer = document.getElementById("topology-drawer");
+  if (!drawer) return;
+  var scroller = drawer.querySelector(".drawer-scroll");
+  var phone = window.matchMedia("(max-width: 700px)");
+
+  // Capture: the target is still in the page. Only the dashboard counts as outside (not the terminal or a message over it)
+  document.addEventListener("click", function (e) {
+    if (!TOPOLOGY_STATE.selectedNodeId || drawer.classList.contains("hidden") || drawer.contains(e.target)) return;
+    if (!e.target.closest || !e.target.closest(".noc-shell, header")) return;
+    // the click that dismisses does nothing else: the page behind is dimmed
+    e.preventDefault();
+    e.stopPropagation();
+    selectTopologyNode(null);
+  }, true);
+
+  var startY = null;
+  var pulled = 0;
+  var settle = function () {
+    drawer.style.transform = "";
+    startY = null;
+    pulled = 0;
+  };
+  drawer.addEventListener("touchstart", function (e) {
+    var fromTop = e.target.closest(".drawer-header") || scroller.scrollTop <= 0;
+    startY = phone.matches && e.touches.length === 1 && fromTop ? e.touches[0].clientY : null;
+    pulled = 0;
+  }, { passive: true });
+  drawer.addEventListener("touchmove", function (e) {
+    if (startY === null) return;
+    var dy = e.touches[0].clientY - startY;
+    if (dy <= 0 && !pulled) {
+      startY = null;  // going up: an ordinary scroll
+      return;
+    }
+    e.preventDefault();
+    pulled = Math.max(0, dy);
+    drawer.style.transform = "translateY(" + pulled + "px)";
+  }, { passive: false });
+  drawer.addEventListener("touchend", function () {
+    var close = pulled > 90;
+    settle();
+    if (close) selectTopologyNode(null);
+  });
+  drawer.addEventListener("touchcancel", settle);
 }
 
 // The panel follows the window: when its size changes the map is laid out again if the number of cards per row changed,
