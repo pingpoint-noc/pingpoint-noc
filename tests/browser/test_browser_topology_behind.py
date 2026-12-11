@@ -81,9 +81,9 @@ FRAMING = """() => {
 
 
 class TopologyBehindTest(BrowserTestCase):
-    def open_fixture(self, page):
+    def open_fixture(self, page, topology=TOPOLOGY):
         page.route("**/api/topology*", lambda route: route.fulfill(status=200, content_type="application/json",
-                                                                 body=json.dumps(TOPOLOGY)))
+                                                                 body=json.dumps(topology)))
         page.reload()
         open_topology(page)
         page.wait_for_selector('.topo-node[data-node-id="access-point"]')
@@ -98,6 +98,16 @@ class TopologyBehindTest(BrowserTestCase):
             self.assertLess(y["switch"], y[child], child + " is not below the switch")
         self.assertLess(y["pve"], y["apps"])
         self.assertLess(y["core"], y["service"], "what runs behind a guest is not below it")
+        self.assertEqual(page.evaluate(CROSSINGS), [])
+        self.assertEqual(page.evaluate(OVERLAPS), [])
+
+    def test_the_cable_of_a_free_standing_hypervisor_crosses_no_card(self):
+        # The hypervisor sits behind nothing: its cable drops from the subnet past the switch and what hangs from it
+        free = dict(TOPOLOGY, nodes=[dict(n, depends_on=None) if n["id"] == "pve" else n for n in TOPOLOGY["nodes"]],
+                    links=[x for x in TOPOLOGY["links"] if x["target"] != "pve"] + [link(SUBNET, "pve", "network")])
+        page = self.open_page()
+        self.open_fixture(page, free)
+        self.assertEqual(page.evaluate(CROSSINGS.replace(".link-dependency", ".link-network")), [])
         self.assertEqual(page.evaluate(CROSSINGS), [])
         self.assertEqual(page.evaluate(OVERLAPS), [])
 

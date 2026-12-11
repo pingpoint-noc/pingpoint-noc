@@ -4176,7 +4176,7 @@ function computeTopologyLayout(nodes, links) {
     var inThisRow = Math.min(perRow, topHosts.length - hRow * perRow);
     var thisRowW = inThisRow * STEP_X - GAP_X;
     var hx = hostStartX + Math.max(0, (topRowW - (topRows > 1 ? rowStagger : 0) - thisRowW) / 2) + (hRow % 2 === 1 ? rowStagger : 0) + hCol * STEP_X;
-    if (looseHypervisor && inThisRow >= 2) {
+    if (looseHypervisor) {  // a lone card goes to one side too
       var onLeft = Math.ceil(inThisRow / 2);
       hx = hCol < onLeft
         ? middleX - CENTER_GAP / 2 - (onLeft - hCol) * CARD_HOST_W - (onLeft - hCol - 1) * GAP_X
@@ -4221,6 +4221,10 @@ function computeTopologyLayout(nodes, links) {
     var drift = 0;
     for (i = 0; i < xs.length; i += 1) drift += xs[i] - wanted[i].x;
     drift = xs.length ? drift / xs.length : 0;
+    // a branch that hangs from one side of a free-standing hypervisor's cable stays on that side
+    if (looseHypervisor && row.every(function (h) { return upstreamOf(h) && centreOf(upstreamOf(h)) < middleX; })) {
+      drift = Math.max(drift, xs[xs.length - 1] + CARD_HOST_W - (middleX - CENTER_GAP / 2));
+    }
     for (i = 0; i < wanted.length; i += 1) put(wanted[i].h, xs[i] - drift, y);
   };
 
@@ -4365,7 +4369,9 @@ function computeTopologyLayout(nodes, links) {
       shiftIds(guestCards, hostSpan.mid - guestSpan.mid);
     }
   }
-  hostSpan = layerSpan(topHosts.length ? layerIds(topHosts) : hostIds);
+  // over the first band; over the hypervisor when its cable comes straight from the subnet, so that it drops straight
+  var cabled = hypervisorCards.filter(function (h) { return !upstreamOf(h); });
+  hostSpan = layerSpan(layerIds(cabled.length ? cabled : topHosts.length ? topHosts : layers.hosts));
   if (hostSpan) {
     shiftIds(layerIds(layers.routers), hostSpan.mid - (layerSpan(layerIds(layers.routers)) || hostSpan).mid);
     shiftIds(layerIds(layers.subnets), hostSpan.mid - (layerSpan(layerIds(layers.subnets)) || hostSpan).mid);
