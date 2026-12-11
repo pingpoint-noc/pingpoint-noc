@@ -517,7 +517,23 @@ function computeTopologyLayout(nodes, links) {
     }
     return depth;
   };
-  var plainHosts = layers.hosts.filter(function (x) { return x.type !== "hypervisor"; });
+  // A machine behind a guest (a service that runs inside a container) goes below the guests, not in the bands above them
+  var guestIds = {};
+  layers.guests.forEach(function (g) { guestIds[g.id] = true; });
+  var behindOf = function (h) { return h.depends_on || h.parent_id; };
+  var underGuest = {};
+  var grew = true;
+  var isUnder = function (h) { return !underGuest[h.id] && (guestIds[behindOf(h)] || underGuest[behindOf(h)]); };
+  var underRows = [];
+  while (grew) {
+    var level = layers.hosts.filter(function (h) { return h.type !== "hypervisor" && isUnder(h); });
+    grew = level.length > 0;
+    if (grew) underRows.push(level);
+    level.forEach(function (h) { underGuest[h.id] = true; });
+  }
+  var carries = {};  // guests something sits behind
+  underRows.forEach(function (row) { row.forEach(function (h) { carries[behindOf(h)] = true; }); });
+  var plainHosts = layers.hosts.filter(function (x) { return x.type !== "hypervisor" && !underGuest[x.id]; });
   var hypervisorCards = layers.hosts.filter(function (x) { return x.type === "hypervisor"; });
   var bands = [];
   plainHosts.forEach(function (h) {
@@ -641,7 +657,8 @@ function computeTopologyLayout(nodes, links) {
       var parentMid = pPos.x + pPos.width / 2;
       // Machines nothing monitors yet go in a block of their own below the monitored ones (a divider and a caption are
       // drawn between the two), so they do not look like children of the containers above them.
-      var monitored = guestsByParent[parentId].filter(function (x) { return !x.unmonitored; });
+      var monitored = guestsByParent[parentId].filter(function (x) { return !x.unmonitored; })
+        .sort(function (p, q) { return (carries[p.id] ? 1 : 0) - (carries[q.id] ? 1 : 0); });
       var fresh = guestsByParent[parentId].filter(function (x) { return x.unmonitored; });
       var nextY = guestY;
       [monitored, fresh].forEach(function (gList, groupIndex) {
@@ -692,6 +709,20 @@ function computeTopologyLayout(nodes, links) {
     }
   }
 
+  // What sits behind a guest: below everything drawn so far (and below the cluster box), centred under that guest
+  if (underRows.length) {
+    var underY = Math.max.apply(null, Object.keys(positions).map(function (id) { return positions[id].y + positions[id].height; })) +
+      ROW_GAP + BAND_GAP;
+    underRows.forEach(function (row) {
+      var sorted = row.slice().sort(function (p, q) { return centreOf(behindOf(p)) - centreOf(behindOf(q)); });
+      var xs = sorted.map(function (h) { return centreOf(behindOf(h)) - CARD_HOST_W / 2; });
+      var j = 0;
+      for (j = 1; j < xs.length; j += 1) xs[j] = Math.max(xs[j], xs[j - 1] + STEP_X);
+      sorted.forEach(function (h, k2) { put(h, xs[k2], underY); });
+      underY += ROW_STEP + BAND_GAP;
+    });
+  }
+
   // Centre the layers on each other: the hypervisor row sits over its guests (or the guests under the hosts when those
   // are wider), and the router and subnets over the host row, so one wide row does not leave the rest in a corner.
   var layerIds = function (list) {
@@ -709,15 +740,15 @@ function computeTopologyLayout(nodes, links) {
   var shiftIds = function (ids, dx) {
     ids.forEach(function (id) { positions[id].x += dx; });
   };
-  var hostIds = layerIds(layers.hosts);
-  var guestIds = layerIds(layers.guests);
+  var hostIds = layerIds(layers.hosts.filter(function (h) { return !underGuest[h.id]; }));
+  var guestCards = layerIds(layers.guests.concat(layers.hosts.filter(function (h) { return underGuest[h.id]; })));
   var hostSpan = layerSpan(hostIds);
-  var guestSpan = layerSpan(guestIds);
+  var guestSpan = layerSpan(guestCards);
   if (hostSpan && guestSpan) {
     if (guestSpan.w >= hostSpan.w) {
       shiftIds(hostIds, guestSpan.mid - hostSpan.mid);
     } else {
-      shiftIds(guestIds, hostSpan.mid - guestSpan.mid);
+      shiftIds(guestCards, hostSpan.mid - guestSpan.mid);
     }
   }
   hostSpan = layerSpan(topHosts.length ? layerIds(topHosts) : hostIds);
@@ -926,12 +957,13 @@ function renderTopologyGraph() {
       }
 
       var midY = (sy + ty) / 2;
-      // A dependency has an arrowhead. It is a solid triangle of its own (a line marker is cut by the dashes and grows with the
+      // Dependency and hosted-guest lines have an arrowhead. It is a solid triangle of its own (a line marker is cut by the dashes and grows with the
       // line), and the line stops where the head begins. Both ends of the curve are vertical, so the head is vertical too.
       var ARROW_LEN = 10;
       var STUB_LEN = 22;  // straight and vertical, between the curve and the head
       var headD = "";
       var d = "";
+      var hasHead = link.type === "dependency" || link.type === "hypervisor_host";
       if (Math.abs(sPos.y - tPos.y) < sPos.height) {
         // Side by side (a card dragged, or a loop): from the facing sides, so the line does not run through both cards
         var dir = tx > sx ? 1 : -1;
@@ -939,13 +971,13 @@ function renderTopologyGraph() {
         var toX = tx - dir * tPos.width / 2;
         var fromY = sPos.y + sPos.height / 2;
         var toY = tPos.y + tPos.height / 2;
-        var endX = link.type === "dependency" ? toX - dir * ARROW_LEN : toX;
+        var endX = hasHead ? toX - dir * ARROW_LEN : toX;
         var midX = (fromX + toX) / 2;
         d = "M " + fromX + " " + fromY + " C " + midX + " " + fromY + ", " + midX + " " + toY + ", " + endX + " " + toY;
-        if (link.type === "dependency") {
+        if (hasHead) {
           headD = "M " + toX + " " + toY + " L " + endX + " " + (toY - 5) + " L " + endX + " " + (toY + 5) + " Z";
         }
-      } else if (link.type === "dependency") {
+      } else if (hasHead) {
         var headDir = sy > ty ? 1 : -1;  // 1: the line comes up from below, the tip points up
         var lineEndY = ty + headDir * ARROW_LEN;
         var curveEndY = ty + headDir * (ARROW_LEN + STUB_LEN);
@@ -964,16 +996,12 @@ function renderTopologyGraph() {
       pathEl.setAttribute("data-source", link.source);
       pathEl.setAttribute("data-target", link.target);
 
-      if (link.type === "hypervisor_host") {
-        pathEl.setAttribute("marker-end", "url(#topo-arrow-hyp)");
-      }
-
       layerLinks.appendChild(pathEl);
       if (headD) {
         // right after its line: the stylesheet dims and highlights it together with the line (adjacent sibling)
         var headEl = document.createElementNS("http://www.w3.org/2000/svg", "path");
         headEl.setAttribute("d", headD);
-        headEl.setAttribute("class", "topo-link-head");
+        headEl.setAttribute("class", "topo-link-head" + (link.type === "hypervisor_host" ? " head-hosted" : ""));
         layerLinks.appendChild(headEl);
       }
     }

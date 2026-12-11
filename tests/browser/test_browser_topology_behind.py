@@ -28,6 +28,7 @@ TOPOLOGY = {
         node("dns", "server", behind="switch"),
         node("switch", "server", behind="router"),
         node("pve", "hypervisor", behind="switch"),
+        node("service", "server", behind="core"),
     ] + [node(name, "guest", parent="pve") for name in GUESTS],
     "links": [
         link("router", SUBNET, "interface"),
@@ -36,6 +37,7 @@ TOPOLOGY = {
         link("switch", "access-point", "dependency"),
         link("switch", "dns", "dependency"),
         link("switch", "pve", "dependency"),
+        link("core", "service", "dependency"),
     ] + [link("pve", name, "hypervisor_host") for name in GUESTS],
     "subnets": [{"id": SUBNET, "name": "lan", "cidr": "192.0.2.0/24", "interface_name": "lan", "nodes_count": 4}],
 }
@@ -95,6 +97,7 @@ class TopologyBehindTest(BrowserTestCase):
         for child in ("access-point", "dns", "pve"):
             self.assertLess(y["switch"], y[child], child + " is not below the switch")
         self.assertLess(y["pve"], y["apps"])
+        self.assertLess(y["core"], y["service"], "what runs behind a guest is not below it")
         self.assertEqual(page.evaluate(CROSSINGS), [])
         self.assertEqual(page.evaluate(OVERLAPS), [])
 
