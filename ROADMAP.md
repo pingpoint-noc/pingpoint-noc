@@ -206,7 +206,7 @@ installs; N: needs a decision or a real device first). Nothing here is done yet.
 | # | Task | Done when | Risk | Unattended |
 |---|---|---|---|---|
 | M1 (done 2026-12-19) | Key `memory_threshold_pct` in `device_settings` (no migration), validated 10 to 100; `evaluate_host_health` reads it before the global `alert_host_memory_pct`; a field in Settings > Monitored Targets. | Tests: a host at 95 % with its own 99 % does not alert while another at 95 % does with the global 90 %; above its own limit it alerts and says so; `PUT` rejects text, below 10, above 100 and booleans. | Low | S |
-| M2 | The Health view and `/api/host-health` still show the global limit ("alert above 90 %") for every device: show the device's own one. | Health cell and thresholds reflect a device override. | Low | S |
+| M2 (done 2026-12-19) | The Health view and `/api/host-health` showed the global limit ("alert above 90 %", and the amber tint) for every device: `memory_limit_pct` per device in `/api/host-health` drives the cell, its tooltip and its colour; the memory line of the device history chart uses the device's own limit too. | Tests: a device with its own limit reports it and the others keep the global one; the history chart draws the device's own line. | Low | S |
 
 ### P1: Resources panel and telemetry coverage
 

@@ -1042,6 +1042,8 @@ def get_host_health_view(repo, now_ts, thresholds):
 
     A device with no health sample says why in 'reason'; a missing value is never shown as 0.
     """
+    from alerts.engine import device_memory_threshold  # local: the engine imports this module
+
     devices = []
     newest = None
     for device in repo.list_monitored_devices():
@@ -1052,6 +1054,7 @@ def get_host_health_view(repo, now_ts, thresholds):
         source = "telemetry" if has_telemetry else "snmp"
         rows = repo.get_latest_metric_rows(device["id"], HOST_HEALTH_METRICS)
         services = repo.list_host_services(device["id"])
+        own_memory_limit = device_memory_threshold(repo, device["id"])
         item = {
             "device_id": device["id"],
             "name": device["name"],
@@ -1059,6 +1062,8 @@ def get_host_health_view(repo, now_ts, thresholds):
             "reports_health": len(rows) > 0,
             "cpu_pct": None,
             "memory_pct": None,
+            # the limit the memory alert really uses for this device: its own override, else the global one
+            "memory_limit_pct": own_memory_limit if own_memory_limit is not None else thresholds.get("memory_pct"),
             "disks": [],
             "services": services,
             "as_of_utc": None,

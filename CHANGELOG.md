@@ -16,6 +16,7 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 - Incident Timeline: arrows to move the window, click an event to centre on it, the syslog messages in the chart's tooltip, markers grouped with a count, series named as in the legend (no more duplicate "Peak" series there).
 
 ### Fixed
+- A device with its own memory threshold shows it in the Health view (value, tooltip and colour, from the new `memory_limit_pct` of `/api/host-health`) and on the memory line of its history chart, instead of the global limit.
 - Guests deleted in Proxmox are forgotten after the next complete poll (they stayed forever as stopped machines).
 - Topology: a silenced alert no longer colours the card or adds to its alert count, and the terminal shortcut sits a few pixels lower so it does not crowd the alert badge on the card's corner.
 - Topology places a machine below what it sits behind, so a switch is no longer drawn under the machines that depend on it and the dependency arrows point down. The "Proxmox Hosted Guest" lines get their dashed style (they never did). The map picks the cards per row from the width and height of the panel, is centred on what is drawn and redraws when the window changes.

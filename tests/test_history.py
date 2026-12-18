@@ -84,6 +84,15 @@ class HistoryEndpointTest(DigestBase):
         self.assertEqual(data["charts"]["cpu"]["series"][0]["points"][0]["value"], 12.0)
         self.assertIsNotNone(data["charts"]["cpu"]["threshold"])
 
+    def test_the_memory_line_is_the_devices_own_threshold_when_it_has_one(self):
+        self.add_router()
+        client = self.client()
+        self.assertEqual(client.get("/api/devices/router/history?range=1h").json()["charts"]["memory"]["threshold"], 90.0)
+        self.repo.set_device_settings("router", {"memory_threshold_pct": "99"}, NOW)
+        data = client.get("/api/devices/router/history?range=1h").json()
+        self.assertEqual(data["charts"]["memory"]["threshold"], 99.0)
+        self.assertEqual(data["charts"]["cpu"]["threshold"], 90.0)  # only memory is overridden
+
     def test_404_and_400(self):
         self.add_router()
         client = self.client()

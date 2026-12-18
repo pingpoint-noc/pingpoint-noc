@@ -63,6 +63,18 @@ class HostHealthViewTest(unittest.TestCase):
         self.repo.set_settings({"alert_host_memory_pct": "80"}, NOW)
         self.assertEqual(self.get()["thresholds"]["memory_pct"], 80)
 
+    def test_a_device_with_its_own_memory_threshold_reports_that_limit_and_the_others_the_global_one(self):
+        self.record_health("r1", NOW - 20, memory=92.0)
+        self.record_health("sw1", NOW - 20, memory=92.0)
+        devices = self.by_id(self.get())
+        self.assertEqual((devices["r1"]["memory_limit_pct"], devices["sw1"]["memory_limit_pct"]), (90, 90))
+        self.repo.set_device_settings("r1", {"memory_threshold_pct": "99"}, NOW)
+        data = self.get()
+        devices = self.by_id(data)
+        self.assertEqual(devices["r1"]["memory_limit_pct"], 99.0)
+        self.assertEqual(devices["sw1"]["memory_limit_pct"], 90)
+        self.assertEqual(data["thresholds"]["memory_pct"], 90)  # the global value does not change
+
     def test_a_device_without_health_metrics_says_it_does_not_report_them(self):
         data = self.get()
         sw1 = self.by_id(data)["sw1"]

@@ -561,10 +561,12 @@ async function loadHostHealth() {
       }
       tr.setAttribute("data-reports", "1");
       var source = dev.source === "telemetry" ? "Agent" : "SNMP";
+      // a device's own memory threshold (Settings > Monitored Targets) replaces the global one
+      var memoryLimit = dev.memory_limit_pct !== null && dev.memory_limit_pct !== undefined ? dev.memory_limit_pct : limits.memory_pct;
       tr.innerHTML = "<th>" + escapeHtml(dev.name) + "</th>" +
         "<td data-label='Source'><span class='badge badge-subtle'>" + source + "</span></td>" +
         hostHealthCell("CPU", dev.cpu_pct, limits.cpu_pct, dev.status, "alert above " + limits.cpu_pct + " %, sustained") +
-        hostHealthCell("Memory", dev.memory_pct, limits.memory_pct, dev.status, "alert above " + limits.memory_pct + " %") +
+        hostHealthCell("Memory", dev.memory_pct, memoryLimit, dev.status, "alert above " + memoryLimit + " %") +
         hostHealthDisks(dev, limits) +
         hostHealthServices(dev) +
         "<td data-label='Sample' class='text-dim'>" + escapeHtml(healthSampleAge(dev)) + "</td>";

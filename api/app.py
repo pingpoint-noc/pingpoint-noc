@@ -1063,6 +1063,9 @@ def create_app(db_path, clock=utc_now, console_connector=None):
         """CPU, memory, disk use and disk temperature of one machine over the range, with the alert thresholds (G21)."""
         eff = engine.load_effective_settings(repo)
         thresholds = {key: eff.get(key) for key in ("host_cpu_pct", "host_memory_pct", "host_disk_pct", "disk_temp_c")}
+        own_memory_limit = engine.device_memory_threshold(repo, device_id)
+        if own_memory_limit is not None:
+            thresholds["host_memory_pct"] = own_memory_limit  # the device's own limit, as the alert uses it
         try:
             view = history.get_device_history_view(repo, device_id, clock(), range, thresholds)
         except ValueError as exc:
