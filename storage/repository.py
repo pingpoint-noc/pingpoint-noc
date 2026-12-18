@@ -512,6 +512,10 @@ class StorageRepository(ABC):
     def list_proxmox_guests(self, hypervisor_id):
         """List all virtual guests hosted on a Proxmox hypervisor."""
 
+    def prune_proxmox_guests(self, hypervisor_id, keep_vmids):
+        """Forget the guests of a hypervisor that it no longer lists (deleted in Proxmox); return how many were removed."""
+        raise NotImplementedError
+
     def link_proxmox_guest(self, hypervisor_id, vmid, device_id):
         """Tie a guest to a monitored device (and put the device behind the hypervisor)."""
         raise NotImplementedError

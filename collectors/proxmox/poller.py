@@ -288,6 +288,12 @@ def poll_proxmox_device(repo, device, now_ts=None, client_factory=None, environ=
             guests_count += 1
             guest_metrics.extend(guest_usage_metrics(ct))
 
+        # A guest deleted in Proxmox is no longer listed: forget it (otherwise it stays forever as a stopped machine)
+        listed_vmids = [vm["vmid"] for vm in qemu_vms] + [ct["vmid"] for ct in lxc_containers]
+        removed = repo.prune_proxmox_guests(device_id, listed_vmids)
+        if removed:
+            LOGGER.info("Proxmox %s: %s guest(s) no longer exist and were forgotten", device_id, removed)
+
         # History of every running guest (CPU, memory, disk), kept on the hypervisor with the vmid as the label: the fleet view draws it.
         if guest_metrics:
             repo.record_device_metrics(device_id, now_ts, guest_metrics)

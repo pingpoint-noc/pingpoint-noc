@@ -86,6 +86,20 @@ class TestProxmoxStorage(unittest.TestCase):
         self.assertEqual(hypervisor_guest["hypervisor_id"], "pve-node-1")
         self.assertEqual(hypervisor_guest["vmid"], 104)
 
+    def test_prune_forgets_only_guests_the_hypervisor_no_longer_lists(self):
+        for vmid, name in ((100, "kept"), (101, "gone"), (102, "also-gone")):
+            self.repo.upsert_proxmox_guest(hypervisor_id="pve-node-1", vmid=vmid, guest_type="lxc", name=name, status="stopped")
+        self.repo.ensure_device(device_id="pve-node-2", name="Other node", ip="192.168.88.95", device_type="proxmox")
+        self.repo.upsert_proxmox_guest(hypervisor_id="pve-node-2", vmid=101, guest_type="lxc", name="other-node", status="running")
+
+        self.assertEqual(self.repo.prune_proxmox_guests("pve-node-1", [100]), 2)
+        self.assertEqual([g["vmid"] for g in self.repo.list_proxmox_guests("pve-node-1")], [100])
+        # another hypervisor's guests are not touched, and a second pass has nothing left to remove
+        self.assertEqual([g["vmid"] for g in self.repo.list_proxmox_guests("pve-node-2")], [101])
+        self.assertEqual(self.repo.prune_proxmox_guests("pve-node-1", [100]), 0)
+        # a node that lists nothing any more has no guests left
+        self.assertEqual(self.repo.prune_proxmox_guests("pve-node-1", []), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

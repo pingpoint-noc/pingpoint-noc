@@ -112,6 +112,45 @@ class TestProxmoxPoller(unittest.TestCase):
         self.assertIn("pve_mem_used_pct", latest)
         self.assertIn("pve_rootfs_used_pct", latest)
 
+    @patch("collectors.proxmox.poller.ProxmoxApiClient")
+    def test_a_guest_deleted_in_proxmox_is_forgotten_but_a_failed_poll_forgets_nothing(self, mock_client_cls):
+        mock_client = MagicMock()
+        mock_client_cls.return_value = mock_client
+        lists = {"/nodes/proxmox/qemu": self.sample_qemu, "/nodes/proxmox/lxc": self.sample_lxc}
+
+        def mock_get(endpoint, params=None):
+            if endpoint == "/nodes/proxmox/status":
+                return self.sample_status["data"]
+            if endpoint == "/nodes/proxmox/storage":
+                return self.sample_storage["data"]
+            if endpoint in lists:
+                return lists[endpoint]
+            return []
+
+        mock_client.get.side_effect = mock_get
+        device = self.repo.get_device_status("pve-node-1")
+        self.assertTrue(poll_proxmox_device(self.repo, device, now_ts=2000)["ok"])
+        before = {g["vmid"] for g in self.repo.list_proxmox_guests("pve-node-1")}
+        self.assertIn(104, before)
+        self.assertTrue(len(before) >= 3)
+
+        # a poll that fails half way (the container list cannot be read) leaves the known guests alone
+        def failing_get(endpoint, params=None):
+            if endpoint == "/nodes/proxmox/lxc":
+                raise RuntimeError("timeout")
+            return mock_get(endpoint, params)
+
+        mock_client.get.side_effect = failing_get
+        self.assertFalse(poll_proxmox_device(self.repo, device, now_ts=2100)["ok"])
+        self.assertEqual({g["vmid"] for g in self.repo.list_proxmox_guests("pve-node-1")}, before)
+
+        # container 104 is deleted in Proxmox: the next complete poll forgets it
+        lists["/nodes/proxmox/lxc"] = [ct for ct in self.sample_lxc if int(ct["vmid"]) != 104] if isinstance(self.sample_lxc, list) \
+            else {**self.sample_lxc, "data": [ct for ct in self.sample_lxc["data"] if int(ct["vmid"]) != 104]}
+        mock_client.get.side_effect = mock_get
+        self.assertTrue(poll_proxmox_device(self.repo, device, now_ts=2200)["ok"])
+        self.assertEqual({g["vmid"] for g in self.repo.list_proxmox_guests("pve-node-1")}, before - {104})
+
 
 if __name__ == "__main__":
     unittest.main()

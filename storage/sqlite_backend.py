@@ -4135,6 +4135,25 @@ class SQLiteRepository(StorageRepository):
         finally:
             conn.close()
 
+    def prune_proxmox_guests(self, hypervisor_id, keep_vmids):
+        """Forget the guests of a hypervisor that it no longer lists (deleted in Proxmox); return how many were removed.
+        Called only after a complete poll, so a failed poll never empties the list."""
+        keep = sorted({int(vmid) for vmid in keep_vmids})
+        conn = self.open_write()
+        try:
+            with write_transaction(conn):
+                if keep:
+                    marks = ",".join("?" for _ in keep)
+                    cursor = conn.execute(
+                        "DELETE FROM proxmox_guests WHERE hypervisor_id = ? AND vmid NOT IN (" + marks + ");",
+                        [hypervisor_id] + keep,
+                    )
+                else:
+                    cursor = conn.execute("DELETE FROM proxmox_guests WHERE hypervisor_id = ?;", (hypervisor_id,))
+                return cursor.rowcount
+        finally:
+            conn.close()
+
     def link_proxmox_guest(self, hypervisor_id, vmid, device_id):
         """Tie a guest to a monitored device now (the poller would do it within a cycle): the device sits behind the
         hypervisor and depends on it unless it already depends on something else."""
