@@ -141,7 +141,9 @@ class NewGuestsTest(BrowserTestCase):
         self.assertIn("web-new", row.inner_text())
         row.get_by_role("button", name="Bring back").click()
         page.locator("#ignored-guests-bar.hidden").wait_for(state="attached")
-        page.click("#nav-tab-topology")
+        # The settings page is long and the tab bar moves while the list shrinks, so a pointer click can land beside the button:
+        # the click is sent to the button itself.
+        page.locator("#nav-tab-topology").dispatch_event("click")
         page.wait_for_selector('.topo-node[data-node-id="%s"]' % NODE)
 
 

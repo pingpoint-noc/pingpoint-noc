@@ -229,6 +229,33 @@ class TestNetworkTopology(unittest.TestCase):
         self.assertEqual(maint_node["status"], "maintenance")
         self.assertTrue(maint_node["in_maintenance"])
 
+    def test_a_silenced_alert_neither_colours_the_card_nor_counts(self):
+        self.repo.ensure_device(device_id="dev-quiet", name="Quiet Device", ip="192.168.88.30", device_type="linux")
+        self.repo.update_device_reachability("dev-quiet", reachable=True, now_ts=self.now)
+        for target in ("eth1", "eth2"):
+            self.repo.create_alert(
+                device_id="dev-quiet",
+                rule_id="interface_down",
+                target=target,
+                severity="critical",
+                status="firing",
+                first_triggered_utc=self.now - 60,
+                fired_utc=self.now - 60,
+                last_eval_utc=self.now,
+                message="Interface down",
+            )
+        node = next(n for n in get_network_topology(self.repo, self.now)["nodes"] if n["id"] == "dev-quiet")
+        self.assertEqual((node["status"], node["active_alerts_count"]), ("critical", 2))
+        self.repo.set_silence("dev-quiet", "interface_down", "eth1", self.now + 3600, self.now, "port not used")
+        node = next(n for n in get_network_topology(self.repo, self.now)["nodes"] if n["id"] == "dev-quiet")
+        self.assertEqual((node["status"], node["active_alerts_count"]), ("critical", 1))
+        self.repo.set_silence("dev-quiet", "interface_down", "eth2", self.now + 3600, self.now, "port not used")
+        node = next(n for n in get_network_topology(self.repo, self.now)["nodes"] if n["id"] == "dev-quiet")
+        self.assertEqual((node["status"], node["active_alerts_count"]), ("healthy", 0))
+        # once the silence has expired the alert counts again
+        node = next(n for n in get_network_topology(self.repo, self.now + 7200)["nodes"] if n["id"] == "dev-quiet")
+        self.assertEqual(node["active_alerts_count"], 2)
+
     def test_api_endpoint_get_topology(self):
         app = create_app(self.tmp.name, clock=lambda: self.now)
         client = TestClient(app)

@@ -3671,10 +3671,12 @@ def get_network_topology(repo, now_ts):
     """Aggregate infrastructure graph: nodes, links, and subnets for the Topology View."""
     devices = repo.list_monitored_devices()
     active_alerts = repo.list_alerts(status="firing", limit=1000)
+    # A silenced alert is one the owner chose not to hear about: it neither colours the card nor adds to its count
+    silenced = {(s["device_id"], s["rule_id"], s["target"]) for s in repo.list_silences(now_ts)}
     alerts_by_device = {}
     for alt in active_alerts:
         dev_id = alt.get("device_id")
-        if dev_id:
+        if dev_id and (dev_id, alt.get("rule_id"), alt.get("target")) not in silenced:
             alerts_by_device.setdefault(dev_id, []).append(alt)
 
     # Active maintenance windows

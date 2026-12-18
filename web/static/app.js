@@ -4022,6 +4022,7 @@ var TOPO_CARD_TEXT_X = 34;  // one left edge for the three lines of text
 var TOPO_CARD_BADGE_Y = 20;
 var TOPO_CARD_TITLE_Y = 43;
 var TOPO_CARD_SUB_Y = 65;
+var TOPO_TERM_DROP = 3;  // the shortcut sits this much below the label row, clear of the alert badge hanging on the top border
 
 function computeTopologyLayout(nodes, links) {
   var positions = {};
@@ -4691,8 +4692,8 @@ function renderTopologyGraph() {
         termSvg =
           '<a class="topo-node-term" aria-label="Open ' + (node.console.kind === "vm" ? "the screen" : "a terminal") + ' of ' + escapeHtml(node.label) + '">' +
           '<title>Open ' + (node.console.kind === "vm" ? "the screen" : "a terminal") + ' of ' + escapeHtml(node.label) + '</title>' +
-          '<rect x="' + (pos.x + pos.width - 44) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y - 11) + '" width="30" height="22" rx="5"></rect>' +
-          '<text x="' + (pos.x + pos.width - 29) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y) + '">' + (node.console.kind === "vm" ? "GUI" : "&gt;_") + '</text></a>';
+          '<rect x="' + (pos.x + pos.width - 44) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y - 11 + TOPO_TERM_DROP) + '" width="30" height="22" rx="5"></rect>' +
+          '<text x="' + (pos.x + pos.width - 29) + '" y="' + (pos.y + TOPO_CARD_BADGE_Y + TOPO_TERM_DROP) + '">' + (node.console.kind === "vm" ? "GUI" : "&gt;_") + '</text></a>';
       }
 
       nodeGroup.innerHTML = '<title>' + escapeHtml(node.label + (node.ip ? " · " + node.ip : "")) + '</title>' + cardInner + termSvg;
