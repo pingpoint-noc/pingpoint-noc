@@ -245,6 +245,11 @@
                 <p id="tune-bw-hint" class="dest-blurb">For a device whose link speed is unknown or wrong (a NAS on a virtual NIC). It replaces both the global limit and the share of the link.</p>
               </div>
               <div class="settings-field">
+                <label for="tune-memory-pct">Memory alert threshold (%)</label>
+                <input id="tune-memory-pct" class="form-input" type="number" min="10" max="100" step="any" inputmode="decimal" placeholder="global" aria-describedby="tune-memory-hint">
+                <p id="tune-memory-hint" class="dest-blurb">For a host whose memory is full on purpose (a ZFS NAS caches in RAM). It replaces the global memory threshold.</p>
+              </div>
+              <div class="settings-field">
                 <label for="tune-ignored-ifaces">Also ignore interfaces matching</label>
                 <input id="tune-ignored-ifaces" class="form-input" type="text" maxlength="200" spellcheck="false" placeholder="regular expression, e.g. ^wg-">
               </div>

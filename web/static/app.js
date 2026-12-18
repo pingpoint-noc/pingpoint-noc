@@ -10976,6 +10976,12 @@ async function loadDeviceTuning(keepMessage) {
     latency.value = view.overrides.icmp_latency_ms || "";
     ignored.value = view.overrides.ignored_interfaces || "";
     bwLimit.value = view.overrides.bw_threshold_bps || "";
+    var memoryPct = document.getElementById("tune-memory-pct");
+    if (memoryPct) {
+      memoryPct.value = view.overrides.memory_threshold_pct || "";
+      var globalMem = view.global && view.global.memory_threshold_pct;
+      memoryPct.placeholder = globalMem ? "global: " + globalMem : "global";
+    }
     syslogIgnore.value = view.overrides.syslog_burst_ignore || "";
     var guestSelect = document.getElementById("tune-guest");
     if (guestSelect) {
@@ -11085,11 +11091,13 @@ async function saveDeviceTuning() {
     return;
   }
   var bwLimit = document.getElementById("tune-bw-limit");
+  var memoryPctField = document.getElementById("tune-memory-pct");
   var syslogIgnoreField = document.getElementById("tune-syslog-ignore");
   var payload = {
     icmp_latency_ms: latency.value.trim(),
     ignored_interfaces: ignored.value.trim(),
     bw_threshold_bps: bwLimit ? bwLimit.value.trim() : "",
+    memory_threshold_pct: memoryPctField ? memoryPctField.value.trim() : "",
     syslog_burst_ignore: syslogIgnoreField ? syslogIgnoreField.value.trim() : "",
     guest_override: document.getElementById("tune-guest") ? document.getElementById("tune-guest").value : "",
     web_urls: document.getElementById("tune-web-urls") ? document.getElementById("tune-web-urls").value.trim() : ""

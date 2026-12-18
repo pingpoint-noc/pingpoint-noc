@@ -7,6 +7,7 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 ## [Unreleased]
 
 ### Added
+- **Memory alert threshold per device** (Settings > Monitored Targets): `memory_threshold_pct`, 10 to 100, replaces the global threshold for that device only, like the per-device bandwidth limit. For a host whose memory is full on purpose, such as a ZFS NAS that caches in RAM. No migration.
 - The graphical screen of a VM has a **Paste** button, and Ctrl+V / Ctrl+Shift+V, that type the clipboard into the VM key by key, since the VM's VNC does not share the clipboard; Ctrl+Alt+V sends a real Ctrl+V to the VM. Limit 4096 characters; if the browser refuses to read the clipboard it moves to the Keyboard box, where pasting works.
 - Topology cards say DNS, SWITCH or AP when the device has that role.
 - The Topology map is locked until "Move & zoom" is pressed, so scrolling the page no longer zooms or drags it; the console button of the list is larger and says what it opens; the page behind the phone's detail sheet no longer scrolls.

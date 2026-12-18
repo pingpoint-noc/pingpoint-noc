@@ -64,6 +64,17 @@ def device_bandwidth_limit(repo, device_id):
     return value if value > 0 else None
 
 
+def device_memory_threshold(repo, device_id):
+    """The memory percentage a device has in its settings (key memory_threshold_pct), or None. A bad or out-of-range
+    value is ignored (the API validates it on save, so this only guards hand-edited rows)."""
+    raw = repo.get_device_settings(device_id).get("memory_threshold_pct", "")
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return value if 10 <= value <= 100 else None
+
+
 def device_ignored_interfaces(repo, device_id):
     """The compiled "also ignore" pattern a device has in its settings (key ignored_interfaces), or None. An invalid
     pattern is ignored (the API validates it on save, so this only guards hand-edited rows)."""
@@ -1810,7 +1821,10 @@ def evaluate_host_health_rules(
             label = row["label"] or "disk"
             disk_state["disk:%s" % label] = (label, row["value"])
 
-    # Memory
+    # Memory: the device's own threshold (a NAS that caches in RAM on purpose) replaces the global one.
+    device_memory_pct = device_memory_threshold(repo, device_id)
+    if device_memory_pct is not None:
+        memory_pct = device_memory_pct
     memory_high = (
         memory_row is not None and memory_row["value"] > memory_pct and enabled("rule_host_memory_high_enabled")
     )

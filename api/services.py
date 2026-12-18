@@ -2567,8 +2567,8 @@ def validate_dependency(repo, device_id, parent_id):
 
 
 DEVICE_SETTING_KEYS = (
-    "icmp_latency_ms", "ignored_interfaces", "bw_threshold_bps", "syslog_burst_ignore", "guest_override", "web_urls",
-    "ssh_port", "ssh_user", "ssh_auth", "ssh_host_key",
+    "icmp_latency_ms", "ignored_interfaces", "bw_threshold_bps", "memory_threshold_pct", "syslog_burst_ignore",
+    "guest_override", "web_urls", "ssh_port", "ssh_user", "ssh_auth", "ssh_host_key",
 )
 SSH_USER_PATTERN = re.compile(r"[A-Za-z0-9._-]{1,32}")
 SSH_AUTH_MODES = ("password", "key")
@@ -2719,6 +2719,7 @@ def get_device_settings_view(repo, device_id):
         "global": {
             "icmp_latency_ms": globals_.get("alert_icmp_latency_ms", DEFAULT_ICMP_LATENCY_MS),
             "bw_threshold_bps": globals_.get("alert_bw_threshold_bps"),
+            "memory_threshold_pct": globals_.get("alert_host_memory_pct", 90),
         },
     }
 
@@ -2753,6 +2754,14 @@ def update_device_settings(repo, device_id, payload, now_ts):
             if isinstance(raw, bool) or not 1_000 <= number <= 1_000_000_000_000:
                 raise ValueError("bw_threshold_bps must be between 1000 and 1000000000000")
             values[key] = ("%d" % number)
+        elif key == "memory_threshold_pct":
+            try:
+                number = float(raw)
+            except (TypeError, ValueError):
+                raise ValueError("memory_threshold_pct must be a percentage")
+            if isinstance(raw, bool) or not 10 <= number <= 100:
+                raise ValueError("memory_threshold_pct must be between 10 and 100")
+            values[key] = ("%g" % number)
         elif key == "guest_override":
             choice = str(raw).strip().lower()
             if choice not in GUEST_OVERRIDES:

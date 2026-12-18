@@ -72,6 +72,10 @@ class DeviceSettingsTest(unittest.TestCase):
             {"bw_threshold_bps": 10},
             {"bw_threshold_bps": -5},
             {"bw_threshold_bps": True},
+            {"memory_threshold_pct": "full"},
+            {"memory_threshold_pct": 5},
+            {"memory_threshold_pct": 101},
+            {"memory_threshold_pct": True},
             {"ignored_interfaces": "(unclosed"},
             {"ignored_interfaces": "x" * 201},
             {"unknown_key": 1},
@@ -97,7 +101,36 @@ class DeviceSettingsTest(unittest.TestCase):
         self.assertEqual(self.put({"bw_threshold_bps": "2500000.7"}).json()["overrides"], {"bw_threshold_bps": "2500000"})
         self.assertEqual(self.put({"bw_threshold_bps": ""}).json()["overrides"], {})
 
+    def test_a_memory_threshold_is_saved_cleared_and_shown_next_to_the_global_one(self):
+        self.assertEqual(self.put({"memory_threshold_pct": "99"}).json()["overrides"], {"memory_threshold_pct": "99"})
+        body = self.client.get("/api/devices/far-host/settings").json()
+        self.assertEqual(body["global"]["memory_threshold_pct"], 90)
+        self.assertEqual(self.put({"memory_threshold_pct": ""}).json()["overrides"], {})
+
     # ---- engine -------------------------------------------------------------------------------------------
+    def record_memory(self, device, pct):
+        self.repo.record_device_metrics(device, NOW, [{"metric_name": "memory_used_pct", "label": "", "value": pct}])
+
+    def test_a_per_device_memory_threshold_replaces_the_global_one(self):
+        self.record_memory("far-host", 95.0)
+        self.record_memory(DEVICE, 95.0)
+        self.put({"memory_threshold_pct": 99})
+        with mock.patch.object(engine, "DEFAULT_HOST_MEMORY_HOLD_SECONDS", 0):
+            engine.evaluate_once(self.repo, NOW)
+        self.assertEqual(self.firing("host_memory_high", "far-host"), [])  # 95 < its own 99
+        alerts = self.firing("host_memory_high", DEVICE)  # 95 > global 90
+        self.assertEqual(len(alerts), 1)
+        self.assertIn("90", alerts[0]["message"])
+
+    def test_a_per_device_memory_threshold_still_fires_above_it(self):
+        self.record_memory("far-host", 99.5)
+        self.put({"memory_threshold_pct": 99})
+        with mock.patch.object(engine, "DEFAULT_HOST_MEMORY_HOLD_SECONDS", 0):
+            engine.evaluate_once(self.repo, NOW)
+        alerts = self.firing("host_memory_high", "far-host")
+        self.assertEqual(len(alerts), 1)
+        self.assertIn("99 %", alerts[0]["message"])
+
     def record_rtt(self, device, rtt):
         self.repo.record_device_metrics(device, NOW, [
             {"metric_name": "icmp_loss_pct", "label": "", "value": 0.0},
