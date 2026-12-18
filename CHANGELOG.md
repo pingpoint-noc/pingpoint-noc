@@ -7,6 +7,7 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 ## [Unreleased]
 
 ### Added
+- The graphical screen of a VM has a **Paste** button, and Ctrl+V / Ctrl+Shift+V, that type the clipboard into the VM key by key, since the VM's VNC does not share the clipboard; Ctrl+Alt+V sends a real Ctrl+V to the VM. Limit 4096 characters; if the browser refuses to read the clipboard it moves to the Keyboard box, where pasting works.
 - Topology cards say DNS, SWITCH or AP when the device has that role.
 - The Topology map is locked until "Move & zoom" is pressed, so scrolling the page no longer zooms or drags it; the console button of the list is larger and says what it opens; the page behind the phone's detail sheet no longer scrolls.
 - The machine detail is a dialog in the middle of the window (a bottom sheet on a phone), with its own scroll between a fixed
@@ -14,6 +15,8 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 - Incident Timeline: arrows to move the window, click an event to centre on it, the syslog messages in the chart's tooltip, markers grouped with a count, series named as in the legend (no more duplicate "Peak" series there).
 
 ### Fixed
+- Guests deleted in Proxmox are forgotten after the next complete poll (they stayed forever as stopped machines).
+- Topology: a silenced alert no longer colours the card or adds to its alert count, and the terminal shortcut sits a few pixels lower so it does not crowd the alert badge on the card's corner.
 - Topology places a machine below what it sits behind, so a switch is no longer drawn under the machines that depend on it and the dependency arrows point down. The "Proxmox Hosted Guest" lines get their dashed style (they never did). The map picks the cards per row from the width and height of the panel, is centred on what is drawn and redraws when the window changes.
 - The Topology toolbar and legend keep their places at any width; the header's Refresh icon is level with its label below 1101 px; the Save/Remove column of the settings tables stays in view.
 - The "Alert fired" line of the Incident Timeline no longer disappears on a window resize.

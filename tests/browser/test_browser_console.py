@@ -220,6 +220,14 @@ class ConsoleBrowserTest(BrowserTestCase):
         open_topology(page)
         shortcut = page.locator('.topo-node[data-node-id="hv"] .topo-node-term')
         shortcut.wait_for(state="attached", timeout=20000)
+        # clear of the alert badge that hangs on the top border (it reaches 7.5 px into the card): at least 4 px of air
+        drop = page.evaluate("""() => {
+          const g = document.querySelector('.topo-node[data-node-id="hv"]');
+          const card = g.querySelector('.topo-node-card').getBoundingClientRect();
+          const term = g.querySelector('.topo-node-term rect').getBoundingClientRect();
+          return (term.top - card.top) * 84 / card.height;
+        }""")
+        self.assertGreaterEqual(drop, 11.5)
         shortcut.click()
         page.locator("#console-overlay .pp-console-state", has_text="Connected").wait_for()
         self.assertFalse(page.locator("#topology-drawer").is_visible())  # no drawer in between
@@ -319,6 +327,54 @@ class ConsoleBrowserTest(BrowserTestCase):
         reconnect.click()
         connected.wait_for()
         self.assertEqual(len(self.harness.upstreams), 2)
+
+    def test_vm_screen_paste_types_the_clipboard_and_explains_a_refusal(self):
+        page = self.page_signed_in()
+        page.add_init_script(
+            "window.__clip = 'aB\\r\\n1'; window.__clipDenied = false;"
+            "Object.defineProperty(navigator, 'clipboard', {value: {readText: () =>"
+            " window.__clipDenied ? Promise.reject(new Error('denied')) : Promise.resolve(window.__clip)}});"
+        )
+        page.goto(self.live.base_url + "/static/console.html?kind=vm&hv=hv&vmid=109&label=Demo+VM")
+        page.get_by_text("Connected", exact=True).wait_for()
+        upstream = self.harness.upstreams[0]
+        expected = [0x61, 0x42, 0xFF0D, 0x31]
+
+        modifiers = {0xFFE3, 0xFFE1, 0xFFE9}  # noVNC reports Ctrl, Shift and Alt going down; the shortcut lets go of them again
+
+        def typed():
+            return [key for key in upstream.keys() if key not in modifiers]
+
+        def wait_for_keys(count):
+            deadline = time.monotonic() + 5
+            while len(typed()) < count and time.monotonic() < deadline:
+                page.wait_for_timeout(20)
+
+        page.get_by_role("button", name="Paste", exact=True).click()
+        wait_for_keys(4)
+        self.assertEqual(typed(), expected)
+        page.get_by_text("Pasted", exact=True).wait_for()
+        # Ctrl+V and Ctrl+Shift+V on the screen do the same (the machine's own clipboard is not shared)
+        page.locator(".pp-console-screen canvas").focus()
+        page.keyboard.press("Control+V")
+        wait_for_keys(8)
+        self.assertEqual(typed(), expected + expected)
+        page.get_by_text("Pasted", exact=True).wait_for()
+        page.keyboard.press("Control+Shift+V")
+        wait_for_keys(12)
+        self.assertEqual(typed(), expected * 3)
+        page.get_by_text("Pasted", exact=True).wait_for()
+        # Ctrl+Alt+V sends the key itself to the machine instead of pasting
+        page.keyboard.press("Control+Alt+V")
+        wait_for_keys(13)
+        self.assertEqual(typed(), expected * 3 + [0x76])
+        # a refused clipboard says so and moves to the Keyboard box, where pasting works
+        page.evaluate("window.__clipDenied = true")
+        page.get_by_role("button", name="Paste", exact=True).click()
+        page.get_by_text("The browser did not allow reading the clipboard", exact=False).wait_for()
+        typing = page.get_by_label("Keyboard input for the screen")
+        self.assertTrue(typing.evaluate("element => document.activeElement === element"))
+        self.assertEqual(typed(), expected * 3 + [0x76])
 
     def test_closing_while_the_session_request_is_pending_never_opens_a_socket(self):
         page = self.page_signed_in()

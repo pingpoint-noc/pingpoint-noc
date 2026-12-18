@@ -319,9 +319,10 @@
     var cad = barButton("Ctrl+Alt+Del");
     var fit = barButton("Fit to window: on");
     var keyboard = barButton("Keyboard");
+    var paste = barButton("Paste");
     var inTab = newTabLink(target, shut);
     var close = barButton("Close", "btn btn-primary btn-small");
-    [title, status, reconnect, cad, fit, keyboard].forEach(function (node) { bar.appendChild(node); });
+    [title, status, reconnect, cad, fit, keyboard, paste].forEach(function (node) { bar.appendChild(node); });
     if (options.canOpenInTab !== false) {
       bar.appendChild(inTab);
     }
@@ -339,7 +340,8 @@
     var stopFollowing = followViewport(container);
     var hint = consoleHelp("Click the screen to use the keyboard and the mouse (on a phone: tap and drag). Ctrl+Alt+Del sends that key " +
       "combination: it RESTARTS a Linux VM (it asks first) and opens the security screen on Windows. Fit to window scales the screen. " +
-      "Keyboard opens the phone keyboard; Esc, Tab, Enter, delete and the arrows send those keys. Closed after 30 minutes without use.");
+      "Keyboard opens the phone keyboard; Esc, Tab, Enter, delete and the arrows send those keys. Paste (or Ctrl+V) types your clipboard " +
+      "into the VM key by key; Ctrl+Alt+V sends a real Ctrl+V to the VM. Closed after 30 minutes without use.");
     root.appendChild(bar);
     root.appendChild(hint);
     root.appendChild(screen);
@@ -367,14 +369,83 @@
       keys.appendChild(button);
     });
 
+    function keysymFor(character) {
+      if (character === "\n") return KEYSYM.Enter;
+      if (character === "\t") return KEYSYM.Tab;
+      var code = character.codePointAt(0);
+      return code < 0x100 ? code : 0x01000000 + code;
+    }
+
     function sendTypedText() {
       var text = typing.value;
       typing.value = "";
-      Array.from(text).forEach(function (character) {
-        var code = character.codePointAt(0);
-        press(code < 0x100 ? code : 0x01000000 + code);
-      });
+      Array.from(text).forEach(function (character) { press(keysymFor(character)); });
     }
+
+    // Pastes by typing: the VM's VNC does not share the clipboard, so the text goes in key by key, slowly enough for the
+    // virtual keyboard buffer not to drop keys. Ctrl+V is left alone: it belongs to the machine.
+    var PASTE_LIMIT = 4096;
+    var PASTE_DELAY_MS = 8;
+    var pasting = false;
+    function typeText(text) {
+      var characters = Array.from(String(text).replace(/\r\n?/g, "\n"));
+      if (!characters.length || !state.rfb) return;
+      if (characters.length > PASTE_LIMIT) {
+        setStatus("Too much to paste (" + characters.length + " characters, the limit is " + PASTE_LIMIT + ")", true);
+        return;
+      }
+      if (pasting) return;
+      pasting = true;
+      var rfb = state.rfb;
+      var index = 0;
+      setStatus("Pasting " + characters.length + " characters...", false);
+      (function next() {
+        if (state.closed || state.rfb !== rfb) { pasting = false; return; }
+        if (index >= characters.length) {
+          pasting = false;
+          setStatus("Pasted", false);
+          rfb.focus();
+          return;
+        }
+        press(keysymFor(characters[index++]));
+        window.setTimeout(next, PASTE_DELAY_MS);
+      })();
+    }
+
+    function pasteClipboard() {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(typeText, function () {
+          setStatus("The browser did not allow reading the clipboard: paste into the Keyboard box", true);
+          typing.focus();
+        });
+      } else {
+        setStatus("The browser cannot read the clipboard here: paste into the Keyboard box", true);
+        typing.focus();
+      }
+    }
+    paste.title = "Types your clipboard into the VM key by key (Ctrl+V and Ctrl+Shift+V do the same). Ctrl+Alt+V sends a real Ctrl+V to the VM.";
+    paste.addEventListener("click", pasteClipboard);
+    // Ctrl+V pastes what is on this computer's clipboard: the VM's own clipboard is not shared, so a Ctrl+V sent to it would
+    // paste something else (or nothing). Ctrl+Alt+V is the way to send the key itself (vim's block mode, a paste inside the VM).
+    screen.addEventListener("keydown", function (event) {
+      if (!event.ctrlKey || (event.key !== "V" && event.key !== "v") || !state.rfb) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      var rfb = state.rfb;
+      // noVNC already told the VM that the modifiers went down: let go of them or the text would be typed with them held
+      rfb.sendKey(0xFFE9, "AltLeft", false);
+      rfb.sendKey(0xFFE1, "ShiftLeft", false);
+      if (event.altKey) {
+        rfb.sendKey(0x0076, "KeyV", true);
+        rfb.sendKey(0x0076, "KeyV", false);
+        rfb.sendKey(0xFFE3, "ControlLeft", false);
+        return;
+      }
+      rfb.sendKey(0xFFE3, "ControlLeft", false);
+      pasteClipboard();
+    }, true);
     typing.addEventListener("input", function (event) {
       if (!event.isComposing) sendTypedText();
     });
