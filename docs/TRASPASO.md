@@ -16,7 +16,7 @@ Subido a GitHub (`e75dd53`) y desplegado en el CT de referencia (`.deployed-sha`
 - **Invitados borrados en Proxmox:** el poller llama a `prune_proxmox_guests` tras un sondeo completo (uno fallido no borra nada). Antes se quedaban para siempre como máquinas paradas, y un vmid reutilizado conservaba el vínculo (`pve_guest`) del equipo antiguo: si cambias lo que hay detrás de un vmid, revisa que el equipo atado a él sea el nuevo.
 - **Topología:** `get_network_topology` ignora las alertas silenciadas (ni tiñen la tarjeta ni suman a la insignia); el botón `>_` baja 3 px (`TOPO_TERM_DROP`) para no pegarse a la insignia de la esquina.
 - **Test inestable arreglado:** `test_an_ignored_machine_is_listed_in_settings_and_can_be_brought_back` perdía el clic en la pestaña Topología justo tras *Bring back* (la página de ajustes es larga y la barra se mueve al encoger la lista); ahora envía el clic al botón con `dispatch_event`.
-- **Sin verificar:** pegar en una VM real (consola Linux de texto y Windows), sobre todo símbolos (`|`, `~`, `@`) si la distribución de teclado del invitado no es en-us; el aspecto del botón `>_` en la topología real.
+- **Comprobado a mano por el mantenedor (18-12):** el pegado en una VM real y el botón `>_` en la topología real, correctos. Si el teclado del invitado no es en-us, los símbolos podrían cambiar: el pegado envía el carácter, no la tecla.
 
 ## Estado (11-12-2026)
 
