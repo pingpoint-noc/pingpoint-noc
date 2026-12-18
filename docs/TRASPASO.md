@@ -6,7 +6,17 @@ Un único fichero que se sobrescribe en cada cierre. No contiene datos de ningú
 
 Di **«quiero seguir»** (o pega esto) en un chat nuevo dentro de este repo:
 
-> Quiero seguir con PingPoint NOC. Lee `AGENTS.md` y `docs/TRASPASO.md` (Estado del 11-12 y Pendiente). **Primero corre la suite completa** y arregla lo que salga. Comprueba con `git log origin/main..HEAD` qué hay sin subir. No hagas push, etiquetas ni despliegues sin que te lo pida.
+> Quiero seguir con PingPoint NOC. Lee `AGENTS.md` y `docs/TRASPASO.md` (Estado del 18-12 y Pendiente). **Primero corre la suite completa** y arregla lo que salga. Comprueba con `git log origin/main..HEAD` qué hay sin subir. No hagas push, etiquetas ni despliegues sin que te lo pida.
+
+## Estado (18-12-2026)
+
+Subido a GitHub (`e75dd53`) y desplegado en el CT de referencia (`.deployed-sha`), sin migración ni dependencias nuevas. **Suite completa en verde: 2363 pasan, 2 saltados** (la pendiente del 11-12 ya está hecha).
+
+- **Pegar en la pantalla de VMs:** botón *Paste*, Ctrl+V y Ctrl+Shift+V escriben el portapapeles del PC en la VM tecla a tecla (el VNC de Proxmox no comparte portapapeles; 8 ms entre teclas, tope de 4096 caracteres, `typeText` en `web/static/console.js`). Ctrl+Alt+V envía un Ctrl+V real a la VM. noVNC ya ha mandado los modificadores pulsados antes de que actúe el atajo: se sueltan en la VM antes de teclear. Si el navegador no deja leer el portapapeles, el foco pasa a la caja *Keyboard*, donde pegar funciona.
+- **Invitados borrados en Proxmox:** el poller llama a `prune_proxmox_guests` tras un sondeo completo (uno fallido no borra nada). Antes se quedaban para siempre como máquinas paradas, y un vmid reutilizado conservaba el vínculo (`pve_guest`) del equipo antiguo: si cambias lo que hay detrás de un vmid, revisa que el equipo atado a él sea el nuevo.
+- **Topología:** `get_network_topology` ignora las alertas silenciadas (ni tiñen la tarjeta ni suman a la insignia); el botón `>_` baja 3 px (`TOPO_TERM_DROP`) para no pegarse a la insignia de la esquina.
+- **Test inestable arreglado:** `test_an_ignored_machine_is_listed_in_settings_and_can_be_brought_back` perdía el clic en la pestaña Topología justo tras *Bring back* (la página de ajustes es larga y la barra se mueve al encoger la lista); ahora envía el clic al botón con `dispatch_event`.
+- **Sin verificar:** pegar en una VM real (consola Linux de texto y Windows), sobre todo símbolos (`|`, `~`, `@`) si la distribución de teclado del invitado no es en-us; el aspecto del botón `>_` en la topología real.
 
 ## Estado (11-12-2026)
 
@@ -16,7 +26,7 @@ Subido a GitHub y desplegado en el CT de referencia (`.deployed-sha` lo dice).
 - **Detalle de equipo:** ventana centrada (hoja inferior en el móvil) con título y accesos (terminal, webs, Overview) fijos arriba y el resto con scroll propio; se cierra con clic fuera, Escape, la X o, en el móvil, deslizando hacia abajo (`watchTopologyDrawerDismiss`).
 - **VM apagada:** un invitado *stopped* en Proxmox y sin arranque automático no alerta ni cuenta en «needs attention» (`alerts/guest_power.py`).
 - **Barra, Refresh, Incident Timeline y tabla Monitored Targets** arreglados al redimensionar (detalle en `CHANGELOG.md`).
-- **SUITE COMPLETA PENDIENTE (primera tarea):** tras estos bloques solo corrieron los tests de las zonas tocadas (167 en la última pasada; uno, `test_keyboard_controls_leave_room_for_the_session`, falló una vez y luego pasó 3 de 3: intermitente).
+- **Suite completa:** hecha el 18-12 (ver arriba). Entonces solo corrieron los tests de las zonas tocadas (167 en la última pasada; uno, `test_keyboard_controls_leave_room_for_the_session`, falló una vez y luego pasó 3 de 3: intermitente).
 - **Sin verificar:** el gesto de cerrar y el scroll en un móvil real (solo navegador simulado); posible solape de recuadros con dos nodos Proxmox (anterior a esto).
 - **Sin commitear:** `ROADMAP.md` (de otra sesión).
 
