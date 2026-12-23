@@ -143,6 +143,8 @@ class NewGuestsTest(BrowserTestCase):
         page.locator("#ignored-guests-bar.hidden").wait_for(state="attached")
         # The settings page is long and the tab bar moves while the list shrinks, so a pointer click can land beside the button:
         # the click is sent to the button itself.
+        # The map redraws behind this page once the machine is back: that must not reopen its dialog and swallow this click.
+        page.wait_for_selector('.topo-node[data-node-id="%s"]' % NODE, state="attached")
         page.locator("#nav-tab-topology").dispatch_event("click")
         page.wait_for_selector('.topo-node[data-node-id="%s"]' % NODE)
 

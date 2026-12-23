@@ -199,7 +199,9 @@ function stepTimeline(direction) {
   var half = Math.round(STATE.timelineSpanSeconds / 2);
   var centre = STATE.timelineAtUtc === null ? now - half : STATE.timelineAtUtc;
   var next = centre + direction * half;
-  centreTimelineAt(next >= now - half ? null : next);
+  // "Forward" lands where "live" was when the user stepped back, which the clock has since left behind: snap within
+  // half a step, or the way back to live would take a second click.
+  centreTimelineAt(next >= now - half - Math.round(half / 2) ? null : next);
 }
 
 // 7. PLATFORM HEALTH

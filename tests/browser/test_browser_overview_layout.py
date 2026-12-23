@@ -75,13 +75,15 @@ class OverviewFirstScreenTest(BrowserTestCase):
 
     def test_chart_and_top_talkers_start_right_under_the_indicators(self):
         page = self.open_page()
+        # measure with the indicators filled: their height before the data arrives is not what anybody sees
+        page.wait_for_function("document.querySelector('.kpi-row').innerText.includes('sysUpTime')")
         b = self.boxes(page)
         chart, talkers = b[".overview-chart-panel"], b[".overview-side-stack > .panel"]
         indicators_bottom = max(b[".noc-global-ribbon"]["bottom"], b[".target-device-ribbon"]["bottom"])
         self.assertLessEqual(chart["top"] - indicators_bottom, 40)
         self.assertLess(abs(chart["top"] - talkers["top"]), 3)
-        # Below the banner the greeting, the indicators and the chart header take at most this much (was 465 px).
-        self.assertLessEqual(chart["top"] - b["#alerts-section"]["bottom"], 330)
+        # Below the banner the greeting, the indicators and the chart header take at most this much (was 465 px; 334 with the data in).
+        self.assertLessEqual(chart["top"] - b["#alerts-section"]["bottom"], 345)
 
     def test_every_target_keeps_the_row_inside_the_page(self):
         page = self.open_page()

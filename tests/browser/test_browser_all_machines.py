@@ -44,9 +44,10 @@ class AllMachinesTest(BrowserTestCase):
 
     def test_syslog_mixes_every_machine(self):
         page = self.ready()
-        self.pick_all(page)
+        # Choosing the entry is what fetches the logs, not opening the tab: wait around the choice or it may be gone already.
         with page.expect_request(lambda r: "/api/logs?" in r.url):
-            page.click("button[data-tab=tab-syslog]")
+            self.pick_all(page)
+        page.click("button[data-tab=tab-syslog]")
         page.wait_for_function("document.querySelectorAll('#logs-tbody tr').length > 0")
         self.assertTrue(page.is_visible("#logs-panel"))
         self.assertEqual(page.text_content("#syslog-panel-title"), "Syslog Stream: All machines")

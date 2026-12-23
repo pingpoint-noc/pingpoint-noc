@@ -1319,6 +1319,8 @@ function selectTopologyNode(nodeId) {
   }
 
   if (!node) {
+    // Gone from the map (ignored, removed): forget it, or a later redraw would reopen its dialog by itself
+    TOPOLOGY_STATE.selectedNodeId = null;
     if (drawer) drawer.classList.add("hidden");
     return;
   }
@@ -1768,7 +1770,8 @@ function watchTopologyDrawerDismiss() {
 
   // Capture: the target is still in the page. Only the dashboard counts as outside (not the terminal or a message over it)
   document.addEventListener("click", function (e) {
-    if (!TOPOLOGY_STATE.selectedNodeId || drawer.classList.contains("hidden") || drawer.contains(e.target)) return;
+    // offsetWidth 0: the dialog is on a tab that is not showing, so there is nothing on screen to dismiss
+    if (!TOPOLOGY_STATE.selectedNodeId || drawer.classList.contains("hidden") || !drawer.offsetWidth || drawer.contains(e.target)) return;
     if (!e.target.closest || !e.target.closest(".noc-shell, header")) return;
     // the click that dismisses does nothing else: the page behind is dimmed
     e.preventDefault();

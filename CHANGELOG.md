@@ -10,6 +10,9 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 
 - Constant disk writes at rest: every storage operation opened its own SQLite connection, so the `-shm` file was rebuilt
   thousands of times per alert cycle. Long-running services now hold one idle connection (`keep_open()`).
+- Incident Timeline: stepping forward to the present after having been back for a while now returns to the live window.
+- Topology: ignoring a machine forgets its selection, so bringing it back no longer reopens its dialog on a hidden tab, where it
+  swallowed the next click.
 
 ### Added
 - **Memory alert threshold per device** (Settings > Monitored Targets): `memory_threshold_pct`, 10 to 100, replaces the global threshold for that device only, like the per-device bandwidth limit. For a host whose memory is full on purpose, such as a ZFS NAS that caches in RAM. No migration.

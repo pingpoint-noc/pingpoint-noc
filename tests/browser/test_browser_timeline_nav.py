@@ -22,6 +22,7 @@ class TimelineNavigationTest(BrowserTestCase):
         self.assertTrue(page.locator("#tl-later-btn").is_disabled())
         page.click("#tl-earlier-btn")
         page.wait_for_function("() => STATE.timelineAtUtc !== null && !document.getElementById('tl-later-btn').disabled")
+        page.wait_for_timeout(1500)  # the clock moves on between the two clicks, as it does for a person
         page.click("#tl-later-btn")
         page.wait_for_function("() => STATE.timelineAtUtc === null && document.getElementById('tl-later-btn').disabled")
 

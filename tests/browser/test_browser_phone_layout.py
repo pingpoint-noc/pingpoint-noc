@@ -72,8 +72,10 @@ class PhoneLayoutTest(BrowserTestCase):
         order = [page.evaluate(TOP, i) for i in ("#alerts-section", "#welcome", ".kpi-row", "#overview-chart")]
         self.assertEqual(order, sorted(order))
         # twelve indicators were stacked one per line (789 px); two columns now. A label that does not fit beside its value
-        # drops under it (a line more on some cards), and the section headers use full-width rows: about 550 px.
-        self.assertLessEqual(page.evaluate("document.querySelector('.kpi-row').getBoundingClientRect().height"), 600)
+        # drops under it (a line more on some cards), and the section headers use full-width rows: about 550 px on
+        # Windows and 605 px with the wider Linux fonts of CI.
+        page.wait_for_function("document.querySelector('.kpi-row').innerText.includes('sysUpTime')")
+        self.assertLessEqual(page.evaluate("document.querySelector('.kpi-row').getBoundingClientRect().height"), 640)
         for fold in FOLDS:
             self.assertFalse(shown(page, fold), fold + " should start folded on a phone")
         for fold in FOLDS:
