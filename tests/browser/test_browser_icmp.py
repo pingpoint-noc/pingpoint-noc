@@ -28,7 +28,7 @@ class IcmpPanelTest(BrowserTestCase):
         self.assertIn("40.0 %", text)
         self.assertIn("230.0 ms", text)
         self.assertIn("old", text)
-        self.assertIn("Source: OK", page.text_content("#icmp-health-freshness"))
+        self.assertIn("As of ", page.text_content("#icmp-health-freshness"))
         labels = page.eval_on_selector_all(
             "#icmp-health-tbody tr[data-reports] > td[data-label]", "els => els.map(e => e.dataset.label)")
         self.assertEqual(labels[:4], ["Packet loss", "Round-trip time", "Jitter", "Slowest ping"])

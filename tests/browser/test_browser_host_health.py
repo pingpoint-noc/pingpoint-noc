@@ -29,7 +29,7 @@ class HostHealthPanelTest(BrowserTestCase):
         self.assertIn("main memory", text)
         self.assertIn("94.0 %", text)
         self.assertIn("old", text)
-        self.assertIn("Source: OK", page.text_content("#host-health-freshness"))
+        self.assertIn("As of ", page.text_content("#host-health-freshness"))
         devices = page.evaluate("fetch('/api/host-health').then(r => r.json()).then(d => d.devices.length)")
         self.assertEqual(page.locator("#host-health-tbody tr").count(), devices)
         labels = page.eval_on_selector_all(

@@ -1268,11 +1268,12 @@ button.btn { font-family: "NOC Button", var(--font-sans); }
   border: 1px solid transparent;
 }
 
+/* Fresh data is the normal case: plain muted text, colour is kept for what is behind */
 .freshness-ok {
-  background: var(--color-ok-bg);
-  color: var(--color-ok);
-  border-color: var(--color-ok-border);
+  color: var(--text-muted);
+  font-weight: 500;
 }
+button.global-status { font-family: inherit; cursor: pointer; }
 
 .freshness-stale {
   background: var(--color-warn-bg);

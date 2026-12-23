@@ -401,6 +401,21 @@ function announceAlertChanges(active) {
 
 // 1. ALERTS
 function initAlertStrip() {
+  // With nothing firing the banner is off screen: the status badge brings it back (history and export live in it)
+  var badge = document.getElementById("global-status-badge");
+  var quiet = document.getElementById("alerts-section");
+  if (badge && quiet) {
+    badge.addEventListener("click", function () {
+      if (quiet.classList.contains("ok") && !STATE.showOkBanner) {
+        STATE.okBannerPeek = !STATE.okBannerPeek;
+        quiet.classList.toggle("hidden", !STATE.okBannerPeek);
+        badge.setAttribute("aria-expanded", String(STATE.okBannerPeek));
+      }
+      if (!quiet.classList.contains("hidden")) {
+        quiet.scrollIntoView({ block: "nearest" });
+      }
+    });
+  }
   var strip = document.getElementById("alert-strip");
   if (!strip) {
     return;
@@ -629,9 +644,9 @@ async function loadAlerts() {
         if (globalStatusText) globalStatusText.textContent = "Alert engine stalled";
       }
     } else {
-      // Nothing firing and the engine is evaluating: the banner is optional (Settings > Preferences).
-      if (section) section.className = "alerts-banner ok" + (STATE.showOkBanner === false ? " hidden" : "");
-      if (title) title.textContent = "Active Alerts (0 firing — all monitored rules healthy)";
+      // Nothing firing and the engine is evaluating: the banner stays away unless asked for (badge or Settings > Preferences).
+      if (section) section.className = "alerts-banner ok" + (STATE.showOkBanner || STATE.okBannerPeek ? "" : " hidden");
+      if (title) title.textContent = "Active Alerts (0 firing)";
       if (kpiAlerts) {
         kpiAlerts.textContent = "0 Firing";
         kpiAlerts.className = "kpi-value text-emerald";

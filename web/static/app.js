@@ -140,7 +140,7 @@ var STATE = {
   paused: false,
   soundOn: false,
   shortcutsOn: true,
-  showOkBanner: true,
+  showOkBanner: false,
   lastFiringCount: null,
   cacheAlertHistory: [],
   cacheActiveAlerts: [],
@@ -594,8 +594,14 @@ function setFreshnessBadge(elementId, status, asOfUtc) {
     el.textContent = "Not collected · " + what + " for this device";
     return;
   }
+  // A healthy source only says how fresh the figures are; one that is behind names its state and the full date
+  var known = asOfUtc !== null && asOfUtc !== undefined;
+  if (status === "ok" && known) {
+    el.textContent = "As of " + formatLocalShort(asOfUtc);
+    return;
+  }
   var label = "Source: " + String(status).toUpperCase();
-  if (asOfUtc !== null && asOfUtc !== undefined) {
+  if (known) {
     label = label + " · As of " + formatLocal(asOfUtc);
   } else {
     label = label + " · No data timestamp";
@@ -2005,6 +2011,21 @@ function announceAlertChanges(active) {
 
 // 1. ALERTS
 function initAlertStrip() {
+  // With nothing firing the banner is off screen: the status badge brings it back (history and export live in it)
+  var badge = document.getElementById("global-status-badge");
+  var quiet = document.getElementById("alerts-section");
+  if (badge && quiet) {
+    badge.addEventListener("click", function () {
+      if (quiet.classList.contains("ok") && !STATE.showOkBanner) {
+        STATE.okBannerPeek = !STATE.okBannerPeek;
+        quiet.classList.toggle("hidden", !STATE.okBannerPeek);
+        badge.setAttribute("aria-expanded", String(STATE.okBannerPeek));
+      }
+      if (!quiet.classList.contains("hidden")) {
+        quiet.scrollIntoView({ block: "nearest" });
+      }
+    });
+  }
   var strip = document.getElementById("alert-strip");
   if (!strip) {
     return;
@@ -2233,9 +2254,9 @@ async function loadAlerts() {
         if (globalStatusText) globalStatusText.textContent = "Alert engine stalled";
       }
     } else {
-      // Nothing firing and the engine is evaluating: the banner is optional (Settings > Preferences).
-      if (section) section.className = "alerts-banner ok" + (STATE.showOkBanner === false ? " hidden" : "");
-      if (title) title.textContent = "Active Alerts (0 firing — all monitored rules healthy)";
+      // Nothing firing and the engine is evaluating: the banner stays away unless asked for (badge or Settings > Preferences).
+      if (section) section.className = "alerts-banner ok" + (STATE.showOkBanner || STATE.okBannerPeek ? "" : " hidden");
+      if (title) title.textContent = "Active Alerts (0 firing)";
       if (kpiAlerts) {
         kpiAlerts.textContent = "0 Firing";
         kpiAlerts.className = "kpi-value text-emerald";
@@ -6303,7 +6324,7 @@ async function loadFlows() {
         flowsTitle.textContent = "IPFIX & NAT: Top Talkers & Attribution";
       }
       if (flowsSub) {
-        flowsSub.textContent = "Deduplicated flow records resolved to internal LAN origin host across the router's NAT";
+        flowsSub.textContent = "Traffic per internal host, after NAT";
       }
       if (catHostsTitle) {
         catHostsTitle.textContent = "Top Internal Hosts";
@@ -11967,8 +11988,8 @@ function initOperatorPreferences() {
     if (prefShortcuts) {
       prefShortcuts.checked = STATE.shortcutsOn;
     }
-    if (localStorage.getItem("mini-noc-pref-ok-banner") === "false") {
-      STATE.showOkBanner = false;
+    if (localStorage.getItem("mini-noc-pref-ok-banner") === "true") {
+      STATE.showOkBanner = true;
     }
     var prefOkBanner = document.getElementById("pref-ok-banner");
     if (prefOkBanner) {

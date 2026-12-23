@@ -1860,8 +1860,8 @@ function initOperatorPreferences() {
     if (prefShortcuts) {
       prefShortcuts.checked = STATE.shortcutsOn;
     }
-    if (localStorage.getItem("mini-noc-pref-ok-banner") === "false") {
-      STATE.showOkBanner = false;
+    if (localStorage.getItem("mini-noc-pref-ok-banner") === "true") {
+      STATE.showOkBanner = true;
     }
     var prefOkBanner = document.getElementById("pref-ok-banner");
     if (prefOkBanner) {

@@ -362,8 +362,14 @@ function setFreshnessBadge(elementId, status, asOfUtc) {
     el.textContent = "Not collected · " + what + " for this device";
     return;
   }
+  // A healthy source only says how fresh the figures are; one that is behind names its state and the full date
+  var known = asOfUtc !== null && asOfUtc !== undefined;
+  if (status === "ok" && known) {
+    el.textContent = "As of " + formatLocalShort(asOfUtc);
+    return;
+  }
   var label = "Source: " + String(status).toUpperCase();
-  if (asOfUtc !== null && asOfUtc !== undefined) {
+  if (known) {
     label = label + " · As of " + formatLocal(asOfUtc);
   } else {
     label = label + " · No data timestamp";

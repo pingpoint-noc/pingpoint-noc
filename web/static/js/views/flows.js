@@ -97,7 +97,7 @@ async function loadFlows() {
         flowsTitle.textContent = "IPFIX & NAT: Top Talkers & Attribution";
       }
       if (flowsSub) {
-        flowsSub.textContent = "Deduplicated flow records resolved to internal LAN origin host across the router's NAT";
+        flowsSub.textContent = "Traffic per internal host, after NAT";
       }
       if (catHostsTitle) {
         catHostsTitle.textContent = "Top Internal Hosts";

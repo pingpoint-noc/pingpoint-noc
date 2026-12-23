@@ -147,7 +147,7 @@ class CapacityTest(BrowserTestCase):
         self.assertRegex(text, r"[0-9.]+ days")
         self.assertIn("Days until the disk is full", text)
         page.click("#health-group-trends > summary")  # Capacity & Trends starts folded since K113
-        self.assertIn("SOURCE: OK", page.inner_text("#capacity-freshness").upper())
+        self.assertIn("AS OF ", page.inner_text("#capacity-freshness").upper())
         self.assertNotEqual(page.inner_text("#capacity-status"), "NO FORECAST")
 
     def test_no_sideways_scroll_and_big_enough_targets_in_both_themes(self):
