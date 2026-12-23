@@ -33,20 +33,6 @@ async function loadFlows() {
       }
     }
 
-    // Update KPI Ribbon
-    var kpiFlows = document.getElementById("kpi-flows-val");
-    var kpiTopTalker = document.getElementById("kpi-top-talker");
-    var kpiFlowsSub = document.getElementById("kpi-flows-sub");
-    // Short number on the big line so it never wraps; the volume goes in the small label.
-    if (kpiFlows) kpiFlows.textContent = String(data.total_flows);
-    if (kpiFlowsSub) kpiFlowsSub.textContent = "flows · " + formatBytes(data.total_bytes);
-    if (kpiTopTalker) {
-      var topH = "none";
-      if (data.top_hosts.length > 0) {
-        topH = data.top_hosts[0].host_ip;
-      }
-      kpiTopTalker.textContent = "Top: " + topH;
-    }
 
     // Host Overview Telemetry Cards
     var ovHostFlowVol = document.getElementById("ov-host-flow-vol");
@@ -252,7 +238,6 @@ async function loadFlows() {
 
     // Render IPFIX Flows Sparkline (Router & Host cards)
     if (data.flow_sparkline) {
-      renderSparkline("spark-flows", data.flow_sparkline, "var(--color-warn)");
       renderSparkline("spark-host-traffic", data.flow_sparkline, "var(--color-cyan)");
     }
 

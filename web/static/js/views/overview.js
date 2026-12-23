@@ -220,39 +220,6 @@ function setNavIcon(svg, symbolId) {
   }
 }
 
-// The Monitored Nodes indicator only rewrites three texts, so it can keep up while the panels are held back for someone typing (K119).
-function updateGlobalNodesKpi(devices) {
-  var reachableCount = 0;
-  var totalDevs = devices.length;
-  var devIdx = 0;
-  for (devIdx = 0; devIdx < totalDevs; devIdx += 1) {
-    if (devices[devIdx].reachable) {
-      reachableCount += 1;
-    }
-  }
-  var globNodesVal = document.getElementById("kpi-global-nodes-val");
-  var globNodesSub = document.getElementById("kpi-global-nodes-sub");
-  var globNodesCap = document.getElementById("kpi-global-nodes-caption");
-  if (globNodesVal) {
-    globNodesVal.textContent = reachableCount + " / " + totalDevs;
-  }
-  if (globNodesSub) {
-    globNodesSub.textContent = "Nodes UP";
-  }
-  if (globNodesCap) {
-    globNodesCap.textContent = "Total monitored: " + totalDevs;
-  }
-}
-
-async function loadGlobalNodesKpi() {
-  try {
-    var overview = await fetchJson("/api/overview");
-    updateGlobalNodesKpi(overview.devices);
-  } catch (err) {
-    console.error("Failed to refresh the monitored nodes count:", err);
-  }
-}
-
 // First target when nobody picked one (the last one picked in this browser wins while it still exists): "All machines"
 // when there is more than one; a single machine is simply that machine.
 function pickDefaultDevice(devices) {
@@ -291,11 +258,8 @@ async function loadOverviewAndDevice() {
       }
     }
 
-    renderAvailability(overview.devices);
+    countAttention(overview.devices);
     STATE.cacheDevices = overview.devices;
-
-    // Global NOC Infrastructure KPIs
-    updateGlobalNodesKpi(overview.devices);
 
     if (devSelect) {
       var devHolder = beginOptions(devSelect);

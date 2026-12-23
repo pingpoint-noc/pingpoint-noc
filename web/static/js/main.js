@@ -675,7 +675,6 @@ function initDashboard() {
       }
       if (STATE.heldCycles % 5 === 1) {
         loadAlerts();
-        loadGlobalNodesKpi();
       }
       return;
     } else {

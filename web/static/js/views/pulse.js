@@ -8,6 +8,25 @@
 var PULSE_WORDS = { d: "down", f: "switched off", c: "critical alert", w: "warning alert", o: "ok", n: "no data" };
 var PULSE_NOW_WORDS = { ok: "up", down: "down", off: "off", unknown: "pending" };
 var PULSE = { rows: [], pos: null, scrolledFor: null };
+var PULSE_RANK = { down: 0, unknown: 2, ok: 3, off: 4 };
+var PULSE_FIGURES = [["cpu_pct", "CPU", "%"], ["mem_pct", "Memory", "%"], ["disk_pct", "Disk", "%"], ["rtt_ms", "Ping", " ms"]];
+
+// What needs somebody comes first: not answering, then an alert firing in the latest slice, then the inventory order
+function pulseRank(row) {
+  var last = row.cells.charAt(row.cells.length - 1);
+  if (row.now === "ok" && (last === "c" || last === "w")) {
+    return last === "c" ? 1 : 1.5;
+  }
+  return PULSE_RANK[row.now];
+}
+
+function pulseHeadline(rows) {
+  var on = rows.filter(function (r) { return r.now !== "off"; });
+  var up = on.filter(function (r) { return r.now === "ok"; }).length;
+  var down = on.filter(function (r) { return r.now === "down"; }).length;
+  var off = rows.length - on.length;
+  return up + " of " + on.length + " up" + (down ? " · " + down + " down" : "") + (off ? " · " + off + " switched off" : "");
+}
 
 function pulseCellTitle(data, index) {
   var from = data.start_utc + index * data.bucket_seconds;
@@ -57,7 +76,18 @@ function renderPulse(data) {
   if (!board) {
     return;
   }
+  data.rows = data.rows.map(function (r, i) { return [r, i]; })
+    .sort(function (a, b) { return pulseRank(a[0]) - pulseRank(b[0]) || a[1] - b[1]; })
+    .map(function (pair) { return pair[0]; });
   PULSE.rows = data.rows;
+  var subtitle = document.getElementById("pulse-subtitle");
+  if (subtitle && data.rows.length) {
+    subtitle.textContent = pulseHeadline(data.rows);
+  }
+  var cols = document.querySelector(".pulse-cols");
+  if (cols) {
+    cols.classList.toggle("hidden", data.rows.length === 0);
+  }
   board.style.setProperty("--pulse-n", String(data.cells));
   board.textContent = "";
   if (empty) {
@@ -90,6 +120,14 @@ function renderPulse(data) {
     name.setAttribute("title", "Select " + row.name);
     name.textContent = row.name;
     head.appendChild(name);
+    if (row.now !== "ok") {
+      // Where the "now" column has no room (phones) the word goes beside the name, so the state is never only a colour
+      var word = document.createElement("span");
+      word.className = "pulse-head-state pulse-now-" + row.now;
+      word.setAttribute("aria-hidden", "true");
+      word.textContent = PULSE_NOW_WORDS[row.now] || row.now;
+      head.appendChild(word);
+    }
     el.appendChild(head);
 
     for (c = 0; c < data.cells; c += 1) {
@@ -114,6 +152,16 @@ function renderPulse(data) {
     now.setAttribute("title", pulseSummary(row));
     now.textContent = PULSE_NOW_WORDS[row.now] || row.now;
     el.appendChild(now);
+    PULSE_FIGURES.forEach(function (f) {
+      var value = row[f[0]];
+      var known = value !== null && value !== undefined;
+      var figure = document.createElement("div");
+      figure.className = "pulse-figure" + (known ? "" : " pulse-figure-none");
+      figure.setAttribute("role", "gridcell");
+      figure.setAttribute("aria-label", f[1] + " " + (known ? value + f[2] : "not reported"));
+      figure.textContent = known ? (f[2] === "%" ? Math.round(value) + "%" : value + f[2]) : "–";
+      el.appendChild(figure);
+    });
     board.appendChild(el);
   }
   // Where the board scrolls sideways (phones) the latest slices are the ones that matter: start at the right end once per window

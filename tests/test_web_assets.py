@@ -195,15 +195,6 @@ class TestWebAssets(unittest.TestCase):
         js = self.client.get("/static/app.js").text
         self.assertIn("function goHome(", js)
 
-    def test_welcome_strip_has_live_status_tasks_and_device_availability(self):
-        html = self.client.get("/").text
-        for marker in ('id="welcome"', 'id="welcome-title"', 'id="welcome-status"', 'id="welcome-devices"', 'id="welcome-toggle"'):
-            self.assertIn(marker, html)
-        self.assertGreaterEqual(html.count('data-goto="tab-'), 5)
-        js = self.client.get("/static/app.js").text
-        for name in ("function initWelcome(", "function updateWelcomeStatus(", "function renderAvailability("):
-            self.assertIn(name, js)
-
     def test_navbar_never_overflows_and_motion_can_be_reduced(self):
         css = self.client.get("/static/styles.css").text
         self.assertIn("prefers-reduced-motion", css)
@@ -391,17 +382,12 @@ console.log(JSON.stringify([
         self.assertIn("function formatLocalFeed(utcSeconds)", js)
         self.assertIn("escapeHtml(formatLocalFeed(evObj.ts_utc))", js)
 
-    def test_status_dots_stay_round_and_aligned_and_phones_get_a_device_summary(self):
+    def test_status_dots_stay_round_and_aligned(self):
         css = self._css()
         self.assertRegex(css, r"\.alert-icon-wrap \{\s*flex: none;")
-        self.assertRegex(css, r"\.avail-dot \{ flex: none;")
         self.assertIn(".alerts-headline { align-items: flex-start; }", css)
         self.assertIn("margin-top: calc((1.5rem - 0.6rem) / 2)", css)
         self.assertIn(".alerts-headline .freshness-meta { display: block; margin-left: 0; }", css)
-        self.assertRegex(css, r"\.avail-pill\.avail-ok \{ display: none; \}")
-        self.assertIn('id="welcome-devices-summary"', self.client.get("/").text)
-        js = self.client.get("/static/app.js").text
-        self.assertIn(" devices up", js)
 
     def test_no_full_pill_shapes_only_rounded_rectangles_and_dots(self):
         css = self._css()
@@ -444,13 +430,6 @@ console.log(JSON.stringify([
         css = self.client.get("/static/styles.css").text
         self.assertRegex(css, r"\.brand-text\s*\{\s*display: flex;\s*align-items: center;")
 
-    def test_flows_card_keeps_a_short_value_so_it_never_wraps(self):
-        html = self.client.get("/").text
-        self.assertIn('id="kpi-flows-sub"', html)
-        js = self.client.get("/static/app.js").text
-        self.assertNotIn('" flows (" + formatBytes', js)
-        self.assertIn('getElementById("kpi-flows-sub")', js)
-
     def test_auto_refresh_holds_while_the_user_selects_text_or_types(self):
         # Panels are rebuilt on each refresh, which drops a text selection or a typed value.
         js = self.client.get("/static/app.js").text
@@ -461,7 +440,7 @@ console.log(JSON.stringify([
         js = self.client.get("/static/app.js").text
         self.assertIn("function commitRows(container, holder)", js)
         # the panels that hold rows with focus, selection or listeners no longer clear themselves
-        for panel in ("logs-tbody", "top-hosts-tbody", "active-alerts-list", "welcome-devices", "interfaces-tbody"):
+        for panel in ("logs-tbody", "top-hosts-tbody", "active-alerts-list", "interfaces-tbody"):
             self.assertIn('getElementById("%s")' % panel, js)
         self.assertNotRegex(js, r"(?:logsTbody|hostsTbody|listEl|strip|ifTbody|tbody)\.innerHTML = \"\";")
         # buttons wired after the render must not get a second listener when the row is kept
@@ -506,8 +485,6 @@ console.log(JSON.stringify([
     def test_kpi_sparklines_exist_in_html_css_and_js(self):
         html = self.client.get("/").text
         for spark_id in (
-            "spark-alerts",
-            "spark-flows",
             "spark-traffic",
             "spark-host-traffic",
             "spark-host-syslog",
@@ -522,9 +499,7 @@ console.log(JSON.stringify([
 
         js = self.client.get("/static/app.js").text
         self.assertIn("function renderSparkline(", js)
-        self.assertIn('renderSparkline("spark-alerts"', js)
         self.assertIn('renderSparkline("spark-traffic"', js)
-        self.assertIn('renderSparkline("spark-flows"', js)
         self.assertIn('renderSparkline("spark-host-syslog"', js)
 
     def test_alert_rules_settings_controls_exist_in_html_css_and_js(self):
@@ -877,10 +852,6 @@ console.log(JSON.stringify([
         card = re.search(r"\.kpi-card\s*\{([^}]*)\}", css).group(1)
         self.assertNotIn("box-shadow", card)
         self.assertNotIn("transform", card)
-
-    def test_tips_start_closed_so_the_data_is_above_the_fold(self):
-        js = self._src("static", "js", "views", "welcome.js")
-        self.assertIn('!== "full"', js)
 
     def test_secondary_header_controls_live_in_one_labelled_menu(self):
         html = self.client.get("/").text

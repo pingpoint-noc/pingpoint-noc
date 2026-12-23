@@ -103,28 +103,6 @@ class InventoryMessagesTest(BrowserTestCase):
 class HeldRefreshTest(BrowserTestCase):
     WITH_USER = False
 
-    def test_monitored_nodes_keeps_up_while_a_typed_note_holds_the_panels(self):
-        page = self.open_page()
-        page.wait_for_function("document.getElementById('kpi-global-nodes-val').textContent.indexOf('/') !== -1")
-        before = page.inner_text("#kpi-global-nodes-val")
-
-        def all_down(route):
-            response = route.fetch()
-            data = response.json()
-            for device in data["devices"]:
-                device["reachable"] = False
-            route.fulfill(response=response, body=json.dumps(data), headers={"content-type": "application/json"})
-
-        page.route("**/api/overview*", all_down)
-        card = page.locator("#active-alerts-list .alert-item-card").first
-        card.locator(".alert-ack-note").fill("typing a note")
-        page.evaluate("STATE.countdownRemaining = 1")
-        page.wait_for_function("document.getElementById('refresh-countdown').textContent === 'hold'")
-        page.wait_for_function("document.getElementById('kpi-global-nodes-val').textContent.indexOf('0 /') === 0")
-        self.assertNotEqual(page.inner_text("#kpi-global-nodes-val"), before)
-        self.assertEqual(card.locator(".alert-ack-note").input_value(), "typing a note")
-
-
 class BrowserZoomTest(BrowserTestCase):
     WITH_USER = False
     TABS = ("tab-overview", "tab-topology", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline", "tab-health", "tab-settings")
@@ -167,12 +145,11 @@ class AccessibilityTreeTest(BrowserTestCase):
 
     def test_the_status_of_a_device_is_text_not_only_a_colour(self):
         page = self.open_page()
-        page.wait_for_selector("#welcome-devices .avail-pill")
-        names = page.eval_on_selector_all(
-            "#welcome-devices .avail-pill", "els => els.map(e => e.textContent.replace(/\\s+/g, ' ').trim())")
-        self.assertTrue(names)
-        for name in names:
-            self.assertRegex(name, r", (ok|stale|down|indeterminate)$")
+        page.wait_for_selector("#pulse-board .pulse-now")
+        words = page.eval_on_selector_all("#pulse-board .pulse-now", "els => els.map(e => e.textContent.trim())")
+        self.assertTrue(words)
+        for word in words:
+            self.assertIn(word, ("up", "down", "off", "pending"))
 
     def test_every_button_and_link_has_a_name_in_every_view(self):
         page = self.open_page()

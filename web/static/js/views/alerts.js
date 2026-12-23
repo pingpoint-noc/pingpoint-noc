@@ -480,7 +480,6 @@ async function loadAlerts() {
     var freshness = document.getElementById("alerts-freshness");
     var listEl = document.getElementById("active-alerts-list");
     var historyTbody = document.getElementById("alert-history-tbody");
-    var kpiAlerts = document.getElementById("kpi-alerts-count");
     var globalStatusBadge = document.getElementById("global-status-badge");
     var globalStatusText = document.getElementById("global-status-text");
 
@@ -503,7 +502,6 @@ async function loadAlerts() {
     STATE.cacheActiveAlerts = data.active || [];
     announceAlertChanges(data.active || []);
     notifyFiringChange(data.active_count);
-    updateWelcomeStatus(data);
 
     // Firing count in the browser tab title so an alarm is visible from another tab
     if (data.active_count > 0) {
@@ -534,10 +532,6 @@ async function loadAlerts() {
         section.className = "alerts-banner firing" + (anyCritical ? "" : " warn-only");
       }
       if (title) title.textContent = "ACTIVE ALERTS (" + firingBreakdown(data.active) + ")";
-      if (kpiAlerts) {
-        kpiAlerts.textContent = data.active_count + " Firing";
-        kpiAlerts.className = "kpi-value " + (worstCritical ? "text-rose" : "text-amber");
-      }
       if (globalStatusBadge) {
         globalStatusBadge.className = "global-status " + (worstCritical ? "firing" : "warn");
         if (globalStatusText) globalStatusText.textContent = severityLabel(data.active);
@@ -635,10 +629,6 @@ async function loadAlerts() {
       // Nothing firing is not good news when nobody is evaluating the rules.
       if (section) section.className = "alerts-banner stale";
       if (title) title.textContent = "Active Alerts (0 firing, but the alert engine is not evaluating)";
-      if (kpiAlerts) {
-        kpiAlerts.textContent = "0 Firing";
-        kpiAlerts.className = "kpi-value text-amber";
-      }
       if (globalStatusBadge) {
         globalStatusBadge.className = "global-status stale";
         if (globalStatusText) globalStatusText.textContent = "Alert engine stalled";
@@ -647,10 +637,6 @@ async function loadAlerts() {
       // Nothing firing and the engine is evaluating: the banner stays away unless asked for (badge or Settings > Preferences).
       if (section) section.className = "alerts-banner ok" + (STATE.showOkBanner || STATE.okBannerPeek ? "" : " hidden");
       if (title) title.textContent = "Active Alerts (0 firing)";
-      if (kpiAlerts) {
-        kpiAlerts.textContent = "0 Firing";
-        kpiAlerts.className = "kpi-value text-emerald";
-      }
       if (globalStatusBadge) {
         globalStatusBadge.className = "global-status ok";
         if (globalStatusText) globalStatusText.textContent = "All Systems Operational";
@@ -686,32 +672,6 @@ async function loadAlerts() {
       }
       commitRows(historyTbody, historyHolder);
     }
-
-    // Render Alert Activity Sparkline
-    var alertPoints = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    var nowSec = Math.floor(Date.now() / 1000);
-    var spanSec = 3600;
-    var bucketSize = spanSec / alertPoints.length;
-    var windowStart = nowSec - spanSec;
-
-    if (data.active && data.active.length > 0) {
-      var actIdx = 0;
-      for (actIdx = 0; actIdx < data.active.length; actIdx += 1) {
-        var actAl = data.active[actIdx];
-        var bStart = 0;
-        if (actAl.fired_utc > windowStart) {
-          bStart = Math.floor((actAl.fired_utc - windowStart) / bucketSize);
-          if (bStart < 0) {
-            bStart = 0;
-          }
-        }
-        var b = bStart;
-        for (b = bStart; b < alertPoints.length; b += 1) {
-          alertPoints[b] += 1;
-        }
-      }
-    }
-    renderSparkline("spark-alerts", alertPoints, "var(--color-danger)");
   } catch (err) {
     console.error("Failed to load alerts:", err);
     showAlertsUnavailable(err);
@@ -740,30 +700,20 @@ function showAlertsUnavailable(err) {
   var section = document.getElementById("alerts-section");
   var title = document.getElementById("alerts-title");
   var freshness = document.getElementById("alerts-freshness");
-  var kpiAlerts = document.getElementById("kpi-alerts-count");
   var badge = document.getElementById("global-status-badge");
   var badgeText = document.getElementById("global-status-text");
   var strip = document.getElementById("alert-strip");
-  var welcome = document.getElementById("welcome-status");
   if (section) section.className = "alerts-banner stale";
   if (title) title.textContent = "Alert feed unavailable";
   if (freshness) {
     freshness.className = "freshness-badge freshness-down";
     freshness.textContent = "Alerts unavailable: " + (err && err.message ? err.message : "no answer");
   }
-  if (kpiAlerts) {
-    kpiAlerts.textContent = "Unknown";
-    kpiAlerts.className = "kpi-value text-amber";
-  }
   if (badge) badge.className = "global-status stale";
   if (badgeText) badgeText.textContent = "Alerts unknown";
   if (strip) {
     strip.textContent = "Alert feed unavailable · tap to see";
     strip.className = "alert-strip stale";
-  }
-  if (welcome) {
-    welcome.textContent = "The alert feed is not answering, so whether anything is firing is unknown.";
-    welcome.classList.add("firing");
   }
   if (!STATE.alertsDown) {
     STATE.alertsDown = true;

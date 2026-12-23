@@ -69,11 +69,9 @@ class PhoneLayoutTest(BrowserTestCase):
 
     def test_overview_goes_alerts_devices_indicators_chart_and_folds_the_rest(self):
         page = self.phone()
-        order = [page.evaluate(TOP, i) for i in ("#alerts-section", "#welcome", ".kpi-row", "#overview-chart")]
+        order = [page.evaluate(TOP, i) for i in ("#alerts-section", "#pulse-panel", ".kpi-row", "#overview-chart")]
         self.assertEqual(order, sorted(order))
-        # twelve indicators were stacked one per line (789 px); two columns now. A label that does not fit beside its value
-        # drops under it (a line more on some cards), and the section headers use full-width rows: about 550 px on
-        # Windows and 605 px with the wider Linux fonts of CI.
+        # two columns of indicators; a label that does not fit beside its value drops under it
         page.wait_for_function("document.querySelector('.kpi-row').innerText.includes('sysUpTime')")
         self.assertLessEqual(page.evaluate("document.querySelector('.kpi-row').getBoundingClientRect().height"), 640)
         for fold in FOLDS:
@@ -87,6 +85,7 @@ class PhoneLayoutTest(BrowserTestCase):
 
     def test_section_headers_give_their_description_the_whole_row(self):
         page = self.phone()
+        page.wait_for_selector("#pulse-board .pulse-row", state="attached")  # it sits above and moves these as it fills
         for header in page.query_selector_all(".overview-section-header"):
             if not header.is_visible():
                 continue

@@ -1,84 +1,33 @@
 <!-- ============================================================== -->
     <div id="tab-overview" class="tab-pane active" role="tabpanel">
-      <!-- Home: greeting, the real state in one sentence, device availability and task shortcuts -->
-      <section id="welcome" class="welcome" aria-labelledby="welcome-title">
-        <div class="welcome-head">
-          <div class="welcome-line">
-            <h2 id="welcome-title" class="welcome-title">Welcome</h2>
-            <p id="welcome-status" class="welcome-status">Checking the system...</p>
+      <!-- Every machine on one row: state over the window and its figures now (api/pulse.py) -->
+      <section id="pulse-panel" class="panel pulse-panel" aria-labelledby="pulse-title">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h2 id="pulse-title">Machines</h2>
+            <span id="pulse-subtitle" class="panel-subtitle" aria-live="polite">Problems first. Open a cell to see that moment.</span>
           </div>
-          <button type="button" id="welcome-toggle" class="btn btn-secondary btn-small" aria-expanded="true" aria-controls="welcome-more">Hide tips</button>
-        </div>
-        <p id="welcome-devices-summary" class="avail-summary" aria-live="polite"></p>
-        <div id="welcome-devices" class="avail-strip" role="group" aria-label="Device availability"></div>
-        <div id="welcome-more" class="welcome-more">
-          <p class="welcome-ask">What do you want to check?</p>
-          <div class="welcome-tasks">
-            <button type="button" class="task-chip" data-goto="tab-bandwidth">How busy are the links?</button>
-            <button type="button" class="task-chip" data-goto="tab-flows">Who is talking the most?</button>
-            <button type="button" class="task-chip" data-goto="tab-syslog">What just happened?</button>
-            <button type="button" class="task-chip" data-goto="tab-timeline">What was going on at a given moment?</button>
-            <button type="button" class="task-chip" data-goto="tab-health">Are all the collectors alive?</button>
-            <button type="button" class="task-chip" data-goto="tab-settings">Where do the alerts go?</button>
+          <div class="panel-actions">
+            <span id="pulse-freshness" class="freshness-badge">Loading...</span>
           </div>
-          <p class="welcome-hint">Press <kbd>?</kbd> for the keyboard shortcuts and <kbd>H</kbd> to come back here. The logo also brings you home.</p>
         </div>
+        <ul class="pulse-legend" aria-label="Legend">
+          <li><span class="pulse-key pulse-c-o" aria-hidden="true"><span></span></span>ok</li>
+          <li><span class="pulse-key pulse-c-w" aria-hidden="true"><span></span></span>warning alert</li>
+          <li><span class="pulse-key pulse-c-c" aria-hidden="true"><span></span></span>critical alert</li>
+          <li><span class="pulse-key pulse-c-d" aria-hidden="true"><span></span></span>down (no sign of life past the limit)</li>
+          <li><span class="pulse-key pulse-c-n" aria-hidden="true"><span></span></span>no data</li>
+          <li><span class="pulse-key pulse-c-f" aria-hidden="true"><span></span></span>switched off</li>
+        </ul>
+        <div class="pulse-scroll">
+          <div class="pulse-cols hidden" aria-hidden="true"><span>CPU</span><span>Mem</span><span>Disk</span><span>Ping</span></div>
+          <div id="pulse-board" class="pulse-board" role="grid" aria-labelledby="pulse-title"></div>
+          <div id="pulse-axis" class="pulse-axis hidden" aria-hidden="true"><span class="pulse-axis-from"></span><span class="pulse-axis-now">now</span></div>
+        </div>
+        <p id="pulse-empty" class="pulse-empty hidden">No machines are monitored yet.</p>
       </section>
 
-      <!-- One row on a desktop: the NOC indicators and the selected device's indicators side by side -->
       <div class="kpi-row">
-      <!-- NOC Global Infrastructure Summary -->
-      <div class="kpi-group kpi-group-noc">
-      <div class="overview-section-header">
-        <span class="section-tag">NOC Infrastructure</span>
-        <span class="section-desc">Global network health, alarms, and flow traffic</span>
-      </div>
-      <section class="kpi-ribbon noc-global-ribbon" aria-label="NOC Global Infrastructure Indicators">
-        <div class="kpi-card" id="kpi-global-nodes">
-          <span class="kpi-label">Monitored Nodes</span>
-          <div class="kpi-main">
-            <span id="kpi-global-nodes-val" class="kpi-value text-emerald">--</span>
-            <span id="kpi-global-nodes-sub" class="kpi-sub">Nodes UP</span>
-          </div>
-          <span id="kpi-global-nodes-caption" class="kpi-caption">Total monitored: --</span>
-        </div>
-
-        <div class="kpi-card" id="kpi-alerts-card">
-          <div class="kpi-header-row">
-            <span class="kpi-label">Incident Alarms</span>
-            <div id="spark-alerts" class="kpi-sparkline-wrap" aria-hidden="true"></div>
-          </div>
-          <div class="kpi-main">
-            <span id="kpi-alerts-count" class="kpi-value text-emerald">0 Firing</span>
-            <span class="kpi-sub">Active State</span>
-          </div>
-          <span id="kpi-alerts-sub" class="kpi-caption">Evaluated every 30s</span>
-        </div>
-
-        <div class="kpi-card" id="kpi-flows-card">
-          <div class="kpi-header-row">
-            <span class="kpi-label">Network IPFIX Flows</span>
-            <div id="spark-flows" class="kpi-sparkline-wrap" aria-hidden="true"></div>
-          </div>
-          <div class="kpi-main">
-            <span id="kpi-flows-val" class="kpi-value text-amber">--</span>
-            <span id="kpi-flows-sub" class="kpi-sub">Flows in Window</span>
-          </div>
-          <span id="kpi-top-talker" class="kpi-caption">Top: pick a machine</span>
-        </div>
-
-        <div class="kpi-card" id="kpi-health-card">
-          <span class="kpi-label">Engine Health</span>
-          <div class="kpi-main">
-            <span id="kpi-health-status" class="kpi-value text-emerald">HEALTHY</span>
-            <span class="kpi-sub">SQLite WAL</span>
-          </div>
-          <span id="kpi-db-size" class="kpi-caption">Size: -- MB</span>
-        </div>
-      </section>
-      </div>
-
-      <!-- Selected Target Device Telemetry -->
       <div class="kpi-group kpi-group-target">
       <div class="overview-section-header">
         <span class="section-tag" id="target-section-tag">Target Device Telemetry</span>
@@ -515,31 +464,6 @@
         </div>
       </div>
 
-      <!-- Pulse: every machine over the window, one cell per slice (api/pulse.py) -->
-      <section id="pulse-panel" class="panel pulse-panel" aria-labelledby="pulse-title">
-        <div class="panel-header">
-          <div class="panel-title-wrap">
-            <h3 id="pulse-title">Machine Pulse</h3>
-            <span id="pulse-subtitle" class="panel-subtitle">One row per machine, one cell per slice of the window. Open a cell to see that moment on the Incident Timeline.</span>
-          </div>
-          <div class="panel-actions">
-            <span id="pulse-freshness" class="freshness-badge">Loading...</span>
-          </div>
-        </div>
-        <ul class="pulse-legend" aria-label="Legend">
-          <li><span class="pulse-key pulse-c-o" aria-hidden="true"><span></span></span>ok</li>
-          <li><span class="pulse-key pulse-c-w" aria-hidden="true"><span></span></span>warning alert</li>
-          <li><span class="pulse-key pulse-c-c" aria-hidden="true"><span></span></span>critical alert</li>
-          <li><span class="pulse-key pulse-c-d" aria-hidden="true"><span></span></span>down (no sign of life past the limit)</li>
-          <li><span class="pulse-key pulse-c-n" aria-hidden="true"><span></span></span>no data</li>
-          <li><span class="pulse-key pulse-c-f" aria-hidden="true"><span></span></span>switched off</li>
-        </ul>
-        <div class="pulse-scroll">
-          <div id="pulse-board" class="pulse-board" role="grid" aria-labelledby="pulse-title"></div>
-          <div id="pulse-axis" class="pulse-axis hidden" aria-hidden="true"><span class="pulse-axis-from"></span><span class="pulse-axis-now">now</span></div>
-        </div>
-        <p id="pulse-empty" class="pulse-empty hidden">No machines are monitored yet.</p>
-      </section>
     </div>
 
     <!-- ============================================================== -->

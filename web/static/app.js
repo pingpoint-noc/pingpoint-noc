@@ -2090,7 +2090,6 @@ async function loadAlerts() {
     var freshness = document.getElementById("alerts-freshness");
     var listEl = document.getElementById("active-alerts-list");
     var historyTbody = document.getElementById("alert-history-tbody");
-    var kpiAlerts = document.getElementById("kpi-alerts-count");
     var globalStatusBadge = document.getElementById("global-status-badge");
     var globalStatusText = document.getElementById("global-status-text");
 
@@ -2113,7 +2112,6 @@ async function loadAlerts() {
     STATE.cacheActiveAlerts = data.active || [];
     announceAlertChanges(data.active || []);
     notifyFiringChange(data.active_count);
-    updateWelcomeStatus(data);
 
     // Firing count in the browser tab title so an alarm is visible from another tab
     if (data.active_count > 0) {
@@ -2144,10 +2142,6 @@ async function loadAlerts() {
         section.className = "alerts-banner firing" + (anyCritical ? "" : " warn-only");
       }
       if (title) title.textContent = "ACTIVE ALERTS (" + firingBreakdown(data.active) + ")";
-      if (kpiAlerts) {
-        kpiAlerts.textContent = data.active_count + " Firing";
-        kpiAlerts.className = "kpi-value " + (worstCritical ? "text-rose" : "text-amber");
-      }
       if (globalStatusBadge) {
         globalStatusBadge.className = "global-status " + (worstCritical ? "firing" : "warn");
         if (globalStatusText) globalStatusText.textContent = severityLabel(data.active);
@@ -2245,10 +2239,6 @@ async function loadAlerts() {
       // Nothing firing is not good news when nobody is evaluating the rules.
       if (section) section.className = "alerts-banner stale";
       if (title) title.textContent = "Active Alerts (0 firing, but the alert engine is not evaluating)";
-      if (kpiAlerts) {
-        kpiAlerts.textContent = "0 Firing";
-        kpiAlerts.className = "kpi-value text-amber";
-      }
       if (globalStatusBadge) {
         globalStatusBadge.className = "global-status stale";
         if (globalStatusText) globalStatusText.textContent = "Alert engine stalled";
@@ -2257,10 +2247,6 @@ async function loadAlerts() {
       // Nothing firing and the engine is evaluating: the banner stays away unless asked for (badge or Settings > Preferences).
       if (section) section.className = "alerts-banner ok" + (STATE.showOkBanner || STATE.okBannerPeek ? "" : " hidden");
       if (title) title.textContent = "Active Alerts (0 firing)";
-      if (kpiAlerts) {
-        kpiAlerts.textContent = "0 Firing";
-        kpiAlerts.className = "kpi-value text-emerald";
-      }
       if (globalStatusBadge) {
         globalStatusBadge.className = "global-status ok";
         if (globalStatusText) globalStatusText.textContent = "All Systems Operational";
@@ -2296,32 +2282,6 @@ async function loadAlerts() {
       }
       commitRows(historyTbody, historyHolder);
     }
-
-    // Render Alert Activity Sparkline
-    var alertPoints = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    var nowSec = Math.floor(Date.now() / 1000);
-    var spanSec = 3600;
-    var bucketSize = spanSec / alertPoints.length;
-    var windowStart = nowSec - spanSec;
-
-    if (data.active && data.active.length > 0) {
-      var actIdx = 0;
-      for (actIdx = 0; actIdx < data.active.length; actIdx += 1) {
-        var actAl = data.active[actIdx];
-        var bStart = 0;
-        if (actAl.fired_utc > windowStart) {
-          bStart = Math.floor((actAl.fired_utc - windowStart) / bucketSize);
-          if (bStart < 0) {
-            bStart = 0;
-          }
-        }
-        var b = bStart;
-        for (b = bStart; b < alertPoints.length; b += 1) {
-          alertPoints[b] += 1;
-        }
-      }
-    }
-    renderSparkline("spark-alerts", alertPoints, "var(--color-danger)");
   } catch (err) {
     console.error("Failed to load alerts:", err);
     showAlertsUnavailable(err);
@@ -2350,30 +2310,20 @@ function showAlertsUnavailable(err) {
   var section = document.getElementById("alerts-section");
   var title = document.getElementById("alerts-title");
   var freshness = document.getElementById("alerts-freshness");
-  var kpiAlerts = document.getElementById("kpi-alerts-count");
   var badge = document.getElementById("global-status-badge");
   var badgeText = document.getElementById("global-status-text");
   var strip = document.getElementById("alert-strip");
-  var welcome = document.getElementById("welcome-status");
   if (section) section.className = "alerts-banner stale";
   if (title) title.textContent = "Alert feed unavailable";
   if (freshness) {
     freshness.className = "freshness-badge freshness-down";
     freshness.textContent = "Alerts unavailable: " + (err && err.message ? err.message : "no answer");
   }
-  if (kpiAlerts) {
-    kpiAlerts.textContent = "Unknown";
-    kpiAlerts.className = "kpi-value text-amber";
-  }
   if (badge) badge.className = "global-status stale";
   if (badgeText) badgeText.textContent = "Alerts unknown";
   if (strip) {
     strip.textContent = "Alert feed unavailable · tap to see";
     strip.className = "alert-strip stale";
-  }
-  if (welcome) {
-    welcome.textContent = "The alert feed is not answering, so whether anything is firing is unknown.";
-    welcome.classList.add("firing");
   }
   if (!STATE.alertsDown) {
     STATE.alertsDown = true;
@@ -2607,39 +2557,6 @@ function setNavIcon(svg, symbolId) {
   }
 }
 
-// The Monitored Nodes indicator only rewrites three texts, so it can keep up while the panels are held back for someone typing (K119).
-function updateGlobalNodesKpi(devices) {
-  var reachableCount = 0;
-  var totalDevs = devices.length;
-  var devIdx = 0;
-  for (devIdx = 0; devIdx < totalDevs; devIdx += 1) {
-    if (devices[devIdx].reachable) {
-      reachableCount += 1;
-    }
-  }
-  var globNodesVal = document.getElementById("kpi-global-nodes-val");
-  var globNodesSub = document.getElementById("kpi-global-nodes-sub");
-  var globNodesCap = document.getElementById("kpi-global-nodes-caption");
-  if (globNodesVal) {
-    globNodesVal.textContent = reachableCount + " / " + totalDevs;
-  }
-  if (globNodesSub) {
-    globNodesSub.textContent = "Nodes UP";
-  }
-  if (globNodesCap) {
-    globNodesCap.textContent = "Total monitored: " + totalDevs;
-  }
-}
-
-async function loadGlobalNodesKpi() {
-  try {
-    var overview = await fetchJson("/api/overview");
-    updateGlobalNodesKpi(overview.devices);
-  } catch (err) {
-    console.error("Failed to refresh the monitored nodes count:", err);
-  }
-}
-
 // First target when nobody picked one (the last one picked in this browser wins while it still exists): "All machines"
 // when there is more than one; a single machine is simply that machine.
 function pickDefaultDevice(devices) {
@@ -2678,11 +2595,8 @@ async function loadOverviewAndDevice() {
       }
     }
 
-    renderAvailability(overview.devices);
+    countAttention(overview.devices);
     STATE.cacheDevices = overview.devices;
-
-    // Global NOC Infrastructure KPIs
-    updateGlobalNodesKpi(overview.devices);
 
     if (devSelect) {
       var devHolder = beginOptions(devSelect);
@@ -6260,20 +6174,6 @@ async function loadFlows() {
       }
     }
 
-    // Update KPI Ribbon
-    var kpiFlows = document.getElementById("kpi-flows-val");
-    var kpiTopTalker = document.getElementById("kpi-top-talker");
-    var kpiFlowsSub = document.getElementById("kpi-flows-sub");
-    // Short number on the big line so it never wraps; the volume goes in the small label.
-    if (kpiFlows) kpiFlows.textContent = String(data.total_flows);
-    if (kpiFlowsSub) kpiFlowsSub.textContent = "flows · " + formatBytes(data.total_bytes);
-    if (kpiTopTalker) {
-      var topH = "none";
-      if (data.top_hosts.length > 0) {
-        topH = data.top_hosts[0].host_ip;
-      }
-      kpiTopTalker.textContent = "Top: " + topH;
-    }
 
     // Host Overview Telemetry Cards
     var ovHostFlowVol = document.getElementById("ov-host-flow-vol");
@@ -6479,7 +6379,6 @@ async function loadFlows() {
 
     // Render IPFIX Flows Sparkline (Router & Host cards)
     if (data.flow_sparkline) {
-      renderSparkline("spark-flows", data.flow_sparkline, "var(--color-warn)");
       renderSparkline("spark-host-traffic", data.flow_sparkline, "var(--color-cyan)");
     }
 
@@ -7374,20 +7273,6 @@ async function loadHealth() {
   try {
     var data = await fetchJson("/api/health");
     setFreshnessBadge("health-freshness", data.status, data.as_of_utc);
-
-    var kpiHealthStatus = document.getElementById("kpi-health-status");
-    var kpiDbSize = document.getElementById("kpi-db-size");
-    if (kpiHealthStatus) {
-      kpiHealthStatus.textContent = data.status.toUpperCase();
-      var healthTone = "text-amber";
-      if (data.status === "ok") {
-        healthTone = "text-emerald";
-      }
-      kpiHealthStatus.className = "kpi-value " + healthTone;
-    }
-    if (kpiDbSize) {
-      kpiDbSize.textContent = "Size: " + formatBytes(data.db_size_bytes);
-    }
 
     var rows = data.table_rows;
     var cardsEl = document.getElementById("health-db-cards");
@@ -8634,6 +8519,25 @@ function exportAlertHistoryJson() {
 var PULSE_WORDS = { d: "down", f: "switched off", c: "critical alert", w: "warning alert", o: "ok", n: "no data" };
 var PULSE_NOW_WORDS = { ok: "up", down: "down", off: "off", unknown: "pending" };
 var PULSE = { rows: [], pos: null, scrolledFor: null };
+var PULSE_RANK = { down: 0, unknown: 2, ok: 3, off: 4 };
+var PULSE_FIGURES = [["cpu_pct", "CPU", "%"], ["mem_pct", "Memory", "%"], ["disk_pct", "Disk", "%"], ["rtt_ms", "Ping", " ms"]];
+
+// What needs somebody comes first: not answering, then an alert firing in the latest slice, then the inventory order
+function pulseRank(row) {
+  var last = row.cells.charAt(row.cells.length - 1);
+  if (row.now === "ok" && (last === "c" || last === "w")) {
+    return last === "c" ? 1 : 1.5;
+  }
+  return PULSE_RANK[row.now];
+}
+
+function pulseHeadline(rows) {
+  var on = rows.filter(function (r) { return r.now !== "off"; });
+  var up = on.filter(function (r) { return r.now === "ok"; }).length;
+  var down = on.filter(function (r) { return r.now === "down"; }).length;
+  var off = rows.length - on.length;
+  return up + " of " + on.length + " up" + (down ? " · " + down + " down" : "") + (off ? " · " + off + " switched off" : "");
+}
 
 function pulseCellTitle(data, index) {
   var from = data.start_utc + index * data.bucket_seconds;
@@ -8683,7 +8587,18 @@ function renderPulse(data) {
   if (!board) {
     return;
   }
+  data.rows = data.rows.map(function (r, i) { return [r, i]; })
+    .sort(function (a, b) { return pulseRank(a[0]) - pulseRank(b[0]) || a[1] - b[1]; })
+    .map(function (pair) { return pair[0]; });
   PULSE.rows = data.rows;
+  var subtitle = document.getElementById("pulse-subtitle");
+  if (subtitle && data.rows.length) {
+    subtitle.textContent = pulseHeadline(data.rows);
+  }
+  var cols = document.querySelector(".pulse-cols");
+  if (cols) {
+    cols.classList.toggle("hidden", data.rows.length === 0);
+  }
   board.style.setProperty("--pulse-n", String(data.cells));
   board.textContent = "";
   if (empty) {
@@ -8716,6 +8631,14 @@ function renderPulse(data) {
     name.setAttribute("title", "Select " + row.name);
     name.textContent = row.name;
     head.appendChild(name);
+    if (row.now !== "ok") {
+      // Where the "now" column has no room (phones) the word goes beside the name, so the state is never only a colour
+      var word = document.createElement("span");
+      word.className = "pulse-head-state pulse-now-" + row.now;
+      word.setAttribute("aria-hidden", "true");
+      word.textContent = PULSE_NOW_WORDS[row.now] || row.now;
+      head.appendChild(word);
+    }
     el.appendChild(head);
 
     for (c = 0; c < data.cells; c += 1) {
@@ -8740,6 +8663,16 @@ function renderPulse(data) {
     now.setAttribute("title", pulseSummary(row));
     now.textContent = PULSE_NOW_WORDS[row.now] || row.now;
     el.appendChild(now);
+    PULSE_FIGURES.forEach(function (f) {
+      var value = row[f[0]];
+      var known = value !== null && value !== undefined;
+      var figure = document.createElement("div");
+      figure.className = "pulse-figure" + (known ? "" : " pulse-figure-none");
+      figure.setAttribute("role", "gridcell");
+      figure.setAttribute("aria-label", f[1] + " " + (known ? value + f[2] : "not reported"));
+      figure.textContent = known ? (f[2] === "%" ? Math.round(value) + "%" : value + f[2]) : "–";
+      el.appendChild(figure);
+    });
     board.appendChild(el);
   }
   // Where the board scrolls sideways (phones) the latest slices are the ones that matter: start at the right end once per window
@@ -11947,7 +11880,6 @@ async function initAuthBox() {
 function initOperatorPreferences() {
   var prefRefresh = document.getElementById("pref-refresh-interval");
   var prefRange = document.getElementById("pref-default-range");
-  var prefWelcome = document.getElementById("pref-compact-welcome");
   var prefShortcuts = document.getElementById("pref-shortcuts");
 
   try {
@@ -11994,15 +11926,6 @@ function initOperatorPreferences() {
     var prefOkBanner = document.getElementById("pref-ok-banner");
     if (prefOkBanner) {
       prefOkBanner.checked = STATE.showOkBanner !== false;
-    }
-    var savedWelcome = localStorage.getItem("mini-noc-pref-compact-welcome");
-    if (savedWelcome !== null && prefWelcome) {
-      var isCompact = savedWelcome === "true";
-      prefWelcome.checked = isCompact;
-      var welcomeBanner = document.getElementById("welcome-banner");
-      if (welcomeBanner) {
-        welcomeBanner.open = !isCompact;
-      }
     }
   } catch (e) {
     // localStorage unavailable
@@ -12059,18 +11982,6 @@ function initOperatorPreferences() {
     });
   }
 
-  if (prefWelcome) {
-    prefWelcome.addEventListener("change", function (ev) {
-      var compact = Boolean(ev.target.checked);
-      try {
-        localStorage.setItem("mini-noc-pref-compact-welcome", String(compact));
-      } catch (e) {}
-      var welcomeBanner = document.getElementById("welcome-banner");
-      if (welcomeBanner) {
-        welcomeBanner.open = !compact;
-      }
-    });
-  }
 }
 
 function initSettings() {
@@ -12268,177 +12179,24 @@ function initSettings() {
 
 // --- BEGIN: views/welcome.js ---
 // ==========================================================================
-// Home: greeting, real status in one sentence, device availability, task shortcuts
+// Home: the logo and H come back to the Overview; how many machines need somebody (for the header badge)
 // ==========================================================================
 
-function localHour() {
-  var fmt = new Intl.DateTimeFormat("en-GB", { timeZone: LOCAL_TZ, hour: "numeric", hour12: false });
-  return Number(fmt.format(new Date())) % 24;
-}
-
-function greetingForHour(hour) {
-  if (hour < 6) {
-    return "Quiet night shift";
-  }
-  if (hour < 13) {
-    return "Good morning";
-  }
-  if (hour < 20) {
-    return "Good afternoon";
-  }
-  return "Good evening";
-}
-
-// One short line next to the greeting: when the alert engine last checked, or that it has stopped. How many alerts are
-// firing is not repeated here: the header badge, the alerts banner and the Incident Alarms indicator already say it.
-function updateWelcomeStatus(data) {
-  var el = document.getElementById("welcome-status");
-  if (!el) {
-    return;
-  }
-  var engine = data.engine || { status: "ok", last_success_utc: data.generated_utc };
-  var checked = formatLocalShort(engine.last_success_utc || data.generated_utc);
-  if (engine.status !== "ok") {
-    el.textContent = "The alert engine has not evaluated since " +
-      (engine.last_success_utc ? checked + " (" + LOCAL_TZ + " time)" : "it started") + ": the alert state may be out of date.";
-    el.classList.add("firing");
-    return;
-  }
-  el.textContent = "Last check at " + checked + " (" + LOCAL_TZ + " time).";
-  el.classList.remove("firing");
-}
-
-function renderAvailability(devices) {
-  var strip = document.getElementById("welcome-devices");
-  if (!strip) {
-    return;
-  }
-  var stripHolder = beginRows(strip);
-  var pills = [];
-  var PILL_RANK = { down: 0, stale: 1, indeterminate: 2, ok: 3, off: 4 };
-  var okCount = 0;
-  var offCount = 0;
-  var attention = 0;
-  var i = 0;
-  for (i = 0; i < devices.length; i += 1) {
-    var d = devices[i];
-    var state = "ok";
-    var detail = "data age " + formatDuration(d.age_seconds);
-    if (d.powered_off) {  // switched off on purpose: not something that needs anybody
-      state = "off";
-      detail = "switched off in Proxmox";
-    } else if (d.source_status === "indeterminate" || d.probe_status === "pending") {
-      state = "indeterminate";
-      detail = "probing / pending telemetry";
-    } else if (d.reachable && d.source_status !== "down") {
-      state = "ok";
-      if (!d.snmp_seen) {
-        detail = "reachable (telemetry age " + formatDuration(d.age_seconds) + ")";
-      }
-    } else if (d.source_status === "stale") {
-      state = "stale";
-      detail = "stale telemetry (age " + formatDuration(d.age_seconds) + ")";
-    } else {
-      state = "down";
-      detail = "unreachable / down";
+// Down or stale machines; one switched off on purpose or still being probed does not count
+function countAttention(devices) {
+  STATE.devicesAttention = devices.filter(function (d) {
+    if (d.powered_off || d.source_status === "indeterminate" || d.probe_status === "pending") {
+      return false;
     }
-    if (state === "ok") {
-      okCount += 1;
-    } else if (state === "off") {
-      offCount += 1;
-    } else if (state !== "indeterminate") {
-      attention += 1;
-    }
-    var pill = document.createElement("button");
-    pill.type = "button";
-    pill.className = "avail-pill avail-" + state;
-    pill.setAttribute("data-device", d.id);
-    pill.setAttribute("title", d.ip + ": " + state + " (" + detail + ")");
-    if (d.id === STATE.deviceId) {
-      pill.setAttribute("aria-pressed", "true");
-    } else {
-      pill.setAttribute("aria-pressed", "false");
-    }
-    var dot = document.createElement("span");
-    dot.className = "avail-dot";
-    dot.setAttribute("aria-hidden", "true");
-    var label = document.createElement("span");
-    label.className = "avail-name";
-    label.textContent = d.name;
-    var hidden = document.createElement("span");
-    hidden.className = "visually-hidden";
-    hidden.textContent = ", " + state;
-    pill.appendChild(dot);
-    pill.appendChild(label);
-    if (state !== "ok") {
-      // The state in words, next to the name (the screen-reader text below says the same)
-      var word = document.createElement("span");
-      word.className = "avail-state";
-      word.setAttribute("aria-hidden", "true");
-      word.textContent = state === "indeterminate" ? "probing" : state;
-      pill.appendChild(word);
-    }
-    pill.appendChild(hidden);
-    pill.addEventListener("click", function (ev) {
-      var select = document.getElementById("device-select");
-      if (select) {
-        select.value = ev.currentTarget.getAttribute("data-device");
-        select.dispatchEvent(new Event("change"));
-      }
-    });
-    pills.push({ el: pill, rank: PILL_RANK[state], pos: i });
-  }
-  // What needs somebody comes first (down, stale, probing), then the rest in the inventory order
-  pills.sort(function (a, b) {
-    return a.rank - b.rank || a.pos - b.pos;
-  });
-  for (i = 0; i < pills.length; i += 1) {
-    stripHolder.appendChild(pills[i].el);
-  }
-  commitRows(strip, stripHolder);
-  STATE.devicesAttention = attention;
+    return !(d.reachable && d.source_status !== "down");
+  }).length;
   if (typeof syncAttentionBadge === "function") {
     syncAttentionBadge();
   }
-  // On a phone the summary replaces the pills that are fine (the Target menu in the header picks the device).
-  var summary = document.getElementById("welcome-devices-summary");
-  if (summary) {
-    var rest = devices.length - okCount - offCount;
-    summary.textContent = okCount + " of " + (devices.length - offCount) + " devices up" +
-      (rest > 0 ? " · " + rest + (rest === 1 ? " needs" : " need") + " attention:" : "");
-  }
 }
 
-function setWelcomeCompact(compact) {
-  var box = document.getElementById("welcome");
-  var btn = document.getElementById("welcome-toggle");
-  if (!box || !btn) {
-    return;
-  }
-  if (compact) {
-    box.classList.add("compact");
-    btn.textContent = "Show tips";
-    btn.setAttribute("aria-expanded", "false");
-  } else {
-    box.classList.remove("compact");
-    btn.textContent = "Hide tips";
-    btn.setAttribute("aria-expanded", "true");
-  }
-  try {
-    if (compact) {
-      localStorage.setItem("mini-noc-welcome", "compact");
-    } else {
-      localStorage.setItem("mini-noc-welcome", "full");
-    }
-  } catch (e) {
-    // storage blocked: the strip just opens full next time
-  }
-}
-
-// Home = the overview with the tips open, scrolled to the top.
 function goHome() {
   switchTab("tab-overview");
-  setWelcomeCompact(false);
   window.scrollTo(0, 0);
   var main = document.getElementById("main-content");
   if (main) {
@@ -12481,34 +12239,6 @@ function initPhoneFolds() {
 
 function initWelcome() {
   initPhoneFolds();
-  var title = document.getElementById("welcome-title");
-  if (!title) {
-    return;
-  }
-  title.textContent = greetingForHour(localHour());
-
-  // Tips start closed so the numbers are above the fold; "full" is only kept once someone opened them.
-  var compact = true;
-  try {
-    compact = localStorage.getItem("mini-noc-welcome") !== "full";
-  } catch (e) {
-    compact = true;
-  }
-  setWelcomeCompact(compact);
-
-  document.getElementById("welcome-toggle").addEventListener("click", function () {
-    setWelcomeCompact(!document.getElementById("welcome").classList.contains("compact"));
-  });
-
-  var chips = document.querySelectorAll(".task-chip");
-  var i = 0;
-  for (i = 0; i < chips.length; i += 1) {
-    chips[i].addEventListener("click", function (ev) {
-      switchTab(ev.currentTarget.getAttribute("data-goto"));
-      window.scrollTo(0, 0);
-    });
-  }
-
   var brand = document.getElementById("brand-home");
   if (brand) {
     brand.addEventListener("click", function (ev) {
@@ -12697,17 +12427,12 @@ var HINTS = [
   ['.range-pill-btn[data-range="24h"]', "Show the last 24 hours"],
   ["#refresh-countdown", "Seconds until the next automatic refresh"],
   // Indicator cards
-  ["#kpi-global-nodes .kpi-label", "Devices the NOC monitors. UP means the last poll answered"],
-  ["#kpi-alerts-card .kpi-label", "Alerts firing right now. The line shows the last hour"],
-  ["#kpi-flows-card .kpi-label", "Flow records (IPFIX) received in the selected window and the busiest internal host"],
-  ["#kpi-health-card .kpi-label", "State of the NOC's own database and collectors"],
   ["#kpi-reachability .kpi-label", "Whether the selected device answers SNMP / ping, and for how long it has been up"],
   ["#kpi-traffic .kpi-label", "Current traffic of the selected device, received (RX) and sent (TX)"],
   ["#kpi-interfaces .kpi-label", "Interfaces of the selected device that are operationally up"],
   // Alert banner
   ["#alerts-fold-btn", "Show or hide the list of active alerts"],
   ["#alert-strip", "Alerts firing: tap to jump to the list"],
-  ["#welcome-devices-summary", "Devices that are up out of all monitored ones"],
   // Topology
   ["#topo-zoom-in", "Zoom in (+)"],
   ["#topo-zoom-out", "Zoom out (-)"],
@@ -12791,7 +12516,7 @@ function contextMenuItemsFor(target) {
     }
     return items;
   }
-  var pill = target.closest ? target.closest(".avail-pill") : null;
+  var pill = target.closest ? target.closest(".pulse-name") : null;
   var topoNode = target.closest ? target.closest(".topo-node") : null;
   var deviceId = null;
   if (pill) {
@@ -13600,7 +13325,6 @@ function initDashboard() {
       }
       if (STATE.heldCycles % 5 === 1) {
         loadAlerts();
-        loadGlobalNodesKpi();
       }
       return;
     } else {

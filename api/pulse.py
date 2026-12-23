@@ -46,6 +46,41 @@ def _alert_spans(alerts, now_ts):
     return spans
 
 
+# A figure older than this is not "now": the cell stays empty rather than show it as current
+FIGURE_MAX_AGE_SECONDS = 900
+FIGURE_METRICS = ("cpu_load_pct", "memory_used_pct", "disk_used_pct", "icmp_rtt_avg_ms", "pve_cpu_usage", "pve_mem_used_pct",
+                  "pve_rootfs_used_pct")
+
+
+def device_figures(repo, device_id, now_ts):
+    """CPU, memory and disk (percent) and ping round trip (ms) now; None where nothing recent says."""
+    latest = {}
+    disks = []
+    for row in repo.get_latest_metric_rows(device_id, FIGURE_METRICS):
+        if now_ts - row["ts_utc"] > FIGURE_MAX_AGE_SECONDS:
+            continue
+        if row["metric_name"] == "disk_used_pct":
+            if not services.is_pseudo_mount(row["label"]):
+                disks.append(float(row["value"]))
+        else:
+            latest[row["metric_name"]] = float(row["value"])
+    cpu = latest.get("cpu_load_pct")
+    if cpu is None and "pve_cpu_usage" in latest:
+        cpu = latest["pve_cpu_usage"] * 100.0
+    mem = latest.get("memory_used_pct", latest.get("pve_mem_used_pct"))
+    disk = max(disks) if disks else latest.get("pve_rootfs_used_pct")
+    if cpu is None and mem is None:
+        # A guest nothing inside reports for: what its hypervisor says about it
+        guest = repo.find_proxmox_guest_by_matched_device(device_id)
+        if guest and guest["status"] == "running" and now_ts - guest["updated_utc"] <= FIGURE_MAX_AGE_SECONDS:
+            if guest.get("cpu_frac") is not None:
+                cpu = float(guest["cpu_frac"]) * 100.0
+            if guest.get("mem_used_bytes") is not None and guest.get("maxmem_bytes"):
+                mem = 100.0 * guest["mem_used_bytes"] / guest["maxmem_bytes"]
+    figures = {"cpu_pct": cpu, "mem_pct": mem, "disk_pct": disk, "rtt_ms": latest.get("icmp_rtt_avg_ms")}
+    return {key: None if value is None else round(value, 1) for key, value in figures.items()}
+
+
 def device_pulse(repo, device, alerts, now_ts, start, step, cells):
     """One row: id, name, now ('ok', 'down', 'off' or 'unknown') and `cells`, a string of `cells` characters."""
     collectors = services.collector_views(repo, device["id"], now_ts)
@@ -55,6 +90,10 @@ def device_pulse(repo, device, alerts, now_ts, start, step, cells):
         row["now"] = "unknown"
     elif not (bool(summary["reachable"]) and summary["source_status"] != "down"):
         row["now"] = "off" if guest_power.powered_off(repo, device["id"], now_ts) else "down"
+
+    # Figures of a machine that is not answering would be the last ones it sent, not what it is doing
+    row.update(device_figures(repo, device["id"], now_ts) if row["now"] == "ok" else
+               {"cpu_pct": None, "mem_pct": None, "disk_pct": None, "rtt_ms": None})
 
     first_seen = device.get("first_seen_utc")
     begin = start

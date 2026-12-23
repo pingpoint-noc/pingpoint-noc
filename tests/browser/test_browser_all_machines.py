@@ -78,7 +78,7 @@ class AllMachinesTest(BrowserTestCase):
     def test_fleet_views_and_the_overview_keep_working(self):
         page = self.ready()
         self.pick_all(page)
-        self.assertTrue(page.is_visible("#tab-overview .noc-global-ribbon"))
+        self.assertTrue(page.is_visible("#pulse-panel"))
         self.assertFalse(page.is_visible("#tab-overview .overview-split-layout"))
         for tab in ("topology", "health"):
             page.click("button[data-tab=tab-%s]" % tab)

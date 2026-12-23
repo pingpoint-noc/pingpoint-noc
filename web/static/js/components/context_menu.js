@@ -59,7 +59,7 @@ function contextMenuItemsFor(target) {
     }
     return items;
   }
-  var pill = target.closest ? target.closest(".avail-pill") : null;
+  var pill = target.closest ? target.closest(".pulse-name") : null;
   var topoNode = target.closest ? target.closest(".topo-node") : null;
   var deviceId = null;
   if (pill) {

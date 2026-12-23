@@ -3,20 +3,6 @@ async function loadHealth() {
     var data = await fetchJson("/api/health");
     setFreshnessBadge("health-freshness", data.status, data.as_of_utc);
 
-    var kpiHealthStatus = document.getElementById("kpi-health-status");
-    var kpiDbSize = document.getElementById("kpi-db-size");
-    if (kpiHealthStatus) {
-      kpiHealthStatus.textContent = data.status.toUpperCase();
-      var healthTone = "text-amber";
-      if (data.status === "ok") {
-        healthTone = "text-emerald";
-      }
-      kpiHealthStatus.className = "kpi-value " + healthTone;
-    }
-    if (kpiDbSize) {
-      kpiDbSize.textContent = "Size: " + formatBytes(data.db_size_bytes);
-    }
-
     var rows = data.table_rows;
     var cardsEl = document.getElementById("health-db-cards");
     if (cardsEl) {

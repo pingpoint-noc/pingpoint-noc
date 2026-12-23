@@ -20,17 +20,12 @@ var HINTS = [
   ['.range-pill-btn[data-range="24h"]', "Show the last 24 hours"],
   ["#refresh-countdown", "Seconds until the next automatic refresh"],
   // Indicator cards
-  ["#kpi-global-nodes .kpi-label", "Devices the NOC monitors. UP means the last poll answered"],
-  ["#kpi-alerts-card .kpi-label", "Alerts firing right now. The line shows the last hour"],
-  ["#kpi-flows-card .kpi-label", "Flow records (IPFIX) received in the selected window and the busiest internal host"],
-  ["#kpi-health-card .kpi-label", "State of the NOC's own database and collectors"],
   ["#kpi-reachability .kpi-label", "Whether the selected device answers SNMP / ping, and for how long it has been up"],
   ["#kpi-traffic .kpi-label", "Current traffic of the selected device, received (RX) and sent (TX)"],
   ["#kpi-interfaces .kpi-label", "Interfaces of the selected device that are operationally up"],
   // Alert banner
   ["#alerts-fold-btn", "Show or hide the list of active alerts"],
   ["#alert-strip", "Alerts firing: tap to jump to the list"],
-  ["#welcome-devices-summary", "Devices that are up out of all monitored ones"],
   // Topology
   ["#topo-zoom-in", "Zoom in (+)"],
   ["#topo-zoom-out", "Zoom out (-)"],

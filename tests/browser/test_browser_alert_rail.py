@@ -147,15 +147,13 @@ class AlertRailTest(BrowserTestCase):
         page.click("#refresh-btn")
         page.wait_for_function("document.getElementById('alerts-live').textContent.indexOf('resolved') !== -1")
 
-    def test_device_pills_list_what_needs_attention_first_and_say_it_in_words(self):
+    def test_the_machines_table_lists_what_needs_attention_first(self):
         page = self.page_at(1400)
-        page.wait_for_selector("#welcome-devices .avail-pill")
+        page.wait_for_selector("#pulse-board .pulse-row")
         order = page.eval_on_selector_all(
-            "#welcome-devices .avail-pill",
-            "els => els.map(e => ['down', 'stale', 'indeterminate', 'ok'].findIndex(c => e.classList.contains('avail-' + c)))")
-        self.assertEqual(order, sorted(order))
-        needing = page.locator("#welcome-devices .avail-pill:not(.avail-ok)").count()
-        self.assertEqual(page.locator("#welcome-devices .avail-pill:not(.avail-ok) .avail-state").count(), needing)
+            "#pulse-board .pulse-now", "els => els.map(e => ['down', 'pending', 'up', 'off'].indexOf(e.textContent.trim()))")
+        self.assertNotIn(-1, order)
+        self.assertEqual([v for v in order if v == 0], order[:order.count(0)], "machines that are down come first")
 
     def test_tab_groups_are_separated_on_the_one_row_bar_only(self):
         page = self.page_at(1400)

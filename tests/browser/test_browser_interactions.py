@@ -53,11 +53,11 @@ class InteractionsTest(BrowserTestCase):
         page.keyboard.press("Escape")
         page.wait_for_function("document.querySelector('.context-menu') === null")
 
-    def test_right_click_on_a_device_pill_offers_the_device(self):
+    def test_right_click_on_a_machine_name_offers_the_device(self):
         page = self.open_page()
-        pill = page.locator(".avail-pill").first
-        pill.wait_for()
-        pill.click(button="right")
+        name = page.locator("#pulse-board .pulse-name").first
+        name.wait_for()
+        name.click(button="right")
         menu = page.locator(".context-menu")
         menu.wait_for()
         self.assertIn("Show this device", menu.locator(".context-menu-item").all_inner_texts())
@@ -73,8 +73,8 @@ class InteractionsTest(BrowserTestCase):
 
     def test_main_buttons_and_cards_have_hover_descriptions(self):
         page = self.open_page()
-        page.locator("#kpi-global-nodes").wait_for()
-        for selector in ("#kpi-global-nodes .kpi-label", ".nav-tab-btn[data-tab='tab-topology']", "#topo-zoom-fit"):
+        page.locator("#pulse-board .pulse-row").first.wait_for()
+        for selector in ("#global-status-badge", ".nav-tab-btn[data-tab='tab-topology']", "#topo-zoom-fit"):
             self.assertTrue(page.locator(selector).first.get_attribute("title"), selector)
 
     def test_the_green_banner_can_be_turned_off_in_preferences(self):

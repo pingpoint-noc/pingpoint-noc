@@ -38,10 +38,10 @@ class FirstRunTest(BrowserTestCase):
         page.fill("#gate-confirm", STRONG)
         page.click("#gate-submit")
         page.locator("#access-gate").wait_for(state="hidden")
-        page.wait_for_function("document.getElementById('kpi-alerts-count').textContent.trim() !== ''")
+        page.wait_for_function("document.querySelector('#pulse-board .pulse-row') !== null")
 
         page.reload()
-        page.wait_for_function("document.getElementById('kpi-alerts-count').textContent.trim() !== ''")
+        page.wait_for_function("document.querySelector('#pulse-board .pulse-row') !== null")
         self.assertTrue(page.locator("#access-gate").is_hidden())
 
 
@@ -76,7 +76,7 @@ class SignInTest(BrowserTestCase):
         page.fill("#gate-password", PASSWORD)
         page.click("#gate-submit")
         page.locator("#access-gate").wait_for(state="hidden")
-        page.wait_for_function("document.getElementById('kpi-alerts-count').textContent.trim() !== ''")
+        page.wait_for_function("document.querySelector('#pulse-board .pulse-row') !== null")
 
     def test_exports_work_with_the_session_cookie_and_signing_out_returns_to_the_gate(self):
         page = self.open_page()

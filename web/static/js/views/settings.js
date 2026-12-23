@@ -1819,7 +1819,6 @@ async function initAuthBox() {
 function initOperatorPreferences() {
   var prefRefresh = document.getElementById("pref-refresh-interval");
   var prefRange = document.getElementById("pref-default-range");
-  var prefWelcome = document.getElementById("pref-compact-welcome");
   var prefShortcuts = document.getElementById("pref-shortcuts");
 
   try {
@@ -1866,15 +1865,6 @@ function initOperatorPreferences() {
     var prefOkBanner = document.getElementById("pref-ok-banner");
     if (prefOkBanner) {
       prefOkBanner.checked = STATE.showOkBanner !== false;
-    }
-    var savedWelcome = localStorage.getItem("mini-noc-pref-compact-welcome");
-    if (savedWelcome !== null && prefWelcome) {
-      var isCompact = savedWelcome === "true";
-      prefWelcome.checked = isCompact;
-      var welcomeBanner = document.getElementById("welcome-banner");
-      if (welcomeBanner) {
-        welcomeBanner.open = !isCompact;
-      }
     }
   } catch (e) {
     // localStorage unavailable
@@ -1931,18 +1921,6 @@ function initOperatorPreferences() {
     });
   }
 
-  if (prefWelcome) {
-    prefWelcome.addEventListener("change", function (ev) {
-      var compact = Boolean(ev.target.checked);
-      try {
-        localStorage.setItem("mini-noc-pref-compact-welcome", String(compact));
-      } catch (e) {}
-      var welcomeBanner = document.getElementById("welcome-banner");
-      if (welcomeBanner) {
-        welcomeBanner.open = !compact;
-      }
-    });
-  }
 }
 
 function initSettings() {

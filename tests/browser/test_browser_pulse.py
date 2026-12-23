@@ -71,10 +71,13 @@ class PulseBoardTest(BrowserTestCase):
             else:
                 self.assertGreaterEqual(metrics["cell"], 12, "cells too narrow at %d px" % width)
 
-    def test_the_greeting_status_uses_the_free_width_of_its_line(self):
+    def test_each_machine_shows_its_figures_beside_its_history(self):
         page = self.page_at(1400)
-        width = page.evaluate("document.getElementById('welcome-status').getBoundingClientRect().width")
-        self.assertGreater(width, 800, "the status sentence was capped at 70 characters with half the line empty")
+        figures = page.eval_on_selector_all(
+            "#pulse-board .pulse-row", "els => els.map(e => [...e.querySelectorAll('.pulse-figure')].map(f => f.textContent))")
+        self.assertTrue(all(len(f) == 4 for f in figures))
+        self.assertTrue(any(value.endswith("%") for row in figures for value in row))
+        self.assertIn(" up", page.inner_text("#pulse-subtitle"))
 
     def test_the_legend_swatches_sit_on_the_centre_line_of_their_text(self):
         page = self.open_pulse()
