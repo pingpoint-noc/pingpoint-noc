@@ -13,7 +13,7 @@ import ipaddress
 import json
 import re
 import time
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlsplit
 
 import scenario
 from api import capacity

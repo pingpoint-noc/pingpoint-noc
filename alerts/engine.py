@@ -1055,7 +1055,7 @@ def device_syslog_ignore(repo, device_id):
     if not raw:
         return DEFAULT_SYSLOG_BURST_IGNORE
     try:
-        own = re.compile(raw, re.IGNORECASE)
+        re.compile(raw, re.IGNORECASE)
     except re.error:
         return DEFAULT_SYSLOG_BURST_IGNORE
     return re.compile("(?:%s)|(?:%s)" % (DEFAULT_SYSLOG_BURST_IGNORE.pattern, raw), re.IGNORECASE)
