@@ -768,6 +768,7 @@ def main():
 
     repo = create_repository("sqlite", args.db_path)
     repo.init_storage()
+    repo.keep_open()
 
     if args.once:
         asyncio.run(

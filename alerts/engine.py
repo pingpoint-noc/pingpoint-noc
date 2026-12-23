@@ -2587,6 +2587,7 @@ def main(argv=None):
 
     repo = create_repository("sqlite", args.db_path)
     repo.init_storage()
+    repo.keep_open()
     repo.ensure_device(HOST_DEVICE_ID, "Mini-NOC Host", "127.0.0.1", device_type="platform")
 
     while True:

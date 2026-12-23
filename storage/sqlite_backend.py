@@ -369,6 +369,24 @@ class SQLiteRepository(StorageRepository):
 
     def __init__(self, db_path):
         self.db_path = Path(os.path.abspath(db_path))
+        self._keeper = None
+
+    def keep_open(self):
+        """Hold one idle connection for the life of the process.
+
+        Every operation opens and closes its own connection. When that leaves nobody connected, SQLite rebuilds
+        the -shm file (and may checkpoint and delete the -wal) on the next open: thousands of times per alert
+        cycle, which kept the disk writing at rest. No transaction stays open, so checkpoints are not blocked.
+        """
+        if self._keeper is None:
+            conn = self.open_write()
+            conn.execute("SELECT count(*) FROM sqlite_master;").fetchall()  # joins the WAL
+            self._keeper = conn
+
+    def release(self):
+        if self._keeper is not None:
+            self._keeper.close()
+            self._keeper = None
 
     def open_read(self):
         """Open a read-only connection ('mode=ro')."""

@@ -205,6 +205,7 @@ def main():
 
     repo = create_repository("sqlite", args.db_path)
     repo.init_storage()
+    repo.keep_open()
     if args.device_id and args.router_ip and repo.get_device_status(args.device_id) is None:  # never overwrite what the operator set
         repo.ensure_device(device_id=args.device_id, name=args.device_name, ip=args.router_ip, device_type="router")
     receiver = NativeFlowReceiver(

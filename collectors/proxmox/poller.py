@@ -422,6 +422,7 @@ def main():
     LOGGER.info("Starting Mini-NOC Proxmox Poller (db=%s, interval=%ds)", db_path, interval)
     repo = create_repository("sqlite", db_path)
     repo.init_storage()
+    repo.keep_open()
 
     while True:
         try:

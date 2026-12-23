@@ -3,10 +3,12 @@
 import argparse
 import logging
 import os
+import sqlite3
 
 import uvicorn
 
 from api.app import create_app
+from storage import create_repository
 
 
 LOGGER = logging.getLogger("mini_noc.api")
@@ -50,16 +52,24 @@ def main(argv=None):
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     warn_about_removed_proxy_setting()
     app = create_app(args.db_path)
+    keeper = create_repository("sqlite", args.db_path)
+    try:
+        keeper.keep_open()
+    except sqlite3.Error as exc:  # create_app already serves a broken database with an explanation
+        LOGGER.warning("cannot hold the database open: %s", exc)
     # One access line per request (the web refreshes every few seconds) fills the journal for nothing: off unless asked for
     # Forwarded headers are honoured only from the proxies in FORWARDED_ALLOW_IPS (uvicorn's default: loopback only).
-    uvicorn.run(
-        app,
-        host=args.host,
-        port=args.port,
-        access_log=os.environ.get("MININOC_API_ACCESS_LOG", "0") == "1",
-        proxy_headers=True,
-        forwarded_allow_ips=os.environ.get("FORWARDED_ALLOW_IPS") or None,
-    )
+    try:
+        uvicorn.run(
+            app,
+            host=args.host,
+            port=args.port,
+            access_log=os.environ.get("MININOC_API_ACCESS_LOG", "0") == "1",
+            proxy_headers=True,
+            forwarded_allow_ips=os.environ.get("FORWARDED_ALLOW_IPS") or None,
+        )
+    finally:
+        keeper.release()
 
 
 if __name__ == "__main__":

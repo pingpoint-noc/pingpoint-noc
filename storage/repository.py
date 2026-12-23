@@ -15,6 +15,12 @@ class StorageRepository(ABC):
     def init_storage(self):
         """Initialize the underlying storage schema and indexes."""
 
+    def keep_open(self):
+        """Called once by long-running services; a backend with per-connection setup costs may hold one open."""
+
+    def release(self):
+        """Undo keep_open()."""
+
     @abstractmethod
     def get_settings(self):
         """Return the operator settings as a {key: text} dict (empty when none were saved)."""

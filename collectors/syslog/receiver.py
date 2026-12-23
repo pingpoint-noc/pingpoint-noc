@@ -334,6 +334,7 @@ def main():
 
     repo = create_repository("sqlite", args.db_path)
     repo.init_storage()
+    repo.keep_open()
     receiver = SyslogReceiver(repo, host=args.host, port=args.port)
     try:
         receiver.start()

@@ -208,6 +208,7 @@ def main(argv=None):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
     repo = create_repository("sqlite", Path(args.db_path))
     repo.init_storage()
+    repo.keep_open()
     LOGGER.info("Starting ICMP poller (db=%s, interval=%ds, once=%s)", args.db_path, args.interval, args.once)
     if args.once:
         LOGGER.info("Single ICMP cycle stored %d device(s)", poll_all_icmp(repo))

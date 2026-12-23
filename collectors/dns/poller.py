@@ -587,6 +587,7 @@ def main(argv=None):
     db_path = Path(args.db_path)
     repo = create_repository("sqlite", db_path)
     repo.init_storage()
+    repo.keep_open()
 
     LOGGER.info("Starting DNS poller (db=%s, interval=%ds, once=%s)", db_path, args.interval, args.once)
 
