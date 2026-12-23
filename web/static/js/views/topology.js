@@ -420,13 +420,17 @@ function computeTopologyLayout(nodes, links) {
   };
 
   var i = 0;
+  var typeById = {};
+  nodes.forEach(function (x) { typeById[x.id] = x.type; });
   for (i = 0; i < nodes.length; i += 1) {
     var n = nodes[i];
+    // A guest of something that is not a hypervisor (a VM inside an ordinary machine) hangs below it like any dependency
+    var guestOfMachine = n.type === "guest" && typeById[n.parent_id] && typeById[n.parent_id] !== "hypervisor";
     if (n.type === "router") {
       layers.routers.push(n);
     } else if (n.type === "subnet") {
       layers.subnets.push(n);
-    } else if (n.type === "guest") {
+    } else if (n.type === "guest" && !guestOfMachine) {
       layers.guests.push(n);
     } else {
       layers.hosts.push(n);
@@ -524,13 +528,18 @@ function computeTopologyLayout(nodes, links) {
     }
     return depth;
   };
-  // A machine behind a guest (a service that runs inside a container) goes below the guests, not in the bands above them
+  // A machine behind a guest or a hypervisor goes below the guests, not in the bands above them (the arrow would point up)
   var guestIds = {};
   layers.guests.forEach(function (g) { guestIds[g.id] = true; });
   var behindOf = function (h) { return h.depends_on || h.parent_id; };
   var underGuest = {};
   var grew = true;
-  var isUnder = function (h) { return !underGuest[h.id] && (guestIds[behindOf(h)] || underGuest[behindOf(h)]); };
+  var hypervisorIds = {};
+  layers.hosts.forEach(function (h) { if (h.type === "hypervisor") hypervisorIds[h.id] = true; });
+  var isUnder = function (h) {
+    var up = behindOf(h);
+    return !underGuest[h.id] && (guestIds[up] || underGuest[up] || hypervisorIds[up]);
+  };
   var underRows = [];
   while (grew) {
     var level = layers.hosts.filter(function (h) { return h.type !== "hypervisor" && isUnder(h); });
@@ -661,53 +670,60 @@ function computeTopologyLayout(nodes, links) {
     }
   }
 
-  var parentId = "";
-  for (parentId in guestsByParent) {
-    if (Object.prototype.hasOwnProperty.call(guestsByParent, parentId)) {
-      var pPos = positions[parentId];
-      var parentMid = pPos.x + pPos.width / 2;
-      // Machines nothing monitors yet go in a block of their own below the monitored ones (a divider and a caption are
-      // drawn between the two), so they do not look like children of the containers above them.
-      var monitored = guestsByParent[parentId].filter(function (x) { return !x.unmonitored; })
-        .sort(function (p, q) { return (carries[p.id] ? 1 : 0) - (carries[q.id] ? 1 : 0); });
-      var fresh = guestsByParent[parentId].filter(function (x) { return x.unmonitored; });
-      var nextY = guestY;
-      [monitored, fresh].forEach(function (gList, groupIndex) {
-        if (gList.length === 0) {
-          return;
+  // Left to right in the order of the hypervisors; a group that would run into the previous one is pushed right
+  var parentIds = Object.keys(guestsByParent).sort(function (p, q) { return centreOf(p) - centreOf(q); });
+  var freeX = -Infinity;
+  parentIds.forEach(function (parentId) {
+    var parentMid = centreOf(parentId);
+    // Machines nothing monitors yet go in a block of their own below the monitored ones (a divider and a caption are
+    // drawn between the two), so they do not look like children of the containers above them.
+    var monitored = guestsByParent[parentId].filter(function (x) { return !x.unmonitored; })
+      .sort(function (p, q) { return (carries[p.id] ? 1 : 0) - (carries[q.id] ? 1 : 0); });
+    var fresh = guestsByParent[parentId].filter(function (x) { return x.unmonitored; });
+    // Guests wrap in balanced rows like the hosts (a phone gets two per row), centred under their hypervisor
+    var perGuestRowOf = function (list) {
+      var rows = Math.max(1, Math.ceil(list.length / topologyHostsPerRow()));
+      return Math.max(1, Math.ceil(list.length / rows));
+    };
+    var widest = Math.max(monitored.length ? perGuestRowOf(monitored) : 0, fresh.length ? perGuestRowOf(fresh) : 0);
+    var blockW = widest * (CARD_GUEST_W + GAP_X) - GAP_X;
+    var mid = Math.max(parentMid, freeX + blockW / 2);
+    freeX = mid + blockW / 2 + GAP_X;
+    var nextY = guestY;
+    [monitored, fresh].forEach(function (gList, groupIndex) {
+      if (gList.length === 0) {
+        return;
+      }
+      if (groupIndex === 1) {
+        if (monitored.length > 0) {
+          nextY += NEW_GROUP_GAP - ROW_GAP + 6;
         }
-        if (groupIndex === 1) {
-          if (monitored.length > 0) {
-            nextY += NEW_GROUP_GAP - ROW_GAP + 6;
-          }
-          captions.push({ parent: parentId, y: nextY - 30, text: "NOT MONITORED YET", rowsTop: nextY });
-        }
-        // Guests wrap in balanced rows like the hosts (a phone gets two per row), centred under their hypervisor
-        var guestRows = Math.max(1, Math.ceil(gList.length / topologyHostsPerRow()));
-        var perGuestRow = Math.max(1, Math.ceil(gList.length / guestRows));
-        var k = 0;
-        for (k = 0; k < gList.length; k += 1) {
-          var guest = gList[k];
-          var gRow = Math.floor(k / perGuestRow);
-          var gCol = k % perGuestRow;
-          var inRow = Math.min(perGuestRow, gList.length - gRow * perGuestRow);
-          var rowW = inRow * (CARD_GUEST_W + GAP_X) - GAP_X;
-          positions[guest.id] = {
-            x: parentMid - rowW / 2 + gCol * (CARD_GUEST_W + GAP_X),
-            y: nextY + gRow * (CARD_GUEST_H + ROW_GAP),
-            width: CARD_GUEST_W,
-            height: CARD_GUEST_H,
-            node: guest
-          };
-        }
-        nextY += guestRows * (CARD_GUEST_H + ROW_GAP);
-      });
-    }
-  }
+        captions.push({ parent: parentId, y: nextY - 30, text: "NOT MONITORED YET", rowsTop: nextY });
+      }
+      var perGuestRow = perGuestRowOf(gList);
+      var guestRows = Math.ceil(gList.length / perGuestRow);
+      var k = 0;
+      for (k = 0; k < gList.length; k += 1) {
+        var guest = gList[k];
+        var gRow = Math.floor(k / perGuestRow);
+        var gCol = k % perGuestRow;
+        var inRow = Math.min(perGuestRow, gList.length - gRow * perGuestRow);
+        var rowW = inRow * (CARD_GUEST_W + GAP_X) - GAP_X;
+        positions[guest.id] = {
+          x: mid - rowW / 2 + gCol * (CARD_GUEST_W + GAP_X),
+          y: nextY + gRow * (CARD_GUEST_H + ROW_GAP),
+          width: CARD_GUEST_W,
+          height: CARD_GUEST_H,
+          node: guest
+        };
+      }
+      nextY += guestRows * (CARD_GUEST_H + ROW_GAP);
+    });
+  });
 
   // Orphan guests
   if (orphanGuests.length > 0) {
-    var orphanStartX = Math.max(hostStartX + totalHostW + 40, 60);
+    var orphanStartX = Math.max(hostStartX + totalHostW + 40, freeX, 60);
     for (i = 0; i < orphanGuests.length; i += 1) {
       var og = orphanGuests[i];
       positions[og.id] = {

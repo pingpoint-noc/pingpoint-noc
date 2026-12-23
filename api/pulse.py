@@ -2,11 +2,12 @@
 
 Like the availability report, there is no stored up/down history, so each cell is derived: a stretch with no sign of life
 longer than the freshness limit is "down" (the same limits as `availability`), and an alert that was firing during the slice
-makes it "crit" or "warn". Nothing here is invented: before a device was first seen the cell is "none" (no data), never "ok".
+makes it "crit" or "warn". A machine its hypervisor reports as switched off on purpose is "off", not "down". Nothing here is invented: before a device was first seen the cell is "none" (no data), never "ok".
 
-Cells are one character each, worst state wins: d down, c critical alert, w warning alert, o ok, n no data.
+Cells are one character each, worst state wins: d down, f switched off, c critical alert, w warning alert, o ok, n no data.
 """
 
+from alerts import guest_power
 from api import availability, services
 
 # seconds an answer may be reused by the endpoint, per range (about a third of a cell)
@@ -46,14 +47,14 @@ def _alert_spans(alerts, now_ts):
 
 
 def device_pulse(repo, device, alerts, now_ts, start, step, cells):
-    """One row: id, name, now ('ok', 'down' or 'unknown') and `cells`, a string of `cells` characters."""
+    """One row: id, name, now ('ok', 'down', 'off' or 'unknown') and `cells`, a string of `cells` characters."""
     collectors = services.collector_views(repo, device["id"], now_ts)
     summary = services.device_summary(device, collectors, now_ts)
     row = {"id": device["id"], "name": device["name"], "now": "ok", "cells": ""}
     if summary["source_status"] == "indeterminate":
         row["now"] = "unknown"
     elif not (bool(summary["reachable"]) and summary["source_status"] != "down"):
-        row["now"] = "down"
+        row["now"] = "off" if guest_power.powered_off(repo, device["id"], now_ts) else "down"
 
     first_seen = device.get("first_seen_utc")
     begin = start
@@ -65,7 +66,7 @@ def device_pulse(repo, device, alerts, now_ts, start, step, cells):
     stamps = repo.get_liveness_timestamps(device["id"], begin, None if has_snmp else device.get("ip"), fast=True)
     if stamps:
         down = _down_intervals(stamps, begin, now_ts, limit)
-    elif row["now"] == "down":
+    elif row["now"] in ("down", "off"):
         down = [(begin + limit, now_ts)]
     else:
         down = None  # alive only by a ping answer, which leaves no history: say "no data", do not invent "ok"
@@ -87,7 +88,8 @@ def device_pulse(repo, device, alerts, now_ts, start, step, cells):
                         state = "w"
             for d0, d1 in down:
                 if _overlaps(d0, d1, b0, b1):
-                    state = "d"
+                    # The silence that reaches the present is the time it has been switched off
+                    state = "f" if row["now"] == "off" and d1 >= now_ts else "d"
                     break
         out.append(state)
     row["cells"] = "".join(out)

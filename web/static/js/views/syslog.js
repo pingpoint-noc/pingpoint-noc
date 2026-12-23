@@ -60,15 +60,12 @@ function renderDeviceLogCards(data) {
   var syslogTitle = document.getElementById("syslog-panel-title");
   var syslogSub = document.getElementById("syslog-panel-subtitle");
   if (syslogTitle) {
-    if (STATE.isRouter) {
-      syslogTitle.textContent = "Syslog Stream: RouterOS";
-      if (syslogSub) {
-        syslogSub.textContent = "RouterOS system, firewall, and security logs received via UDP 514";
-      }
-    } else {
-      var devName = STATE.selectedDeviceName || STATE.deviceId;
-      syslogTitle.textContent = "Syslog Stream: " + devName;
-      if (syslogSub) {
+    var devName = STATE.selectedDeviceName || STATE.deviceId;
+    syslogTitle.textContent = "Syslog Stream: " + devName;
+    if (syslogSub) {
+      if (STATE.isRouter) {
+        syslogSub.textContent = "System, firewall, and security logs received via UDP 514";
+      } else {
         if (STATE.isDns) {
           syslogSub.textContent = "System & DNS events forwarded from " + devName + " via rsyslog";
         } else {
@@ -283,7 +280,7 @@ async function loadConfigChanges() {
     if (emptyEl) {
       emptyEl.hidden = data.changes.length > 0;
       emptyEl.textContent = "No configuration change in the last " + data.days +
-        " days. Only devices that log them to syslog (RouterOS does) show anything here.";
+        " days. Only devices that log them to syslog (MikroTik RouterOS does, for example) show anything here.";
     }
     var i = 0;
     for (i = 0; i < data.changes.length; i += 1) {

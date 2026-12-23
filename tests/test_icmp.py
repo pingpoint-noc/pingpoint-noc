@@ -197,6 +197,17 @@ class PollAllTest(unittest.TestCase):
         poller.poll_all_icmp(self.repo, now_ts=1000, probe=lambda ip: parse_ping_output(TOTAL_LOSS))
         self.assertEqual(self.metrics("host-a"), {"icmp_loss_pct": 100.0})
 
+    def test_the_first_answer_dates_a_machine_only_ping_reaches(self):
+        self.repo.record_device_metrics("host-a", 1000, [{"metric_name": "icmp_rtt_avg_ms", "label": "", "value": 1.0}])
+        conn = self.repo.open_write()
+        try:
+            conn.execute("UPDATE devices SET first_seen_utc = NULL WHERE id = 'host-a';")  # as stored before this was recorded
+            conn.commit()
+        finally:
+            conn.close()
+        self.repo.record_device_metrics("host-a", 2000, [{"metric_name": "icmp_rtt_avg_ms", "label": "", "value": 1.0}])
+        self.assertEqual(self.repo.get_device_status("host-a")["first_seen_utc"], 1000)
+
     def test_total_loss_is_not_a_sign_of_life_for_device_or_availability(self):
         from api import availability, services
 

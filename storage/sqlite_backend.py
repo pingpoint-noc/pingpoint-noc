@@ -3451,14 +3451,18 @@ class SQLiteRepository(StorageRepository):
                         if not (metric_name == "icmp_loss_pct" and value >= 100.0):
                             has_life_signal = True
                 if has_life_signal:
+                    # A machine only ping reaches has no other source to date it: without first_seen_utc its history reads
+                    # as "no data". The oldest stored sample dates one that was already being probed.
                     conn.execute(
                         """
                         UPDATE devices
                         SET last_seen_utc = max(coalesce(last_seen_utc, 0), ?),
+                            first_seen_utc = COALESCE(first_seen_utc, (SELECT MIN(ts_utc) FROM device_metrics
+                                WHERE device_id = ? AND NOT (metric_name = 'icmp_loss_pct' AND value >= 100.0))),
                             reachable = 1
                         WHERE id = ?;
                         """,
-                        (int(ts_utc), device_id),
+                        (int(ts_utc), device_id, device_id),
                     )
                 elif len(normalized) > 0:
                     conn.execute(

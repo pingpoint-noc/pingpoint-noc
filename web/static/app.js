@@ -2917,7 +2917,7 @@ async function loadOverviewAndDevice() {
       if (ovBwBadge) ovBwBadge.textContent = "Host: " + detail.ip;
       if (ovRxLabel) ovRxLabel.textContent = "Host Inbound:";
       if (ovTxLabel) ovTxLabel.textContent = "Host Outbound:";
-      if (ovChartMetaNote) ovChartMetaNote.textContent = "Computed from RouterOS IPFIX flow records";
+      if (ovChartMetaNote) ovChartMetaNote.textContent = "Computed from IPFIX flow records";
       if (ovTalkersTitle) ovTalkersTitle.textContent = "Active Peer Conversations";
       if (ovTalkersSub) ovTalkersSub.textContent = "Endpoints exchanging flows with " + (detail.name || detail.id);
       if (ovSyslogTitle) ovSyslogTitle.textContent = "Host Syslog";
@@ -4034,13 +4034,17 @@ function computeTopologyLayout(nodes, links) {
   };
 
   var i = 0;
+  var typeById = {};
+  nodes.forEach(function (x) { typeById[x.id] = x.type; });
   for (i = 0; i < nodes.length; i += 1) {
     var n = nodes[i];
+    // A guest of something that is not a hypervisor (a VM inside an ordinary machine) hangs below it like any dependency
+    var guestOfMachine = n.type === "guest" && typeById[n.parent_id] && typeById[n.parent_id] !== "hypervisor";
     if (n.type === "router") {
       layers.routers.push(n);
     } else if (n.type === "subnet") {
       layers.subnets.push(n);
-    } else if (n.type === "guest") {
+    } else if (n.type === "guest" && !guestOfMachine) {
       layers.guests.push(n);
     } else {
       layers.hosts.push(n);
@@ -4138,13 +4142,18 @@ function computeTopologyLayout(nodes, links) {
     }
     return depth;
   };
-  // A machine behind a guest (a service that runs inside a container) goes below the guests, not in the bands above them
+  // A machine behind a guest or a hypervisor goes below the guests, not in the bands above them (the arrow would point up)
   var guestIds = {};
   layers.guests.forEach(function (g) { guestIds[g.id] = true; });
   var behindOf = function (h) { return h.depends_on || h.parent_id; };
   var underGuest = {};
   var grew = true;
-  var isUnder = function (h) { return !underGuest[h.id] && (guestIds[behindOf(h)] || underGuest[behindOf(h)]); };
+  var hypervisorIds = {};
+  layers.hosts.forEach(function (h) { if (h.type === "hypervisor") hypervisorIds[h.id] = true; });
+  var isUnder = function (h) {
+    var up = behindOf(h);
+    return !underGuest[h.id] && (guestIds[up] || underGuest[up] || hypervisorIds[up]);
+  };
   var underRows = [];
   while (grew) {
     var level = layers.hosts.filter(function (h) { return h.type !== "hypervisor" && isUnder(h); });
@@ -4275,53 +4284,60 @@ function computeTopologyLayout(nodes, links) {
     }
   }
 
-  var parentId = "";
-  for (parentId in guestsByParent) {
-    if (Object.prototype.hasOwnProperty.call(guestsByParent, parentId)) {
-      var pPos = positions[parentId];
-      var parentMid = pPos.x + pPos.width / 2;
-      // Machines nothing monitors yet go in a block of their own below the monitored ones (a divider and a caption are
-      // drawn between the two), so they do not look like children of the containers above them.
-      var monitored = guestsByParent[parentId].filter(function (x) { return !x.unmonitored; })
-        .sort(function (p, q) { return (carries[p.id] ? 1 : 0) - (carries[q.id] ? 1 : 0); });
-      var fresh = guestsByParent[parentId].filter(function (x) { return x.unmonitored; });
-      var nextY = guestY;
-      [monitored, fresh].forEach(function (gList, groupIndex) {
-        if (gList.length === 0) {
-          return;
+  // Left to right in the order of the hypervisors; a group that would run into the previous one is pushed right
+  var parentIds = Object.keys(guestsByParent).sort(function (p, q) { return centreOf(p) - centreOf(q); });
+  var freeX = -Infinity;
+  parentIds.forEach(function (parentId) {
+    var parentMid = centreOf(parentId);
+    // Machines nothing monitors yet go in a block of their own below the monitored ones (a divider and a caption are
+    // drawn between the two), so they do not look like children of the containers above them.
+    var monitored = guestsByParent[parentId].filter(function (x) { return !x.unmonitored; })
+      .sort(function (p, q) { return (carries[p.id] ? 1 : 0) - (carries[q.id] ? 1 : 0); });
+    var fresh = guestsByParent[parentId].filter(function (x) { return x.unmonitored; });
+    // Guests wrap in balanced rows like the hosts (a phone gets two per row), centred under their hypervisor
+    var perGuestRowOf = function (list) {
+      var rows = Math.max(1, Math.ceil(list.length / topologyHostsPerRow()));
+      return Math.max(1, Math.ceil(list.length / rows));
+    };
+    var widest = Math.max(monitored.length ? perGuestRowOf(monitored) : 0, fresh.length ? perGuestRowOf(fresh) : 0);
+    var blockW = widest * (CARD_GUEST_W + GAP_X) - GAP_X;
+    var mid = Math.max(parentMid, freeX + blockW / 2);
+    freeX = mid + blockW / 2 + GAP_X;
+    var nextY = guestY;
+    [monitored, fresh].forEach(function (gList, groupIndex) {
+      if (gList.length === 0) {
+        return;
+      }
+      if (groupIndex === 1) {
+        if (monitored.length > 0) {
+          nextY += NEW_GROUP_GAP - ROW_GAP + 6;
         }
-        if (groupIndex === 1) {
-          if (monitored.length > 0) {
-            nextY += NEW_GROUP_GAP - ROW_GAP + 6;
-          }
-          captions.push({ parent: parentId, y: nextY - 30, text: "NOT MONITORED YET", rowsTop: nextY });
-        }
-        // Guests wrap in balanced rows like the hosts (a phone gets two per row), centred under their hypervisor
-        var guestRows = Math.max(1, Math.ceil(gList.length / topologyHostsPerRow()));
-        var perGuestRow = Math.max(1, Math.ceil(gList.length / guestRows));
-        var k = 0;
-        for (k = 0; k < gList.length; k += 1) {
-          var guest = gList[k];
-          var gRow = Math.floor(k / perGuestRow);
-          var gCol = k % perGuestRow;
-          var inRow = Math.min(perGuestRow, gList.length - gRow * perGuestRow);
-          var rowW = inRow * (CARD_GUEST_W + GAP_X) - GAP_X;
-          positions[guest.id] = {
-            x: parentMid - rowW / 2 + gCol * (CARD_GUEST_W + GAP_X),
-            y: nextY + gRow * (CARD_GUEST_H + ROW_GAP),
-            width: CARD_GUEST_W,
-            height: CARD_GUEST_H,
-            node: guest
-          };
-        }
-        nextY += guestRows * (CARD_GUEST_H + ROW_GAP);
-      });
-    }
-  }
+        captions.push({ parent: parentId, y: nextY - 30, text: "NOT MONITORED YET", rowsTop: nextY });
+      }
+      var perGuestRow = perGuestRowOf(gList);
+      var guestRows = Math.ceil(gList.length / perGuestRow);
+      var k = 0;
+      for (k = 0; k < gList.length; k += 1) {
+        var guest = gList[k];
+        var gRow = Math.floor(k / perGuestRow);
+        var gCol = k % perGuestRow;
+        var inRow = Math.min(perGuestRow, gList.length - gRow * perGuestRow);
+        var rowW = inRow * (CARD_GUEST_W + GAP_X) - GAP_X;
+        positions[guest.id] = {
+          x: mid - rowW / 2 + gCol * (CARD_GUEST_W + GAP_X),
+          y: nextY + gRow * (CARD_GUEST_H + ROW_GAP),
+          width: CARD_GUEST_W,
+          height: CARD_GUEST_H,
+          node: guest
+        };
+      }
+      nextY += guestRows * (CARD_GUEST_H + ROW_GAP);
+    });
+  });
 
   // Orphan guests
   if (orphanGuests.length > 0) {
-    var orphanStartX = Math.max(hostStartX + totalHostW + 40, 60);
+    var orphanStartX = Math.max(hostStartX + totalHostW + 40, freeX, 60);
     for (i = 0; i < orphanGuests.length; i += 1) {
       var og = orphanGuests[i];
       positions[og.id] = {
@@ -6287,7 +6303,7 @@ async function loadFlows() {
         flowsTitle.textContent = "IPFIX & NAT: Top Talkers & Attribution";
       }
       if (flowsSub) {
-        flowsSub.textContent = "Deduplicated flow records resolved to internal LAN origin host across RouterOS NAT";
+        flowsSub.textContent = "Deduplicated flow records resolved to internal LAN origin host across the router's NAT";
       }
       if (catHostsTitle) {
         catHostsTitle.textContent = "Top Internal Hosts";
@@ -6876,15 +6892,12 @@ function renderDeviceLogCards(data) {
   var syslogTitle = document.getElementById("syslog-panel-title");
   var syslogSub = document.getElementById("syslog-panel-subtitle");
   if (syslogTitle) {
-    if (STATE.isRouter) {
-      syslogTitle.textContent = "Syslog Stream: RouterOS";
-      if (syslogSub) {
-        syslogSub.textContent = "RouterOS system, firewall, and security logs received via UDP 514";
-      }
-    } else {
-      var devName = STATE.selectedDeviceName || STATE.deviceId;
-      syslogTitle.textContent = "Syslog Stream: " + devName;
-      if (syslogSub) {
+    var devName = STATE.selectedDeviceName || STATE.deviceId;
+    syslogTitle.textContent = "Syslog Stream: " + devName;
+    if (syslogSub) {
+      if (STATE.isRouter) {
+        syslogSub.textContent = "System, firewall, and security logs received via UDP 514";
+      } else {
         if (STATE.isDns) {
           syslogSub.textContent = "System & DNS events forwarded from " + devName + " via rsyslog";
         } else {
@@ -7099,7 +7112,7 @@ async function loadConfigChanges() {
     if (emptyEl) {
       emptyEl.hidden = data.changes.length > 0;
       emptyEl.textContent = "No configuration change in the last " + data.days +
-        " days. Only devices that log them to syslog (RouterOS does) show anything here.";
+        " days. Only devices that log them to syslog (MikroTik RouterOS does, for example) show anything here.";
     }
     var i = 0;
     for (i = 0; i < data.changes.length; i += 1) {
@@ -7377,6 +7390,8 @@ async function loadHealth() {
           stBadge = "badge-down";
         } else if (c.status === "stale") {
           stBadge = "badge-stale";
+        } else if (c.status === "off") {
+          stBadge = "badge-subtle";
         }
         var errText = "None";
         if (c.last_error_msg) {
@@ -8590,13 +8605,13 @@ function exportAlertHistoryJson() {
 // --- BEGIN: views/pulse.js ---
 // ==========================================================================
 // Pulse board (Overview): one row per machine, one cell per slice of the window.
-// The cells come from /api/fleet/pulse: d down, c critical alert, w warning alert, o ok, n no data.
+// The cells come from /api/fleet/pulse: d down, f switched off, c critical alert, w warning alert, o ok, n no data.
 // It is an ARIA grid with one tab stop (roving tabindex): arrows move, Home/End jump along the row, Enter opens that moment on
 // the Incident Timeline. State is never only a colour: each cell has its own height and pattern, and a text label.
 // ==========================================================================
 
-var PULSE_WORDS = { d: "down", c: "critical alert", w: "warning alert", o: "ok", n: "no data" };
-var PULSE_NOW_WORDS = { ok: "up", down: "down", unknown: "pending" };
+var PULSE_WORDS = { d: "down", f: "switched off", c: "critical alert", w: "warning alert", o: "ok", n: "no data" };
+var PULSE_NOW_WORDS = { ok: "up", down: "down", off: "off", unknown: "pending" };
 var PULSE = { rows: [], pos: null, scrolledFor: null };
 
 function pulseCellTitle(data, index) {

@@ -1,12 +1,12 @@
 // ==========================================================================
 // Pulse board (Overview): one row per machine, one cell per slice of the window.
-// The cells come from /api/fleet/pulse: d down, c critical alert, w warning alert, o ok, n no data.
+// The cells come from /api/fleet/pulse: d down, f switched off, c critical alert, w warning alert, o ok, n no data.
 // It is an ARIA grid with one tab stop (roving tabindex): arrows move, Home/End jump along the row, Enter opens that moment on
 // the Incident Timeline. State is never only a colour: each cell has its own height and pattern, and a text label.
 // ==========================================================================
 
-var PULSE_WORDS = { d: "down", c: "critical alert", w: "warning alert", o: "ok", n: "no data" };
-var PULSE_NOW_WORDS = { ok: "up", down: "down", unknown: "pending" };
+var PULSE_WORDS = { d: "down", f: "switched off", c: "critical alert", w: "warning alert", o: "ok", n: "no data" };
+var PULSE_NOW_WORDS = { ok: "up", down: "down", off: "off", unknown: "pending" };
 var PULSE = { rows: [], pos: null, scrolledFor: null };
 
 function pulseCellTitle(data, index) {

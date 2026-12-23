@@ -551,7 +551,7 @@ async function loadOverviewAndDevice() {
       if (ovBwBadge) ovBwBadge.textContent = "Host: " + detail.ip;
       if (ovRxLabel) ovRxLabel.textContent = "Host Inbound:";
       if (ovTxLabel) ovTxLabel.textContent = "Host Outbound:";
-      if (ovChartMetaNote) ovChartMetaNote.textContent = "Computed from RouterOS IPFIX flow records";
+      if (ovChartMetaNote) ovChartMetaNote.textContent = "Computed from IPFIX flow records";
       if (ovTalkersTitle) ovTalkersTitle.textContent = "Active Peer Conversations";
       if (ovTalkersSub) ovTalkersSub.textContent = "Endpoints exchanging flows with " + (detail.name || detail.id);
       if (ovSyslogTitle) ovSyslogTitle.textContent = "Host Syslog";

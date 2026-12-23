@@ -5,7 +5,8 @@ import unittest
 from pathlib import Path
 
 from alerts import guest_power
-from api.services import get_network_topology, get_overview
+from api.pulse import get_fleet_pulse
+from api.services import get_health, get_network_topology, get_overview
 from storage import create_repository
 
 NOW = 1_800_000_000
@@ -40,6 +41,23 @@ class GuestPowerTest(unittest.TestCase):
         self.report()
         node = next(n for n in get_network_topology(self.repo, NOW)["nodes"] if n["id"] == "vm")
         self.assertEqual(node["status"], "stopped")
+
+    def test_the_platform_is_not_down_because_a_switched_off_machine_stopped_answering(self):
+        self.repo.record_collector_success("icmp", "hv", NOW)
+        self.repo.record_collector_success("icmp", "vm", NOW - 3600)
+        self.assertEqual(get_health(self.repo, NOW)["status"], "down")
+        self.report()
+        health = get_health(self.repo, NOW)
+        self.assertEqual(health["status"], "ok")
+        self.assertEqual({c["device_id"]: c["status"] for c in health["collectors"]}, {"hv": "ok", "vm": "off"})
+
+    def test_the_pulse_board_says_off_instead_of_down(self):
+        self.repo.record_device_metrics("vm", NOW - 3000, [{"metric_name": "icmp_rtt_avg_ms", "label": "", "value": 1.0}])
+        self.report()
+        row = next(r for r in get_fleet_pulse(self.repo, NOW)["rows"] if r["id"] == "vm")
+        self.assertEqual(row["now"], "off")
+        self.assertEqual(row["cells"][-1], "f")
+        self.assertNotIn("d", row["cells"])
 
 
 if __name__ == "__main__":

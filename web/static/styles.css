@@ -4981,12 +4981,13 @@ body[data-all-machines="1"] #tab-syslog > #logs-panel { display: block; }
   background: repeating-linear-gradient(135deg, var(--color-danger) 0 3px, transparent 3px 6px);
   outline: 1px solid var(--color-danger); outline-offset: -1px;
 }
+.pulse-c-f > span { height: 38%; border: 1px solid var(--text-dim); }
 .pulse-c-n > span { height: 0; border-top: 1px dashed var(--text-dim); align-self: center; }
 /* In the legend the swatches sit on the text's centre line (in the board the bars hang from the bottom: their height is the state) */
 .pulse-key { align-items: center; }
 .pulse-now { align-self: center; padding-left: 0.5rem; font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-ok); }
 .pulse-now-down { color: var(--color-danger); }
-.pulse-now-unknown { color: var(--text-muted); }
+.pulse-now-unknown, .pulse-now-off { color: var(--text-muted); }
 .pulse-axis { display: grid; grid-template-columns: minmax(7rem, 11rem) 1fr 1fr 3.5rem; column-gap: 2px; margin-top: 0.25rem; font-size: var(--fs-2xs); color: var(--text-dim); font-family: var(--font-mono); }
 .pulse-axis-from { grid-column: 2; text-align: left; }
 .pulse-axis-now { grid-column: 3; text-align: right; }

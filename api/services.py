@@ -1232,12 +1232,17 @@ def get_health(repo, now_ts):
     any_down = False
     any_stale = False
 
-    snmp_off = {d["id"] for d in repo.list_monitored_devices() if not d.get("has_snmp")}
+    monitored = repo.list_monitored_devices()
+    snmp_off = {d["id"] for d in monitored if not d.get("has_snmp")}
+    # A machine switched off on purpose cannot answer: its probes are listed as "off" and do not count against the platform
+    switched_off = {d["id"] for d in monitored if guest_power.powered_off(repo, d["id"], now_ts)}
     for row in raw_collectors:
         if row["collector_name"] == "snmp" and row["device_id"] in snmp_off:
             continue  # SNMP switched off for this device: its old status row says nothing about platform health
         age = age_of(row["last_success_utc"], now_ts)
         st = source_status(row["collector_name"], age)
+        if st != "ok" and row["device_id"] in switched_off:
+            st = "off"
         if st == "down":
             any_down = True
         elif st == "stale":

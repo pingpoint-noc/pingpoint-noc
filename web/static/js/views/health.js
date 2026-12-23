@@ -39,6 +39,8 @@ async function loadHealth() {
           stBadge = "badge-down";
         } else if (c.status === "stale") {
           stBadge = "badge-stale";
+        } else if (c.status === "off") {
+          stBadge = "badge-subtle";
         }
         var errText = "None";
         if (c.last_error_msg) {

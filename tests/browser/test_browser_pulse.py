@@ -85,7 +85,7 @@ class PulseBoardTest(BrowserTestCase):
                 return Math.abs((k.top + k.bottom) / 2 - (t.top + t.bottom) / 2);
             })"""
         )
-        self.assertEqual(len(offsets), 5)
+        self.assertEqual(len(offsets), 6)
         self.assertLess(max(offsets), 1.5)
 
     def test_the_machine_name_selects_that_machine(self):
