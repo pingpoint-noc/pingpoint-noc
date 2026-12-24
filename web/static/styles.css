@@ -467,7 +467,7 @@ body.noc-body {
 
 /* Touch screens: the compact desktop controls are 20-24 px high; give fingers at least 40 px. */
 @media (pointer: coarse) {
-  .btn-small, .range-pill-btn, .icon-btn, .avail-pill, .welcome-toggle { min-height: 40px; }
+  .btn-small, .range-pill-btn, .icon-btn { min-height: 40px; }
   .range-pill-btn { min-width: 40px; }
 }
 
@@ -1000,10 +1000,6 @@ button.btn { font-family: "NOC Button", var(--font-sans); }
   color: var(--text-dim);
 }
 
-.noc-global-ribbon {
-  margin-bottom: 0.85rem;
-}
-
 .target-device-ribbon {
   margin-bottom: 1.25rem;
 }
@@ -1032,7 +1028,6 @@ button.btn { font-family: "NOC Button", var(--font-sans); }
   justify-content: space-between;
   min-width: 0;
 }
-
 
 .host-activity-container {
   display: flex;
@@ -2391,28 +2386,6 @@ tr.if-row.selected-row { background-color: var(--bg-active); }
   .kpi-row .kpi-sub { flex: 1 1 auto; }
   .kpi-row .kpi-header-row .kpi-label { min-width: 0; }
 }
-
-/* ==========================================================================
-   Home strip (top of Overview)
-   ========================================================================== */
-.welcome {
-  display: grid;
-  gap: 0.6rem;
-  padding: 0.7rem 1.15rem;
-  margin-bottom: 0.75rem;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-}
-/* The greeting and the one-sentence status share a line; the tips button sits at the far end. */
-.welcome-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-.welcome-line { display: flex; align-items: baseline; flex: 1 1 24rem; flex-wrap: wrap; gap: 0.2rem 0.9rem; min-width: 0; }
-.welcome-title { font-size: var(--fs-xl); letter-spacing: -0.01em; }
-/* One sentence beside the greeting: it takes the free width of the row and only wraps when the row is full (a 70ch cap broke it in two with half the line empty) */
-.welcome-status { color: var(--text-muted); flex: 1 1 18rem; min-width: 0; }
-.welcome-status.firing { color: var(--text-danger-soft); }
-.welcome-ask { font-weight: 600; margin-bottom: 0.5rem; }
-.welcome-tasks { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .task-chip {
   padding: 0.45rem 0.85rem;
   background: var(--bg-card);
@@ -2425,48 +2398,6 @@ tr.if-row.selected-row { background-color: var(--bg-active); }
 }
 .task-chip:hover { background: var(--bg-hover); border-color: var(--color-cyan); }
 .task-chip:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
-.welcome-hint { margin-top: 0.7rem; color: var(--text-muted); font-size: var(--fs-sm); }
-.welcome kbd {
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  padding: 0.05rem 0.35rem;
-  border: 1px solid var(--border-default);
-  border-bottom-width: 2px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-inset);
-}
-.welcome.compact .welcome-more { display: none; }
-html[data-welcome="compact"] .welcome-more { display: none; }
-
-/* One pill per monitored device: what is up, stale or down at a glance */
-.avail-strip { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-/* Reserve the row before the pills arrive, so the cards below do not jump when they do */
-.avail-strip:empty { min-height: 2.1rem; }
-@media (max-width: 700px) { .avail-strip:empty { display: none; min-height: 0; } }
-.avail-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.5rem 1rem;
-  background: var(--bg-card);
-  color: var(--text-main);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  font: inherit;
-  font-size: var(--fs-md);
-  cursor: pointer;
-}
-.avail-pill:hover { background: var(--bg-hover); }
-.avail-pill:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
-.avail-pill[aria-pressed="true"] { border-color: var(--color-cyan); background: var(--bg-active); }
-.avail-dot { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--color-ok); }
-.avail-summary { display: none; margin: 0 0 0.5rem; color: var(--text-muted); font-size: var(--fs-sm); }
-.avail-pill.avail-stale .avail-dot { background: var(--color-warn); }
-.avail-pill.avail-down .avail-dot { background: var(--color-danger); }
-.avail-pill.avail-off .avail-dot { background: var(--text-muted); }
-/* Indeterminate or pending telemetry: hollow grey dot, so it is not read as an outage */
-.avail-pill.avail-indeterminate .avail-dot,
-.avail-pill.avail-nosnmp .avail-dot { background: transparent; border: 2px solid var(--text-dim); }
 
 /* Utility colours. No !important: ":root" raises the specificity to (0,2,0), which beats the component rules that
    also set a colour (.data-table td is 0,1,1; .kpi-caption is 0,1,0), and being last in the file wins any tie. */
@@ -2684,8 +2615,7 @@ body.tv-mode #help-btn,
 body.tv-mode #sound-btn,
 body.tv-mode #cmd-palette-btn,
 body.tv-mode .auto-refresh-group,
-body.tv-mode .range-controls,
-body.tv-mode .welcome {
+body.tv-mode .range-controls {
   display: none;
 }
 body.tv-mode .app-header {
@@ -2732,7 +2662,6 @@ body.tv-mode .noc-chart-canvas {
   border-radius: 50%;
   background: var(--color-cyan);
 }
-
 
 /* ========================================================================== */
 /* Organized Settings Navigation, Inventory Table & Bootstrap Admin           */
@@ -3142,25 +3071,11 @@ select option { background: var(--bg-surface); color: var(--text-main); }
 html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
 @media (max-width: 700px) { html.alerts-pending[data-alerts="1"] .global-status { display: none; } }
 
-/* Phone: a summary line and only the devices that are not fine; the header's Target menu selects the rest. */
-@media (max-width: 700px) {
-  .avail-summary { display: block; }
-  .avail-pill.avail-ok { display: none; }
-  .avail-pill.avail-off { display: none; }
-  .avail-strip:not(:has(.avail-pill:not(.avail-ok))) { display: none; }
-}
-
 /* Alignment of the status dots with their text (measured at 4x):
    - the alert dot sits against the FIRST line of the title (it floated between lines when the title wrapped);
    - the device dot sat 0.4 px above the capitals' centre and ~1.5 px above the lowercase mass, so it moves down 1 px. */
 .alerts-headline { align-items: flex-start; }
 .alerts-headline .alerts-title { display: inline-block; line-height: 1.5rem; }
-/* The first line of the title is 1.5rem tall and the dot is 0.6rem: centre it on that line with arithmetic, not with
-   pixel nudges measured on one screen (those only looked right on the font and scaling they were measured with). */
-.alerts-headline .avail-dot { margin-top: calc((1.5rem - 0.6rem) / 2); }
-/* Dot and text in a pill: trim the text box to the capital letters, so "centred" means centred on the letters whatever
-   the font's own ascent and descent are. Browsers without text-box-trim just centre on the line box (about 0.5 px off). */
-.avail-name { text-box: trim-both cap alphabetic; }
 @media (max-width: 700px) { .alerts-headline .freshness-meta { display: block; margin-left: 0; } }
 
 /* One shape vocabulary: small rounded rectangles for badges and chips (4 px), 6 px for pills that are button-sized.
@@ -3330,7 +3245,6 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
 }
 .cmd-item-side .cmd-item-badge { width: 4.6rem; }
 .cmd-item-title mark { background: transparent; color: var(--color-cyan); font-weight: 700; }
-
 
 /* Settings: one rhythm. 0.5rem label to control, 1.25rem field to field, 1.75rem block to block. */
 #settings-panel { --s-label: 0.5rem; --s-field: 1.25rem; --s-block: 1.75rem; }
@@ -4097,7 +4011,6 @@ body.console-page { display: block; min-height: 100dvh; }
 .web-link a:focus-visible { position: relative; z-index: 1; }
 @media (max-width: 700px) { .web-link a { min-height: 40px; } }
 
-
 .topo-node.node-dimmed {
   opacity: 0.22;
 }
@@ -4218,7 +4131,6 @@ body.console-page { display: block; min-height: 100dvh; }
 .capacity-sources { margin-top: 1.5rem; }
 .capacity-sources-title { margin: 0 0 0.5rem; font-size: var(--fs-lg); }
 .capacity-sources .panel-subtitle { margin: 0 0 0.75rem; }
-
 
 /* Header: on desktop the controls read as three units (what to look at / refresh / tools) instead of loose buttons.
    The group keeps the 34 px height of every other control; its buttons are 26 px so there is even air all round. */
@@ -4958,11 +4870,6 @@ body[data-all-machines="1"] #tab-syslog > #logs-panel { display: block; }
 .alert-group-name { font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--text-strong); }
 .alert-group-count { margin-left: auto; font-size: var(--fs-xs); color: var(--text-muted); }
 .alert-group-body { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem; border-top: 1px solid var(--border-default); }
-
-/* Device pills that need attention say it in words, in the colour of the state (the dot repeats it) */
-.avail-state { text-box: trim-both cap alphabetic; line-height: 1; font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
-.avail-pill.avail-down .avail-state { color: var(--color-danger); }
-.avail-pill.avail-stale .avail-state { color: var(--color-warn); }
 
 /* ==========================================================================
    Machine Pulse (Overview): a row per machine, a cell per slice of the window.

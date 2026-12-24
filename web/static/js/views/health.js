@@ -1209,25 +1209,6 @@ async function loadNodes() {
 }
 
 
-// Alert history as CSV. Timestamps are exported in UTC (ISO 8601), as stored.
-function csvCell(value) {
-  var text = "";
-  if (value !== null && value !== undefined) {
-    text = String(value);
-  }
-  if (text.indexOf(",") >= 0 || text.indexOf("\"") >= 0 || text.indexOf("\n") >= 0) {
-    text = "\"" + text.split("\"").join("\"\"") + "\"";
-  }
-  return text;
-}
-
-function utcIso(utcSeconds) {
-  if (utcSeconds === null || utcSeconds === undefined) {
-    return "";
-  }
-  return new Date(Number(utcSeconds) * 1000).toISOString();
-}
-
 function exportAlertHistoryCsv() {
   window.location.href = "/api/alerts/export?days=15&format=csv";
 }

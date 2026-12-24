@@ -538,15 +538,6 @@ function renderInteractiveRateChart(canvasId, tooltipId, points, logMarkers, opt
   }
 }
 
-// Legacy wrapper to ensure backward compatibility with any direct calls
-function drawRateChart(canvasId, points, logMarkers) {
-  var tooltipId = "bw-chart-tooltip";
-  if (canvasId === "tl-canvas") {
-    tooltipId = "tl-chart-tooltip";
-  }
-  renderInteractiveRateChart(canvasId, tooltipId, points, logMarkers, {});
-}
-
 // Lightweight Vector Sparkline Renderer for KPI Cards
 // The fill is derived from the stroke, so both follow the theme (no colour literals in the views).
 function renderSparkline(containerId, points, strokeColor) {

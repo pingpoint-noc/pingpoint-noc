@@ -17,8 +17,8 @@ Project status: early open-source release. Maintainers: Nacho Pola and Martin Lo
   probing (Pi-hole, AdGuard Home or a plain UDP 53 probe against any resolver).
 - **Store** in SQLite (WAL) with configurable retention and a size target for the main database. Flow files written by
   `nfcapd` are expired with `-e` and `nfexpire` (see [`docs/montar-contenedor.md`](docs/montar-contenedor.md)).
-- **Visualise** in a web dashboard with no CDN and no external fonts: eight views (`Overview`, `Topology`,
-  `Bandwidth & Interfaces`, `IPFIX & NAT`, `Syslog Stream`, `Incident Timeline`, `Health & Inventory`, `Settings`), light and
+- **Visualise** in a web dashboard with no CDN and no external fonts: four views (`Overview` with one table of
+  machines, `Topology`, `Logs`, `Settings`) and a view per machine (`Summary`, `Traffic`, `Flows`, `Logs`, `Timeline`), light and
   dark themes, an interactive topology map and dependency tree (native SVG), a command palette (`Ctrl+K`), deep links (the
   URL stores view, device, time range and filters), p95 traffic and capacity forecasts, an availability report with MTTR and
   MTBF (CSV included), and an incident report (Markdown/JSON) generated without AI. Timestamps are stored in UTC and shown

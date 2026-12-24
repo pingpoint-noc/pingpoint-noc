@@ -6,6 +6,17 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 
 ## [Unreleased]
 
+### Changed: the web interface was reorganised
+- Four views in the header (Overview, Topology, Logs, Settings; keys 1 to 4) instead of eight, and no global "Target" selector. A machine has its own view with subtabs: Summary, Traffic (was Bandwidth & Interfaces), Flows (was IPFIX & NAT), Logs (was Syslog Stream) and Timeline (was Incident Timeline). Old links still open the same view.
+- Overview is the alerts and one table of machines (history, CPU, memory, disk, ping), problems first. The greeting, the machine pills and the repeated indicator cards are gone.
+- "Health & Inventory" is now Settings > System. Settings has one row per alert rule (switch and thresholds together) and a save bar that stays in view.
+- Topology: one toolbar, the type filter in a menu and the legend folded under the map.
+- Less noise everywhere: data freshness only stands out when the data is old, no banner when nothing fires, shorter subtitles.
+
+### Fixed (interface)
+- A guest switched off on purpose no longer marks the platform as down, and shows as switched off in the machine table. A machine watched only by ping shows its history there.
+- Topology cards no longer overlap.
+
 ### Fixed
 
 - Constant disk writes at rest: every storage operation opened its own SQLite connection, so the `-shm` file was rebuilt
