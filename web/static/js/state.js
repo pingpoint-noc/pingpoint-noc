@@ -158,6 +158,7 @@ var STATE = {
   cacheDevices: [],
   compare24h: false,
   tvMode: false,
+  boardMode: false,
   paletteItems: [],
   paletteSelectedIndex: 0
 };

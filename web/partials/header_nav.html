@@ -17,6 +17,7 @@
         <span class="pulse-beacon"></span>
         <span id="global-status-text">All Systems Operational</span>
       </button>
+      <button type="button" id="board-exit-btn" class="btn btn-secondary btn-small board-exit" title="Leave the board (B or Esc)">Exit board</button>
     </div>
 
     <!-- On narrow screens the tabs collapse into this button, which shows the current view and opens the list -->
@@ -109,6 +110,10 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
             <span class="tool-label">TV wallboard</span><kbd>V</kbd>
           </button>
+          <button type="button" id="board-mode-btn" class="tool-item" title="Board only: the table of machines, fitted to the window (B)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18"/></svg>
+            <span class="tool-label">Board only</span><kbd>B</kbd>
+          </button>
           <button type="button" id="copy-link-btn" class="tool-item" title="Copy the address of this view, target and filters">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
             <span class="tool-label">Copy link to this view</span>
@@ -152,8 +157,9 @@
       <div class="shortcut-row"><dt><kbd>T</kbd></dt><dd>Light / dark theme</dd></div>
       <div class="shortcut-row"><dt><kbd>M</kbd></dt><dd>Sound on new alerts</dd></div>
       <div class="shortcut-row"><dt><kbd>V</kbd></dt><dd>TV wallboard mode</dd></div>
+      <div class="shortcut-row"><dt><kbd>B</kbd></dt><dd>Board only: the table of machines, fitted to the window</dd></div>
       <div class="shortcut-row"><dt><kbd>?</kbd></dt><dd>Show / hide this help</dd></div>
-      <div class="shortcut-row"><dt><kbd>Esc</kbd></dt><dd>Close this help, the palette, the view menu, the topology drawer or TV mode</dd></div>
+      <div class="shortcut-row"><dt><kbd>Esc</kbd></dt><dd>Close this help, the palette, the view menu, the topology drawer, TV mode or the board</dd></div>
     </dl>
     <h3 class="shortcut-help-group">Command palette</h3>
     <dl>

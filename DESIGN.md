@@ -52,6 +52,9 @@ Marca: **PingPoint NOC**, lema «No Ping, No Gain» (bajo el nombre desde 1101 p
 - **Teclado.** Es una rejilla ARIA (`role="grid"`) con un único tope de tabulación (foco itinerante): flechas, Inicio/Fin, Intro abre la línea temporal en ese instante de esa máquina; el nombre abre su vista. Mientras el foco está en la rejilla no se repinta.
 - **Tamaños.** Las celdas nunca bajan de 10 px: en móvil (≤ 700 px) el tablero se desplaza de lado dentro de su caja (la página no), con el nombre fijo y empezando por lo más reciente. En la leyenda los cuadraditos van centrados con su texto; en las celdas la altura de la barra es el estado y va pegada al fondo.
 
+- **Ventanas medianas (701-1000 px).** Las cifras siguen visibles con columnas estrechas; por debajo de 850 px solo CPU y memoria, para que las celdas de 15 m no bajen de 12 px.
+- **Board only** (`B`, menú «…», paleta o `#/overview?board=1`): solo la línea de estado global y la tabla, ajustada a la ventana. Las filas se reparten el alto entre 1,25 y 3 rem y, si no caben, se desplaza la tabla. Con 700 px o menos es una lista sin historial (nombre, estado y cifras; por debajo de 420 px, solo CPU y memoria). Se sale con `B`, `Esc`, «Exit board», el estado global (lleva a las alertas) o yendo a otra vista. Excluye el modo TV.
+
 ## G21 as built: historial por máquina (24-11)
 
 - **Dónde.** Cada fila monitorizada de *Resources by Machine* (Settings > System > Capacity & Trends) tiene un botón «History» que abre, bajo la fila, CPU, memoria, uso de cada disco y temperatura de cada disco (esta solo si algún disco la informa: G20 es opt-in), con selector 1 h / 24 h / 7 d. Lo sirve `GET /api/devices/{id}/history?range=` (`api/history.py`), que adelgaza las series en SQLite (`get_device_metrics_buckets`, 120 puntos) y trae el umbral de cada regla (`host_cpu_pct`, `host_memory_pct`, `host_disk_pct`, `disk_temp_c`) para dibujar la línea que usa la alerta.

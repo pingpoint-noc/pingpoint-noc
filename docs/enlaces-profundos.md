@@ -2,7 +2,7 @@
 
 La URL refleja la vista y sus filtros; pegarla en otra pestaña la restaura. «Copy link to this view» (menú «…» y paleta Ctrl+K) copia la dirección actual.
 
-Formato: `#/<vista>[/<sección de Settings>][?device=<id>&range=<15m|1h|24h>&if=<n>&at=<epoch UTC>&sev=<severidad>&q=<texto>]`
+Formato: `#/<vista>[/<sección de Settings>][?device=<id>&range=<15m|1h|24h>&if=<n>&at=<epoch UTC>&sev=<severidad>&q=<texto>&board=1]`
 
 | Parte | Vistas | Notas |
 |---|---|---|
@@ -12,6 +12,7 @@ Formato: `#/<vista>[/<sección de Settings>][?device=<id>&range=<15m|1h|24h>&if=
 | `if` | `bandwidth`, `timeline` | Debe ser una interfaz del equipo (0 = todas combinadas) |
 | `at` | `timeline` | Segundos epoch UTC, hasta 12 cifras |
 | `sev`, `q` | `syslog` | `sev` solo si es una opción del selector; `q` hasta 200 caracteres |
+| `board` | `overview` | `1`: solo la tabla de máquinas, ajustada a la ventana |
 | `/<sección>` | `settings` | `rules`, `inventory`, `channels`, `account`, `all` |
 
 - Estado por defecto (Overview, primer equipo, 15m): sin hash.

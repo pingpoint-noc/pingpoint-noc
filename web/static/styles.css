@@ -4912,13 +4912,20 @@ body[data-all-machines="1"] #tab-syslog > #logs-panel { display: block; }
 .pulse-figure { align-self: center; text-align: right; font-family: var(--font-mono); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pulse-figure-none { color: var(--text-dim); }
 .pulse-cols { display: grid; grid-template-columns: repeat(4, 4rem); column-gap: 2px; justify-content: end; font-size: var(--fs-2xs); color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; text-align: right; margin-bottom: 0.25rem; }
-/* Narrower than this the figures would squeeze the cells: the machine's own view has them */
-@media (max-width: 1000px) {
-  .pulse-figure, .pulse-cols { display: none; }
-  .pulse-row { grid-template-columns: minmax(7rem, 11rem) repeat(var(--pulse-n, 60), minmax(0, 1fr)) 3.5rem; }
+/* Medium windows: narrower figure columns and, under 850 px, only CPU and memory, so the cells keep their room */
+@media (min-width: 701px) and (max-width: 1000px) {
+  .pulse-row { grid-template-columns: minmax(7rem, 9rem) repeat(var(--pulse-n, 60), minmax(0, 1fr)) 3.5rem repeat(4, 3rem); column-gap: 1px; }
+  .pulse-cols { grid-template-columns: repeat(4, 3rem); column-gap: 1px; }
 }
+@media (min-width: 701px) and (max-width: 850px) {
+  .pulse-row { grid-template-columns: minmax(7rem, 8rem) repeat(var(--pulse-n, 60), minmax(0, 1fr)) 3.5rem repeat(2, 3rem); }
+  .pulse-cols { grid-template-columns: repeat(2, 3rem); }
+  .pulse-row > :nth-last-child(-n+2), .pulse-cols > :nth-child(n+3) { display: none; }
+}
+@media (max-width: 700px) { .pulse-figure, .pulse-cols { display: none; } }
 .pulse-axis { display: grid; grid-template-columns: minmax(7rem, 11rem) 1fr 1fr 3.5rem repeat(4, 4rem); column-gap: 2px; margin-top: 0.25rem; font-size: var(--fs-2xs); color: var(--text-dim); font-family: var(--font-mono); }
-@media (max-width: 1000px) { .pulse-axis { grid-template-columns: minmax(7rem, 11rem) 1fr 1fr 3.5rem; } }
+@media (min-width: 701px) and (max-width: 1000px) { .pulse-axis { grid-template-columns: minmax(7rem, 9rem) 1fr 1fr 3.5rem repeat(4, 3rem); column-gap: 1px; } }
+@media (min-width: 701px) and (max-width: 850px) { .pulse-axis { grid-template-columns: minmax(7rem, 8rem) 1fr 1fr 3.5rem repeat(2, 3rem); } }
 .pulse-axis-from { grid-column: 2; text-align: left; }
 .pulse-axis-now { grid-column: 3; text-align: right; }
 .pulse-empty { margin: 0; color: var(--text-muted); font-size: var(--fs-sm); }
@@ -5207,4 +5214,46 @@ body.machine-loading .noc-viewport::after { content: "Loading\2026"; display: bl
 @media (min-width: 1280px) {
   .pulse-row { grid-template-columns: minmax(7rem, 14rem) repeat(var(--pulse-n, 60), minmax(0, 1fr)) 3.5rem repeat(4, 4rem); }
   .pulse-axis { grid-template-columns: minmax(7rem, 14rem) 1fr 1fr 3.5rem repeat(4, 4rem); }
+}
+
+/* ==========================================================================
+   Board only (B, or #/overview?board=1): the status line and the table of machines, fitted to the window.
+   The rows share the height between 1.25 and 3 rem; past that the table scrolls, problems first.
+   ========================================================================== */
+.board-exit { display: none; }
+body.board-mode { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+body.board-mode header.noc-navbar { position: static; display: flex; padding-block: 0.5rem; }
+body.board-mode header.noc-navbar :is(.brand-link, .nav-menu-btn, .noc-nav-tabs, .noc-navbar-controls) { display: none; }
+body.board-mode header.noc-navbar .noc-navbar-brand { flex: 1 1 100%; justify-content: space-between; }
+body.board-mode header.noc-navbar .global-status { display: inline-flex; }
+body.board-mode .board-exit { display: inline-flex; }
+body.board-mode :is(#alert-strip, #alerts-section, .pulse-legend) { display: none; }
+body.board-mode .noc-shell { display: flex; flex-direction: column; flex: 1; min-height: 0; padding-inline: 0; }
+body.board-mode .noc-viewport { display: flex; flex-direction: column; flex: 1; min-height: 0; padding-block: 0.75rem; }
+body.board-mode .noc-shell > .noc-viewport { padding-inline: var(--gutter); }
+body.board-mode :is(#tab-overview, #pulse-panel, .pulse-scroll) { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+body.board-mode #pulse-panel { margin-bottom: 0; padding-block: 0.6rem; }
+/* The heading takes one line, so a short window keeps its room for the rows */
+body.board-mode #pulse-panel .panel-header { flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.35rem; padding-bottom: 0.35rem; }
+body.board-mode #pulse-panel .panel-title-wrap { display: flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; min-width: 0; }
+body.board-mode #pulse-panel .panel-actions { flex: none; width: auto; margin: 0; }
+html:has(body.board-mode) { scrollbar-gutter: auto; overflow: hidden; }
+body.board-mode .pulse-scroll { overflow: hidden; }
+body.board-mode .pulse-board { display: grid; grid-auto-rows: minmax(1.25rem, 3rem); align-content: start; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+body.board-mode .pulse-cell { min-height: 0; }
+body.board-mode .pulse-cols, body.board-mode .pulse-axis { flex: none; }
+
+/* A narrow board is a list: name, state now and figures, without the history (it would scroll sideways) */
+@media (max-width: 700px) {
+  body.board-mode .pulse-row { grid-template-columns: minmax(0, 1fr) 3.5rem repeat(4, 3rem); }
+  body.board-mode .pulse-cols { display: grid; grid-template-columns: repeat(4, 3rem); }
+  body.board-mode .pulse-figure { display: block; }
+  body.board-mode :is(.pulse-cell, .pulse-head-state, .pulse-axis) { display: none; }
+  body.board-mode .pulse-now { display: block; }
+  body.board-mode .pulse-board { min-width: 0; }
+}
+@media (max-width: 420px) {
+  body.board-mode .pulse-row { grid-template-columns: minmax(0, 1fr) 3.5rem repeat(2, 3rem); }
+  body.board-mode .pulse-cols { grid-template-columns: repeat(2, 3rem); }
+  body.board-mode .pulse-row > :nth-last-child(-n+2), body.board-mode .pulse-cols > :nth-child(n+3) { display: none; }
 }

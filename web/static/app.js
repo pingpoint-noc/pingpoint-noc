@@ -162,6 +162,7 @@ var STATE = {
   cacheDevices: [],
   compare24h: false,
   tvMode: false,
+  boardMode: false,
   paletteItems: [],
   paletteSelectedIndex: 0
 };
@@ -2010,6 +2011,7 @@ function initAlertStrip() {
   var quiet = document.getElementById("alerts-section");
   if (badge && quiet) {
     badge.addEventListener("click", function () {
+      toggleBoardMode(false); // the alerts it leads to are not on the board
       if (quiet.classList.contains("ok") && !STATE.showOkBanner) {
         STATE.okBannerPeek = !STATE.okBannerPeek;
         quiet.classList.toggle("hidden", !STATE.okBannerPeek);
@@ -8973,6 +8975,7 @@ function getPaletteCommands() {
     { category: "Action", title: "Pause or resume auto-refresh", desc: "Freeze or unfreeze the refresh countdown", keys: "P", words: "freeze stop", action: function () { setPaused(!STATE.paused); } },
     { category: "Action", title: "Switch light or dark theme", desc: "Change the colour theme", keys: "T", words: "appearance mode", action: paletteClickId("theme-toggle") },
     { category: "Action", title: "TV wallboard mode", desc: "Rotating full-screen views; Esc exits", keys: "V", words: "wall screen fullscreen", action: function () { toggleTvMode(); } },
+    { category: "Action", title: "Board only", desc: "Just the table of machines, fitted to the window", keys: "B", words: "compact small window monitor status", action: function () { toggleBoardMode(); } },
     { category: "Action", title: "Keyboard shortcuts", desc: "Show the list of single-key shortcuts", keys: "?", words: "help keys", action: function () { toggleShortcutHelp(true); } },
     { category: "Action", title: "Show alert history", desc: "Fired and resolved transitions", words: "lifecycle transitions", action: function () {
       switchTab("tab-overview");
@@ -9225,7 +9228,7 @@ function renderPaletteResults(query) {
 // --- BEGIN: components/route.js ---
 // ==========================================================================
 // Deep links: the URL hash mirrors the view and its filters (K68).
-//   #/<view>[/<settings section>][?device=<id>&range=<15m|1h|24h>&if=<n>&at=<epoch>&sev=<s>&q=<text>]
+//   #/<view>[/<settings section>][?device=<id>&range=<15m|1h|24h>&if=<n>&at=<epoch>&sev=<s>&q=<text>&board=1]
 // The default state (Overview, first target, 15m) has no hash. Old links "#timeline/<device>/<epoch>" still open.
 // Every value is checked against a known list before it touches the page; nothing from the hash is run as markup.
 // ==========================================================================
@@ -9269,7 +9272,7 @@ function routeDecode(text) {
 
 // Hash text -> raw, still unvalidated fields (null = absent). Never throws.
 function parseRoute(hash) {
-  var route = { view: "overview", section: null, device: null, range: null, ifIndex: null, at: null, sev: null, q: null, legacy: false };
+  var route = { view: "overview", section: null, device: null, range: null, ifIndex: null, at: null, sev: null, q: null, board: false, legacy: false };
   var text = String(hash || "");
   var old = parseTimelineHash(text);
   if (old !== null) {
@@ -9318,6 +9321,8 @@ function parseRoute(hash) {
       route.ifIndex = Number(value);
     } else if (key === "at" && /^\d{1,12}$/.test(value)) {
       route.at = Number(value);
+    } else if (key === "board" && value === "1") {
+      route.board = true;
     } else if (key === "sev" && /^[a-z]{3,7}$/.test(value)) {
       route.sev = value;
     } else if (key === "q") {
@@ -9360,6 +9365,9 @@ function buildRouteHash() {
     if (STATE.logQuery) {
       params.push("q=" + encodeURIComponent(STATE.logQuery.slice(0, ROUTE_QUERY_MAX)));
     }
+  }
+  if (view === "overview" && STATE.boardMode) {
+    params.push("board=1");
   }
   if (view === "overview" && params.length === 0) {
     return "";
@@ -9504,6 +9512,7 @@ async function applyRoute(hash, initial) {
     if (STATE.activeTab !== tabId) {
       switchTab(tabId);
     }
+    setBoardClass(route.view === "overview" && route.board);
     if (route.view === "timeline") {
       loadTimeline();
       if (route.at !== null && initial) {
@@ -9607,6 +9616,9 @@ function toggleTvMode(force) {
   if (force !== undefined) {
     shouldBeTv = Boolean(force);
   }
+  if (shouldBeTv) {
+    toggleBoardMode(false); // before STATE.tvMode: the URL is not written while the wallboard is on
+  }
   STATE.tvMode = shouldBeTv;
   // Also reached with the V key or the palette while the tools menu is open: it must not stay on top of the wallboard.
   var toolsMenu = document.getElementById("tools-menu");
@@ -9650,6 +9662,42 @@ function stopTvRotation() {
   if (TV_TIMER) {
     clearInterval(TV_TIMER);
     TV_TIMER = null;
+  }
+}
+
+// ==========================================================================
+// Board only: just the table of machines, fitted to the window (a corner of the screen, a second monitor).
+// It has its own address (#/overview?board=1) and leaving the Overview ends it.
+// ==========================================================================
+
+function setBoardClass(on) {
+  STATE.boardMode = on;
+  document.body.classList.toggle("board-mode", on);
+  if (on) {
+    scrollWindowTo(0);
+  }
+}
+
+function toggleBoardMode(force) {
+  var on = force === undefined ? !STATE.boardMode : Boolean(force);
+  var toolsMenu = document.getElementById("tools-menu");
+  if (toolsMenu) {
+    toolsMenu.open = false;
+  }
+  if (on === STATE.boardMode) {
+    return;
+  }
+  if (on && STATE.tvMode) {
+    toggleTvMode(false);
+  }
+  routeBatch(function () {
+    setBoardClass(on);
+    if (on) {
+      switchTab("tab-overview");
+    }
+  });
+  if (on) {
+    loadPulse();
   }
 }
 // --- END: components/tv_mode.js ---
@@ -9910,6 +9958,11 @@ function initControls() {
         toggleTvMode(false);
         return;
       }
+      var help = document.getElementById("shortcut-help");
+      if (STATE.boardMode && (!help || help.classList.contains("hidden"))) {
+        toggleBoardMode(false);
+        return;
+      }
       toggleShortcutHelp(false);
       return;
     }
@@ -9948,6 +10001,10 @@ function initControls() {
     }
     if (key === "v" || key === "V") {
       toggleTvMode();
+      return;
+    }
+    if (key === "b" || key === "B") {
+      toggleBoardMode();
       return;
     }
     var n = parseInt(key, 10);
@@ -12872,6 +12929,9 @@ function switchTab(targetTabId) {
   }
 
   syncNavMenu();
+  if (STATE.boardMode && targetTabId !== "tab-overview") {
+    setBoardClass(false);
+  }
   if (previousTab !== targetTabId) {
     var saved = SCROLL_MEMORY[targetTabId];
     scrollWindowTo(saved && Date.now() - saved.at < SCROLL_MEMORY_MS ? saved.y : 0);
@@ -13230,6 +13290,15 @@ function initDashboard() {
       toggleTvMode();
     });
   }
+
+  ["board-mode-btn", "board-exit-btn"].forEach(function (id) {
+    var boardBtn = document.getElementById(id);
+    if (boardBtn) {
+      boardBtn.addEventListener("click", function () {
+        toggleBoardMode();
+      });
+    }
+  });
 
   var paletteInput = document.getElementById("cmd-palette-input");
   if (paletteInput) {

@@ -233,6 +233,9 @@ function switchTab(targetTabId) {
   }
 
   syncNavMenu();
+  if (STATE.boardMode && targetTabId !== "tab-overview") {
+    setBoardClass(false);
+  }
   if (previousTab !== targetTabId) {
     var saved = SCROLL_MEMORY[targetTabId];
     scrollWindowTo(saved && Date.now() - saved.at < SCROLL_MEMORY_MS ? saved.y : 0);
@@ -591,6 +594,15 @@ function initDashboard() {
       toggleTvMode();
     });
   }
+
+  ["board-mode-btn", "board-exit-btn"].forEach(function (id) {
+    var boardBtn = document.getElementById(id);
+    if (boardBtn) {
+      boardBtn.addEventListener("click", function () {
+        toggleBoardMode();
+      });
+    }
+  });
 
   var paletteInput = document.getElementById("cmd-palette-input");
   if (paletteInput) {

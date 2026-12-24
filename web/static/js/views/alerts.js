@@ -406,6 +406,7 @@ function initAlertStrip() {
   var quiet = document.getElementById("alerts-section");
   if (badge && quiet) {
     badge.addEventListener("click", function () {
+      toggleBoardMode(false); // the alerts it leads to are not on the board
       if (quiet.classList.contains("ok") && !STATE.showOkBanner) {
         STATE.okBannerPeek = !STATE.okBannerPeek;
         quiet.classList.toggle("hidden", !STATE.okBannerPeek);

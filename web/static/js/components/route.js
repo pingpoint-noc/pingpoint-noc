@@ -1,6 +1,6 @@
 // ==========================================================================
 // Deep links: the URL hash mirrors the view and its filters (K68).
-//   #/<view>[/<settings section>][?device=<id>&range=<15m|1h|24h>&if=<n>&at=<epoch>&sev=<s>&q=<text>]
+//   #/<view>[/<settings section>][?device=<id>&range=<15m|1h|24h>&if=<n>&at=<epoch>&sev=<s>&q=<text>&board=1]
 // The default state (Overview, first target, 15m) has no hash. Old links "#timeline/<device>/<epoch>" still open.
 // Every value is checked against a known list before it touches the page; nothing from the hash is run as markup.
 // ==========================================================================
@@ -44,7 +44,7 @@ function routeDecode(text) {
 
 // Hash text -> raw, still unvalidated fields (null = absent). Never throws.
 function parseRoute(hash) {
-  var route = { view: "overview", section: null, device: null, range: null, ifIndex: null, at: null, sev: null, q: null, legacy: false };
+  var route = { view: "overview", section: null, device: null, range: null, ifIndex: null, at: null, sev: null, q: null, board: false, legacy: false };
   var text = String(hash || "");
   var old = parseTimelineHash(text);
   if (old !== null) {
@@ -93,6 +93,8 @@ function parseRoute(hash) {
       route.ifIndex = Number(value);
     } else if (key === "at" && /^\d{1,12}$/.test(value)) {
       route.at = Number(value);
+    } else if (key === "board" && value === "1") {
+      route.board = true;
     } else if (key === "sev" && /^[a-z]{3,7}$/.test(value)) {
       route.sev = value;
     } else if (key === "q") {
@@ -135,6 +137,9 @@ function buildRouteHash() {
     if (STATE.logQuery) {
       params.push("q=" + encodeURIComponent(STATE.logQuery.slice(0, ROUTE_QUERY_MAX)));
     }
+  }
+  if (view === "overview" && STATE.boardMode) {
+    params.push("board=1");
   }
   if (view === "overview" && params.length === 0) {
     return "";
@@ -279,6 +284,7 @@ async function applyRoute(hash, initial) {
     if (STATE.activeTab !== tabId) {
       switchTab(tabId);
     }
+    setBoardClass(route.view === "overview" && route.board);
     if (route.view === "timeline") {
       loadTimeline();
       if (route.at !== null && initial) {

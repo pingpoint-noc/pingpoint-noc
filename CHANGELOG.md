@@ -6,6 +6,10 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 
 ## [Unreleased]
 
+### Added: the Overview works in any window size
+- "Board only" (`B`, the "..." menu, the command palette or `#/overview?board=1`): the global status line and the table of machines, fitted to the window. On a narrow window it is a list without the history.
+- Between 701 and 1000 px the Overview keeps the CPU, memory, disk and ping figures (CPU and memory below 850 px).
+
 ### Changed: the web interface was reorganised
 - Four views in the header (Overview, Topology, Logs, Settings; keys 1 to 4) instead of eight, and no global "Target" selector. A machine has its own view with subtabs: Summary, Traffic (was Bandwidth & Interfaces), Flows (was IPFIX & NAT), Logs (was Syslog Stream) and Timeline (was Incident Timeline). Old links still open the same view.
 - Overview is the alerts and one table of machines (history, CPU, memory, disk, ping), problems first. The greeting, the machine pills and the repeated indicator cards are gone.

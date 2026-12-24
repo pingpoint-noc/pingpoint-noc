@@ -253,6 +253,11 @@ function initControls() {
         toggleTvMode(false);
         return;
       }
+      var help = document.getElementById("shortcut-help");
+      if (STATE.boardMode && (!help || help.classList.contains("hidden"))) {
+        toggleBoardMode(false);
+        return;
+      }
       toggleShortcutHelp(false);
       return;
     }
@@ -291,6 +296,10 @@ function initControls() {
     }
     if (key === "v" || key === "V") {
       toggleTvMode();
+      return;
+    }
+    if (key === "b" || key === "B") {
+      toggleBoardMode();
       return;
     }
     var n = parseInt(key, 10);

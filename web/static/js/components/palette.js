@@ -212,6 +212,7 @@ function getPaletteCommands() {
     { category: "Action", title: "Pause or resume auto-refresh", desc: "Freeze or unfreeze the refresh countdown", keys: "P", words: "freeze stop", action: function () { setPaused(!STATE.paused); } },
     { category: "Action", title: "Switch light or dark theme", desc: "Change the colour theme", keys: "T", words: "appearance mode", action: paletteClickId("theme-toggle") },
     { category: "Action", title: "TV wallboard mode", desc: "Rotating full-screen views; Esc exits", keys: "V", words: "wall screen fullscreen", action: function () { toggleTvMode(); } },
+    { category: "Action", title: "Board only", desc: "Just the table of machines, fitted to the window", keys: "B", words: "compact small window monitor status", action: function () { toggleBoardMode(); } },
     { category: "Action", title: "Keyboard shortcuts", desc: "Show the list of single-key shortcuts", keys: "?", words: "help keys", action: function () { toggleShortcutHelp(true); } },
     { category: "Action", title: "Show alert history", desc: "Fired and resolved transitions", words: "lifecycle transitions", action: function () {
       switchTab("tab-overview");

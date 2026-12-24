@@ -11,6 +11,9 @@ function toggleTvMode(force) {
   if (force !== undefined) {
     shouldBeTv = Boolean(force);
   }
+  if (shouldBeTv) {
+    toggleBoardMode(false); // before STATE.tvMode: the URL is not written while the wallboard is on
+  }
   STATE.tvMode = shouldBeTv;
   // Also reached with the V key or the palette while the tools menu is open: it must not stay on top of the wallboard.
   var toolsMenu = document.getElementById("tools-menu");
@@ -57,3 +60,38 @@ function stopTvRotation() {
   }
 }
 
+// ==========================================================================
+// Board only: just the table of machines, fitted to the window (a corner of the screen, a second monitor).
+// It has its own address (#/overview?board=1) and leaving the Overview ends it.
+// ==========================================================================
+
+function setBoardClass(on) {
+  STATE.boardMode = on;
+  document.body.classList.toggle("board-mode", on);
+  if (on) {
+    scrollWindowTo(0);
+  }
+}
+
+function toggleBoardMode(force) {
+  var on = force === undefined ? !STATE.boardMode : Boolean(force);
+  var toolsMenu = document.getElementById("tools-menu");
+  if (toolsMenu) {
+    toolsMenu.open = false;
+  }
+  if (on === STATE.boardMode) {
+    return;
+  }
+  if (on && STATE.tvMode) {
+    toggleTvMode(false);
+  }
+  routeBatch(function () {
+    setBoardClass(on);
+    if (on) {
+      switchTab("tab-overview");
+    }
+  });
+  if (on) {
+    loadPulse();
+  }
+}
