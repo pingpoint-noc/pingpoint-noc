@@ -94,6 +94,16 @@ class PulseBoardTest(BrowserTestCase):
             self.assertGreaterEqual(menu["x"], 0, "menu leaves the screen at %d px" % width)
             self.assertLessEqual(right(menu), width, "menu leaves the screen at %d px" % width)
 
+    def test_the_status_badge_lines_up_with_what_is_under_it(self):
+        left = "s => document.querySelector(s).getBoundingClientRect().left"
+        for width in (390, 932, 1920):
+            page = self.page_at(width, "/#/overview?board=1")
+            self.assertAlmostEqual(page.evaluate(left, "#global-status-badge"), page.evaluate(left, "#pulse-panel"), delta=1,
+                                   msg="badge and panel edges differ on the board at %d px" % width)
+        page = self.page_at(390)
+        page.evaluate("document.querySelector('.alert-strip').classList.add('hidden')")
+        self.assertAlmostEqual(page.evaluate(left, "#global-status-badge"), page.evaluate(left, "#brand-home"), delta=1)
+
     def test_each_machine_shows_its_figures_beside_its_history(self):
         page = self.page_at(1400)
         figures = page.eval_on_selector_all(

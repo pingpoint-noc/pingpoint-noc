@@ -11,6 +11,7 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 - Between 701 and 1000 px the Overview keeps the CPU, memory, disk and ping figures (CPU and memory below 850 px).
 
 ### Fixed (phone header)
+- The status badge starts on the same edge as what is under it, on a phone and in "Board only".
 - On a phone the header buttons sit in three aligned rows instead of being scattered, and the "..." menu opens inside the screen.
 
 ### Fixed (Proxmox)
