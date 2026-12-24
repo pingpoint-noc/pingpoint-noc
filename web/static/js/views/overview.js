@@ -334,16 +334,16 @@ async function loadOverviewAndDevice() {
     var navBwIcon = document.getElementById("nav-tab-bandwidth-icon");
     if (navBwLabel) {
       if (isRouter) {
-        navBwLabel.textContent = "Bandwidth & Interfaces";
+        navBwLabel.textContent = "Traffic";
         setNavIcon(navBwIcon, "i-bandwidth");
       } else if (isDns) {
-        navBwLabel.textContent = "DNS & Telemetry";
+        navBwLabel.textContent = "DNS";
         setNavIcon(navBwIcon, "i-dns");
       } else if (isProxmox) {
-        navBwLabel.textContent = "Hypervisor & Telemetry";
+        navBwLabel.textContent = "Hypervisor";
         setNavIcon(navBwIcon, "i-server");
       } else {
-        navBwLabel.textContent = "Host & Telemetry";
+        navBwLabel.textContent = "Host";
         setNavIcon(navBwIcon, "i-host");
       }
     }

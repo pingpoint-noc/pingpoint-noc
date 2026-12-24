@@ -6,13 +6,13 @@ that goes alerts, devices, indicators, chart and then folded panels. A desktop m
 
 import unittest
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, open_tab
 
 PHONE = {"width": 390, "height": 844}
 FOLDS = ("overview-top-hosts-list", "overview-logs-list", "overview-top-if-table")
 
 TOP = "sel => { const r = document.querySelector(sel).getBoundingClientRect(); return r.top + scrollY; }"
-CONTROLS = ("device-select", "refresh-btn", "pause-btn", "theme-toggle", "nav-menu-btn")
+CONTROLS = ("refresh-btn", "pause-btn", "theme-toggle", "nav-menu-btn")
 
 
 def shown(page, element_id):
@@ -29,7 +29,7 @@ class PhoneLayoutTest(BrowserTestCase):
         page = context.new_page()
         page.set_default_timeout(10000)
         page.goto(self.server.base_url)
-        page.wait_for_selector("#active-alerts-list .alert-item-card")
+        page.wait_for_selector("#active-alerts-list .alert-item-card", state="attached")
         return page
 
     def test_the_header_leaves_the_content_near_the_top(self):
@@ -53,10 +53,11 @@ class PhoneLayoutTest(BrowserTestCase):
 
     def test_outside_overview_the_alert_list_is_folded_until_asked(self):
         page = self.phone()
-        self.assertTrue(shown(page, "active-alerts-list"))
-        self.assertFalse(page.is_visible("#alerts-fold-btn"))
+        # folded on the Overview too: the machines must not be pushed screens down
+        self.assertFalse(shown(page, "active-alerts-list"))
+        self.assertTrue(page.is_visible("#alerts-fold-btn"))
         page.locator("#nav-menu-btn").click()
-        page.locator("button[data-tab='tab-syslog']").click()
+        open_tab(page, "tab-syslog")
         page.wait_for_function("document.getElementById('tab-syslog').classList.contains('active')")
         self.assertFalse(shown(page, "active-alerts-list"))
         self.assertLessEqual(page.evaluate("document.getElementById('alerts-section').getBoundingClientRect().height"), 130)
@@ -67,9 +68,12 @@ class PhoneLayoutTest(BrowserTestCase):
         page.click("#alerts-fold-btn")
         self.assertFalse(shown(page, "active-alerts-list"))
 
-    def test_overview_goes_alerts_devices_indicators_chart_and_folds_the_rest(self):
+    def test_alerts_then_machines_and_a_machine_folds_the_rest(self):
         page = self.phone()
-        order = [page.evaluate(TOP, i) for i in ("#alerts-section", "#pulse-panel", ".kpi-row", "#overview-chart")]
+        order = [page.evaluate(TOP, i) for i in ("#alerts-section", "#pulse-panel")]
+        self.assertEqual(order, sorted(order))
+        open_tab(page, "tab-machine")
+        order = [page.evaluate(TOP, i) for i in ("#alerts-section", "#machine-bar", ".kpi-row", "#overview-chart")]
         self.assertEqual(order, sorted(order))
         # two columns of indicators; a label that does not fit beside its value drops under it
         page.wait_for_function("document.querySelector('.kpi-row').innerText.includes('sysUpTime')")
@@ -101,6 +105,8 @@ class PhoneLayoutTest(BrowserTestCase):
 
     def test_indicator_cards_keep_value_and_label_apart_and_whole(self):
         page = self.phone()
+        open_tab(page, "tab-machine")
+        page.wait_for_selector(".kpi-ribbon .kpi-card", state="visible")
         cards = page.evaluate(
             "() => [...document.querySelectorAll('.kpi-ribbon .kpi-card')].filter(c => c.offsetParent)"
             ".map(c => { const r = c.getBoundingClientRect(); const v = c.querySelector('.kpi-value').getBoundingClientRect();"
@@ -138,7 +144,7 @@ class PhoneLayoutTest(BrowserTestCase):
         page = context.new_page()
         page.set_default_timeout(10000)
         page.goto(self.server.base_url)
-        page.wait_for_selector("#active-alerts-list .alert-item-card")
+        page.wait_for_selector("#active-alerts-list .alert-item-card", state="attached")
         tabs = page.evaluate("[...document.querySelectorAll('button[data-tab]')].map(b => b.dataset.tab)")
         self.assertGreaterEqual(len(tabs), 6)
         for tab in dict.fromkeys(tabs):
@@ -154,14 +160,14 @@ class PhoneLayoutTest(BrowserTestCase):
         page = context.new_page()
         page.set_default_timeout(10000)
         page.goto(self.server.base_url)
-        page.wait_for_selector("#active-alerts-list .alert-item-card")
+        page.wait_for_selector("#active-alerts-list .alert-item-card", state="attached")
         self.assertLessEqual(page.evaluate(TOP, "#alerts-section"), 120)
         self.assertFalse(page.is_visible("#alerts-fold-btn"))
         for fold in FOLDS:
             self.assertFalse(page.is_visible("button.phone-fold-btn[data-fold='%s']" % fold), fold)
         self.assertTrue(shown(page, "overview-top-hosts-list"))
         self.assertTrue(shown(page, "overview-logs-list"))
-        page.keyboard.press("5")
+        page.keyboard.press("3")
         page.wait_for_function("document.getElementById('tab-syslog').classList.contains('active')")
         # Outside Overview the strip is its headline until opened ("Show alerts"); the headline still says how many fire
         self.assertTrue(page.is_visible("#alerts-fold-btn"))

@@ -2,7 +2,7 @@
 // Pulse board (Overview): one row per machine, one cell per slice of the window.
 // The cells come from /api/fleet/pulse: d down, f switched off, c critical alert, w warning alert, o ok, n no data.
 // It is an ARIA grid with one tab stop (roving tabindex): arrows move, Home/End jump along the row, Enter opens that moment on
-// the Incident Timeline. State is never only a colour: each cell has its own height and pattern, and a text label.
+// the Timeline. State is never only a colour: each cell has its own height and pattern, and a text label.
 // ==========================================================================
 
 var PULSE_WORDS = { d: "down", f: "switched off", c: "critical alert", w: "warning alert", o: "ok", n: "no data" };
@@ -117,7 +117,7 @@ function renderPulse(data) {
     name.type = "button";
     name.className = "pulse-name";
     name.setAttribute("data-device", row.id);
-    name.setAttribute("title", "Select " + row.name);
+    name.setAttribute("title", "Open " + row.name);
     name.textContent = row.name;
     head.appendChild(name);
     if (row.now !== "ok") {
@@ -217,11 +217,7 @@ function initPulse() {
   board.addEventListener("click", function (ev) {
     var name = ev.target.closest ? ev.target.closest(".pulse-name") : null;
     if (name) {
-      var select = document.getElementById("device-select");
-      if (select) {
-        select.value = name.getAttribute("data-device");
-        select.dispatchEvent(new Event("change"));
-      }
+      selectDevice(name.getAttribute("data-device"));
       return;
     }
     var cell = ev.target.closest ? ev.target.closest(".pulse-cell") : null;

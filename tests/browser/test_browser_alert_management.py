@@ -311,8 +311,10 @@ class LayoutTest(AlertManagementBase):
                 page = context.new_page()
                 page.set_default_timeout(10000)
                 page.goto(self.server.base_url)
-                page.wait_for_selector(".alert-item-card")
-                page.wait_for_selector(".alert-hold-badge")
+                page.wait_for_selector(".alert-item-card", state="attached")
+                page.wait_for_selector(".alert-hold-badge", state="attached")
+                if page.is_visible("#alerts-fold-btn"):  # phones start with the cards folded
+                    page.click("#alerts-fold-btn")
                 problems += [(scheme, width, "alerts", item) for item in self.no_overflow(page, "#alerts-section *")]
                 page.evaluate("switchTab('tab-settings')")  # the tab strip is a menu on a phone
                 for section in ("maintenance", "inventory"):

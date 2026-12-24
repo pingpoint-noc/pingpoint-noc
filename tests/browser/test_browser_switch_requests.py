@@ -5,7 +5,7 @@ Measured before the change: 20 calls, 11 of them fleet endpoints, one after anot
 import unittest
 from urllib.parse import urlparse
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, pick_machine
 
 FLEET = ("/api/alerts/noise", "/api/availability-report", "/api/capacity", "/api/coverage", "/api/health", "/api/host-health",
          "/api/icmp-health", "/api/nodes", "/api/resources/fleet")
@@ -23,7 +23,7 @@ class SwitchRequestsTest(BrowserTestCase):
         other = [i for i in ids if i != current][0]
         paths = []
         page.on("request", lambda r: paths.append(urlparse(r.url).path) if urlparse(r.url).path.startswith("/api/") else None)
-        page.select_option("#device-select", other)
+        pick_machine(page, other)
         page.wait_for_function("STATE.cacheDeviceDetail && STATE.cacheDeviceDetail.id === %r" % other)
         page.wait_for_timeout(1500)
         return other, paths
@@ -41,7 +41,7 @@ class SwitchRequestsTest(BrowserTestCase):
         page.wait_for_function("document.querySelectorAll('#device-select option').length > 1 && STATE.cacheDeviceDetail !== undefined")
         ids = page.evaluate("[...document.querySelectorAll('#device-select option')].map(o => o.value).filter(v => v !== '*')")
         for device in ids[:4]:
-            page.select_option("#device-select", device)
+            pick_machine(page, device)
             page.wait_for_function("STATE.cacheDeviceDetail && STATE.cacheDeviceDetail.id === %r" % device)
             self.assertEqual(page.evaluate("STATE.deviceId"), device)
 

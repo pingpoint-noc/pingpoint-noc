@@ -5,7 +5,7 @@ Fleet views stay as they are, the views that show one machine ask for one, the c
 
 import unittest
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, open_tab, pick_machine
 
 
 class AllMachinesTest(BrowserTestCase):
@@ -17,7 +17,7 @@ class AllMachinesTest(BrowserTestCase):
         return page
 
     def pick_all(self, page):
-        page.select_option("#device-select", "*")
+        pick_machine(page, "*")
         page.wait_for_function("STATE.allMachines === true")
 
     def test_a_browser_that_never_picked_opens_on_all_machines(self):
@@ -37,7 +37,7 @@ class AllMachinesTest(BrowserTestCase):
         page = self.ready()
         self.pick_all(page)
         for tab in ("bandwidth", "flows", "timeline"):
-            page.click("button[data-tab=tab-%s]" % tab)
+            open_tab(page, "tab-%s" % tab)
             self.assertTrue(page.is_visible("#tab-%s .pick-machine" % tab), tab)
             self.assertFalse(page.is_visible("#tab-%s .pick-machine ~ section" % tab), tab)
             self.assertGreater(page.locator("#tab-%s .pick-machine-btn" % tab).count(), 1, tab)
@@ -47,10 +47,10 @@ class AllMachinesTest(BrowserTestCase):
         # Choosing the entry is what fetches the logs, not opening the tab: wait around the choice or it may be gone already.
         with page.expect_request(lambda r: "/api/logs?" in r.url):
             self.pick_all(page)
-        page.click("button[data-tab=tab-syslog]")
+        open_tab(page, "tab-syslog")
         page.wait_for_function("document.querySelectorAll('#logs-tbody tr').length > 0")
         self.assertTrue(page.is_visible("#logs-panel"))
-        self.assertEqual(page.text_content("#syslog-panel-title"), "Syslog Stream: All machines")
+        self.assertEqual(page.text_content("#syslog-panel-title"), "Logs: All machines")
         self.assertTrue(page.is_visible("#logs-panel thead .col-machine"))
         machines = page.evaluate("[...document.querySelectorAll('#logs-tbody .col-machine')].map(td => td.textContent)")
         self.assertTrue(machines and all(machines))
@@ -60,7 +60,7 @@ class AllMachinesTest(BrowserTestCase):
     def test_inspecting_a_mixed_syslog_line_picks_its_machine(self):
         page = self.ready()
         self.pick_all(page)
-        page.click("button[data-tab=tab-syslog]")
+        open_tab(page, "tab-syslog")
         button = page.locator("#logs-tbody .jump-tl-btn").first
         button.wait_for()
         wanted = button.get_attribute("data-device")
@@ -70,7 +70,7 @@ class AllMachinesTest(BrowserTestCase):
 
     def test_syslog_of_one_machine_has_no_machine_column(self):
         page = self.ready()
-        page.click("button[data-tab=tab-syslog]")
+        open_tab(page, "tab-syslog")
         page.wait_for_function("document.querySelectorAll('#logs-tbody tr').length > 0")
         self.assertFalse(page.is_visible("#logs-panel thead .col-machine"))
         self.assertEqual(page.locator("#logs-tbody .col-machine").count(), 0)
@@ -87,7 +87,7 @@ class AllMachinesTest(BrowserTestCase):
     def test_picking_from_the_card_selects_that_machine(self):
         page = self.ready()
         self.pick_all(page)
-        page.click("button[data-tab=tab-bandwidth]")
+        open_tab(page, "tab-bandwidth")
         button = page.locator("#tab-bandwidth .pick-machine-btn").nth(1)
         wanted = button.get_attribute("data-id")
         button.click()
@@ -98,7 +98,7 @@ class AllMachinesTest(BrowserTestCase):
     def test_the_choice_survives_a_reload_and_is_in_the_link(self):
         page = self.ready()
         self.pick_all(page)
-        page.wait_for_function("location.hash.indexOf('device=all') !== -1")
+        page.wait_for_function("localStorage.getItem('mini-noc-device') === '*'")
         page.reload()
         page.wait_for_function("document.querySelectorAll('#device-select option').length > 2")
         page.wait_for_function("STATE.allMachines === true")
@@ -124,19 +124,21 @@ class AllMachinesTest(BrowserTestCase):
 
     def test_the_target_list_lets_go_of_the_focus_after_a_pointer_pick(self):
         page = self.ready()
+        open_tab(page, "tab-machine")
         other = page.evaluate("[...document.querySelectorAll('#device-select option')].map(o => o.value).filter(v => v !== '*' && v !== STATE.deviceId)[0]")
         page.evaluate("document.getElementById('device-select').focus()")
         page.dispatch_event("#device-select", "pointerdown")
-        page.select_option("#device-select", other)
+        pick_machine(page, other)
         page.wait_for_function("STATE.deviceId === %r" % other)
         self.assertFalse(page.evaluate("document.activeElement.id === 'device-select'"))
 
     def test_the_target_list_keeps_the_focus_after_a_keyboard_pick(self):
         page = self.ready()
+        open_tab(page, "tab-machine")  # the list shows on the views of a machine
         other = page.evaluate("[...document.querySelectorAll('#device-select option')].map(o => o.value).filter(v => v !== '*' && v !== STATE.deviceId)[0]")
         page.evaluate("document.getElementById('device-select').focus()")
         page.dispatch_event("#device-select", "keydown")
-        page.select_option("#device-select", other)
+        pick_machine(page, other)
         page.wait_for_function("STATE.deviceId === %r" % other)
         self.assertTrue(page.evaluate("document.activeElement.id === 'device-select'"))
 

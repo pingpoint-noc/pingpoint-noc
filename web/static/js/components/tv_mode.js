@@ -3,7 +3,7 @@
 // ==========================================================================
 
 var TV_TIMER = null;
-var TV_VIEWS = ["tab-overview", "tab-bandwidth", "tab-flows", "tab-health"];
+var TV_VIEWS = ["tab-overview", "tab-machine", "tab-bandwidth", "tab-flows", "tab-health"];
 var TV_VIEW_INDEX = 0;
 
 function toggleTvMode(force) {

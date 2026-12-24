@@ -27,7 +27,7 @@ async function loadLogs() {
     if (fleet) {
       var fleetTitle = document.getElementById("syslog-panel-title");
       var fleetSub = document.getElementById("syslog-panel-subtitle");
-      if (fleetTitle) fleetTitle.textContent = "Syslog Stream: All machines";
+      if (fleetTitle) fleetTitle.textContent = "Logs: All machines";
       if (fleetSub) fleetSub.textContent = "Newest events of every machine that sends syslog; pick a line's machine to see it alone";
     } else {
       renderDeviceLogCards(data);
@@ -61,7 +61,7 @@ function renderDeviceLogCards(data) {
   var syslogSub = document.getElementById("syslog-panel-subtitle");
   if (syslogTitle) {
     var devName = STATE.selectedDeviceName || STATE.deviceId;
-    syslogTitle.textContent = "Syslog Stream: " + devName;
+    syslogTitle.textContent = "Logs: " + devName;
     if (syslogSub) {
       if (STATE.isRouter) {
         syslogSub.textContent = "System, firewall, and security logs received via UDP 514";
@@ -254,7 +254,7 @@ function renderLogTable(data, fleet) {
       }
       switchTab("tab-timeline");
       loadTimeline();
-      showToast("Centered Incident Timeline around " + formatLocal(STATE.timelineAtUtc));
+      showToast("Centered Timeline around " + formatLocal(STATE.timelineAtUtc));
     });
   }
 

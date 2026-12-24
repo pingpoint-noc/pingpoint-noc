@@ -6,7 +6,7 @@ Seen on the real NOC: a DNS machine (four cards) squeezed its last two cards to 
 
 import unittest
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, pick_machine
 
 CARDS = """() => {
   const group = document.querySelector('.kpi-group-target');
@@ -27,7 +27,7 @@ class KpiCardsTest(BrowserTestCase):
     def target(self, page, name):
         value = page.evaluate(
             "(n) => [...document.querySelectorAll('#device-select option')].find(o => o.textContent.includes(n)).value", name)
-        page.select_option("#device-select", value)
+        pick_machine(page, value)
         page.wait_for_timeout(900)
         return page.evaluate(CARDS)
 

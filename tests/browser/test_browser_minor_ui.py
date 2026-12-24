@@ -7,7 +7,7 @@ the page at 200 % and 300 % browser zoom, and what a screen reader is told (the 
 import json
 import unittest
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, open_tab, pick_machine
 
 
 class NoSnmpBadgeTest(BrowserTestCase):
@@ -16,11 +16,11 @@ class NoSnmpBadgeTest(BrowserTestCase):
     def test_a_host_without_snmp_does_not_claim_its_interface_source_is_ok(self):
         page = self.open_page()
         page.wait_for_function("document.querySelectorAll('#device-select option').length > 1")
-        page.select_option("#device-select", "demo-laptop")
-        page.keyboard.press("3")
+        pick_machine(page, "demo-laptop")
+        open_tab(page, "tab-bandwidth")
         page.wait_for_function("document.getElementById('device-freshness').textContent.indexOf('Not collected') >= 0")
         self.assertIn("no SNMP", page.inner_text("#device-freshness"))
-        page.select_option("#device-select", "demo-switch")
+        pick_machine(page, "demo-switch")
         page.wait_for_function("document.getElementById('device-freshness').textContent.indexOf('Not collected') < 0")
         # A device with SNMP keeps the real status of its interface data (the demo switch is seeded as down)
         self.assertIn("Source: ", page.inner_text("#device-freshness"))
@@ -105,7 +105,7 @@ class HeldRefreshTest(BrowserTestCase):
 
 class BrowserZoomTest(BrowserTestCase):
     WITH_USER = False
-    TABS = ("tab-overview", "tab-topology", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline", "tab-health", "tab-settings")
+    TABS = ("tab-overview", "tab-machine", "tab-topology", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline", "tab-health", "tab-settings")
 
     def test_no_sideways_scroll_at_200_and_300_percent_zoom(self):
         # A browser zoom of N % on a 1440 x 900 window is a viewport of 1440/N x 900/N CSS pixels at N/100 device pixels.
@@ -116,9 +116,9 @@ class BrowserZoomTest(BrowserTestCase):
             page = context.new_page()
             page.set_default_timeout(10000)
             page.goto(self.server.base_url)
-            page.wait_for_selector("#active-alerts-list .alert-item-card")
+            page.wait_for_selector("#active-alerts-list .alert-item-card", state="attached")
             for tab in self.TABS:
-                page.locator("button[data-tab='%s']" % tab).evaluate("el => el.click()")
+                page.evaluate("id => switchTab(id)", tab)
                 page.wait_for_timeout(300)
                 overflow = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
                 self.assertLessEqual(overflow, 0, "%d %% zoom, %s" % (percent, tab))
@@ -131,14 +131,13 @@ class AccessibilityTreeTest(BrowserTestCase):
 
     def test_the_page_tells_a_screen_reader_its_landmarks_and_controls(self):
         page = self.open_page()
-        page.wait_for_selector("#active-alerts-list .alert-item-card")
+        page.wait_for_selector("#active-alerts-list .alert-item-card", state="attached")
         tree = page.locator("body").aria_snapshot()
         for expected in ('heading "PingPoint NOC operations dashboard" [level=1]',
                          'navigation "NOC Dashboard Views"',
                          'main',
                          'link "Skip to content"',
                          'button "Refresh"',
-                         'combobox "Monitored device"',
                          'group "Time window selection"',
                          'region "Active alerts"'):
             self.assertIn(expected, tree)
@@ -153,9 +152,9 @@ class AccessibilityTreeTest(BrowserTestCase):
 
     def test_every_button_and_link_has_a_name_in_every_view(self):
         page = self.open_page()
-        for tab in ("tab-overview", "tab-topology", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline",
+        for tab in ("tab-overview", "tab-machine", "tab-topology", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline",
                     "tab-health", "tab-settings"):
-            page.locator("button[data-tab='%s']" % tab).evaluate("el => el.click()")
+            page.evaluate("id => switchTab(id)", tab)
             page.wait_for_timeout(300)
             unnamed = page.evaluate(
                 """(tab) => [...document.querySelectorAll('#' + tab + ' button, #' + tab + ' a[href], #' + tab + ' input, #' + tab + ' select')]

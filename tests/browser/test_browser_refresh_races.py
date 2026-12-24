@@ -6,7 +6,7 @@ Delayed or failed requests are simulated with page.route. Optional, needs Playwr
 import json
 from urllib.parse import urlparse
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, open_tab, pick_machine
 
 
 def path_of(url):
@@ -22,7 +22,7 @@ class RefreshRacesTest(BrowserTestCase):
 
     def ready_page(self):
         page = self.open_page()
-        page.wait_for_selector(".alert-item-card")
+        page.wait_for_selector(".alert-item-card", state="attached")
         page.wait_for_function("STATE.cacheDevices.length > 1 && STATE.cacheDeviceDetail !== undefined")
         return page
 
@@ -40,7 +40,7 @@ class RefreshRacesTest(BrowserTestCase):
                 break
             page.wait_for_timeout(50)
         self.assertTrue(held, "the request for the first device was not issued")
-        page.select_option("#device-select", other)
+        pick_machine(page, other)
         page.wait_for_function("STATE.cacheDeviceDetail && STATE.cacheDeviceDetail.id === " + json.dumps(other))
         for route in held:
             route.continue_()
@@ -116,7 +116,7 @@ class RefreshRacesTest(BrowserTestCase):
             route.fulfill(response=response, body=json.dumps(data))
 
         route_path(page, "/api/alerts", handler)
-        page.wait_for_selector(".alert-item-card")
+        page.wait_for_selector(".alert-item-card", state="attached")
         note = page.locator(".alert-ack-note").first
         note.focus()
         note.fill("seen it")
@@ -200,7 +200,7 @@ class RefreshRacesTest(BrowserTestCase):
     # ---- 7. syslog severity ---------------------------------------------------------------------------------
     def test_syslog_severity_applies_as_soon_as_it_changes(self):
         page = self.ready_page()
-        page.click("button[data-tab=tab-syslog]")
+        open_tab(page, "tab-syslog")
         value = page.evaluate(
             "[...document.querySelectorAll('#log-severity-select option')].map(o => o.value).filter(v => v)[0]")
         with page.expect_request(lambda r: "/logs?" in r.url and "severity=" + value in r.url):

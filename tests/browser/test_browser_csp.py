@@ -4,7 +4,7 @@ import unittest
 
 from .support import BrowserTestCase
 
-TABS = ("tab-overview", "tab-topology", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline", "tab-health", "tab-settings")
+TABS = ("tab-overview", "tab-machine", "tab-topology", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline", "tab-health", "tab-settings")
 
 
 class ContentSecurityPolicyTest(BrowserTestCase):
@@ -31,7 +31,7 @@ class ContentSecurityPolicyTest(BrowserTestCase):
         # Not wait_for_function(str): Playwright evaluates it with eval(), which this very policy forbids.
         page.wait_for_selector("#device-select option", state="attached")
         for tab in TABS:
-            page.click('.nav-tab-btn[data-tab="' + tab + '"]')
+            page.evaluate("id => switchTab(id)", tab)
             page.wait_for_timeout(700)
         self.assertEqual(problems, [])
 

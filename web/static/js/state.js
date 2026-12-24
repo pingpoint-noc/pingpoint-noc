@@ -59,6 +59,7 @@ function applyAllMachinesUi() {
   } else {
     document.body.removeAttribute("data-all-machines");
   }
+  syncMachineView();
   renderPickMachine();
 }
 

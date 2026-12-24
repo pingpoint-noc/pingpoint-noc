@@ -49,20 +49,9 @@
       <button type="button" class="nav-tab-btn" id="nav-tab-topology" data-tab="tab-topology">
         <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-topology"></use></svg> Topology
       </button>
-      <span class="nav-sep" aria-hidden="true"></span>
-      <button type="button" class="nav-tab-btn" data-tab="tab-bandwidth">
-        <svg class="tab-icon" id="nav-tab-bandwidth-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bandwidth"></use></svg> <span id="nav-tab-bandwidth-label">Bandwidth &amp; Interfaces</span>
-      </button>
-      <button type="button" class="nav-tab-btn" data-tab="tab-flows">
-        <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flows"></use></svg> IPFIX &amp; NAT
-      </button>
       <button type="button" class="nav-tab-btn" data-tab="tab-syslog">
-        <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-syslog"></use></svg> Syslog Stream
+        <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-syslog"></use></svg> Logs
       </button>
-      <button type="button" class="nav-tab-btn" data-tab="tab-timeline">
-        <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-timeline"></use></svg> Incident Timeline
-      </button>
-      <span class="nav-sep" aria-hidden="true"></span>
       <button type="button" class="nav-tab-btn" data-tab="tab-health">
         <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-health"></use></svg> Health &amp; Inventory
       </button>
@@ -73,13 +62,6 @@
 
     <!-- Global Controls -->
     <div class="noc-navbar-controls">
-      <div class="control-group">
-        <label for="device-select" class="control-label">Target</label>
-        <div class="select-wrapper">
-          <select id="device-select" class="form-select" aria-label="Monitored device"></select>
-        </div>
-      </div>
-
       <div class="control-group">
         <span class="control-label">Window</span>
         <div class="time-range-toggle" role="group" aria-label="Time window selection">
@@ -163,8 +145,8 @@
     </div>
     <h3 class="shortcut-help-group">Views</h3>
     <dl>
-      <div class="shortcut-row"><dt><kbd>1</kbd>-<kbd>8</kbd></dt><dd>Switch view: Overview, Topology, Bandwidth, IPFIX &amp; NAT, Syslog, Timeline, Health, Settings</dd></div>
-      <div class="shortcut-row"><dt><kbd>H</kbd></dt><dd>Home (overview and tips)</dd></div>
+      <div class="shortcut-row"><dt><kbd>1</kbd>-<kbd>5</kbd></dt><dd>Switch view: Overview, Topology, Logs, Health, Settings</dd></div>
+      <div class="shortcut-row"><dt><kbd>H</kbd></dt><dd>Home (the Overview)</dd></div>
     </dl>
     <h3 class="shortcut-help-group">Anywhere</h3>
     <dl>

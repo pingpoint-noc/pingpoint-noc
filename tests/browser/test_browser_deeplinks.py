@@ -3,11 +3,11 @@ Syslog filters and Timeline moment, and a link restores that state (K68)."""
 
 import unittest
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, open_tab, pick_machine
 
 
 def active_tab(page):
-    return page.evaluate("document.querySelector('.nav-tab-btn.active').getAttribute('data-tab')")
+    return page.evaluate("STATE.activeTab")
 
 
 def device_ids(page):
@@ -38,7 +38,7 @@ class DeepLinkTest(BrowserTestCase):
     def test_default_state_leaves_the_url_clean(self):
         page = self.open_ready()
         self.assertEqual(page.evaluate("location.hash"), "")
-        page.locator("button[data-tab='tab-flows']").click()
+        open_tab(page, "tab-flows")
         self.assertEqual(page.evaluate("location.hash"), "#/flows")
         page.locator("button[data-tab='tab-overview']").click()
         self.assertEqual(page.evaluate("location.hash"), "")
@@ -56,21 +56,21 @@ class DeepLinkTest(BrowserTestCase):
     def test_back_and_forward_walk_through_views_and_each_view_keeps_its_target(self):
         page = self.open_ready()
         first, other = self.other_device(page)
-        page.locator("button[data-tab='tab-syslog']").click()
-        page.select_option("#device-select", other)
+        open_tab(page, "tab-syslog")
+        pick_machine(page, other)
         self.assertEqual(page.evaluate("location.hash"), "#/syslog?device=" + other)
         page.locator("button[data-tab='tab-health']").click()
         self.assertEqual(active_tab(page), "tab-health")
         page.go_back()
-        page.wait_for_function("document.querySelector('.nav-tab-btn.active').dataset.tab === 'tab-syslog'")
+        page.wait_for_function("STATE.activeTab === 'tab-syslog'")
         self.assertEqual(page.input_value("#device-select"), other)
         # Picking a device replaces the entry of the view it was picked in: Back and Forward walk through views only
         page.go_back()
-        page.wait_for_function("document.querySelector('.nav-tab-btn.active').dataset.tab === 'tab-overview'")
+        page.wait_for_function("STATE.activeTab === 'tab-overview'")
         self.assertEqual(page.input_value("#device-select"), first)
         self.assertEqual(page.evaluate("location.hash"), "")
         page.go_forward()
-        page.wait_for_function("document.querySelector('.nav-tab-btn.active').dataset.tab === 'tab-syslog'")
+        page.wait_for_function("STATE.activeTab === 'tab-syslog'")
         self.assertEqual(self.errors, [])
 
     def test_the_window_uses_replace_so_back_skips_it(self):
@@ -90,7 +90,7 @@ class DeepLinkTest(BrowserTestCase):
         self.assertEqual(page.evaluate("location.hash"), "")
         self.assertEqual(self.errors, [])
         page.evaluate("location.hash = '#/syslog?device=%E0%A4%A&sev=%3Cimg%20src=x%3E&q=' + 'a'.repeat(900)")
-        page.wait_for_function("document.querySelector('.nav-tab-btn.active').dataset.tab === 'tab-syslog'")
+        page.wait_for_function("STATE.activeTab === 'tab-syslog'")
         self.assertEqual(page.input_value("#log-severity-select"), "")
         self.assertLessEqual(len(page.input_value("#log-search-input")), 200)
         self.assertEqual(page.locator("img[src='x']").count(), 0)
@@ -115,7 +115,7 @@ class DeepLinkTest(BrowserTestCase):
         page.locator(".settings-sec-btn[data-settings-section='inventory']").click()
         self.assertEqual(page.evaluate("location.hash"), "#/settings/inventory")
 
-        page.locator("button[data-tab='tab-syslog']").click()
+        open_tab(page, "tab-syslog")
         page.select_option("#log-severity-select", "err")
         page.fill("#log-search-input", "link down")
         page.click("#log-filter-btn")
@@ -124,7 +124,7 @@ class DeepLinkTest(BrowserTestCase):
         self.assertEqual(reopened.input_value("#log-severity-select"), "err")
         self.assertEqual(reopened.input_value("#log-search-input"), "link down")
 
-        page.locator("button[data-tab='tab-bandwidth']").click()
+        open_tab(page, "tab-bandwidth")
         options = page.eval_on_selector_all("#bw-if-select option", "els => els.map(e => e.value)")
         pick = [o for o in options if o != "0"][-1]
         page.select_option("#bw-if-select", pick)
@@ -182,7 +182,7 @@ class DeepLinkTest(BrowserTestCase):
     def test_copy_link_puts_the_current_url_on_the_clipboard(self):
         page = self.open_ready()
         page.context.grant_permissions(["clipboard-read", "clipboard-write"])
-        page.locator("button[data-tab='tab-flows']").click()
+        open_tab(page, "tab-flows")
         page.locator("#tools-menu summary").click()
         page.click("#copy-link-btn")
         page.wait_for_selector(".toast")
@@ -256,10 +256,10 @@ class DeepLinkTest(BrowserTestCase):
 
     def test_pressing_the_current_tab_still_reloads_without_a_history_entry(self):
         page = self.open_ready()
-        page.locator("button[data-tab='tab-flows']").click()
+        open_tab(page, "tab-flows")
         length = page.evaluate("history.length")
         with page.expect_response("**/flows/top*"):
-            page.locator("button[data-tab='tab-flows']").click()
+            open_tab(page, "tab-flows")
         self.assertEqual(page.evaluate("history.length"), length)
 
 

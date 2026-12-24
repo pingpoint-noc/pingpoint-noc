@@ -2,7 +2,7 @@
 
 import unittest
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, pick_machine
 
 
 class JumpLabelsFollowTheTabTest(BrowserTestCase):
@@ -15,7 +15,7 @@ class JumpLabelsFollowTheTabTest(BrowserTestCase):
         self.assertGreaterEqual(len(ids), 3)
         seen = set()
         for device_id in ids:
-            page.select_option("#device-select", device_id)
+            pick_machine(page, device_id)
             page.wait_for_timeout(800)
             tab = page.inner_text("#nav-tab-bandwidth-label").strip()
             button = page.evaluate("document.getElementById('overview-bw-jump').textContent.replace(/\\s+/g, ' ').trim()")

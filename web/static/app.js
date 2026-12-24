@@ -63,6 +63,7 @@ function applyAllMachinesUi() {
   } else {
     document.body.removeAttribute("data-all-machines");
   }
+  syncMachineView();
   renderPickMachine();
 }
 
@@ -2190,7 +2191,7 @@ async function loadAlerts() {
           "<div class='alert-item-actions'>" +
           "<span class='alert-item-time'>Fired: " + escapeHtml(formatLocal(al.fired_utc)) + "</span>" +
           "<button type='button' class='btn btn-secondary btn-small alert-timeline-btn' data-ts='" + escapeHtml(al.fired_utc) +
-          "' data-device='" + escapeHtml(al.device_id) + "'title='Show what happened around this alert on the Incident Timeline'>Open timeline &rarr;</button>" +
+          "' data-device='" + escapeHtml(al.device_id) + "'title='Show what happened around this alert on the Timeline'>Open timeline &rarr;</button>" +
           silenceControlsHtml(al) + ackControlsHtml(al) +
           "</div>";
         wireSilenceControls(card, al);
@@ -2671,16 +2672,16 @@ async function loadOverviewAndDevice() {
     var navBwIcon = document.getElementById("nav-tab-bandwidth-icon");
     if (navBwLabel) {
       if (isRouter) {
-        navBwLabel.textContent = "Bandwidth & Interfaces";
+        navBwLabel.textContent = "Traffic";
         setNavIcon(navBwIcon, "i-bandwidth");
       } else if (isDns) {
-        navBwLabel.textContent = "DNS & Telemetry";
+        navBwLabel.textContent = "DNS";
         setNavIcon(navBwIcon, "i-dns");
       } else if (isProxmox) {
-        navBwLabel.textContent = "Hypervisor & Telemetry";
+        navBwLabel.textContent = "Hypervisor";
         setNavIcon(navBwIcon, "i-server");
       } else {
-        navBwLabel.textContent = "Host & Telemetry";
+        navBwLabel.textContent = "Host";
         setNavIcon(navBwIcon, "i-host");
       }
     }
@@ -6221,7 +6222,7 @@ async function loadFlows() {
 
     if (STATE.isRouter) {
       if (flowsTitle) {
-        flowsTitle.textContent = "IPFIX & NAT: Top Talkers & Attribution";
+        flowsTitle.textContent = "Flows: Top Talkers & Attribution";
       }
       if (flowsSub) {
         flowsSub.textContent = "Traffic per internal host, after NAT";
@@ -6235,7 +6236,7 @@ async function loadFlows() {
     } else {
       var devName = STATE.selectedDeviceName || STATE.deviceId;
       if (flowsTitle) {
-        flowsTitle.textContent = "IPFIX & NAT: Conversations of " + devName;
+        flowsTitle.textContent = "Flows: Conversations of " + devName;
       }
       if (flowsSub) {
         flowsSub.textContent = "Traffic flows attributed to " + devName + " traversing the network router";
@@ -6779,7 +6780,7 @@ async function loadLogs() {
     if (fleet) {
       var fleetTitle = document.getElementById("syslog-panel-title");
       var fleetSub = document.getElementById("syslog-panel-subtitle");
-      if (fleetTitle) fleetTitle.textContent = "Syslog Stream: All machines";
+      if (fleetTitle) fleetTitle.textContent = "Logs: All machines";
       if (fleetSub) fleetSub.textContent = "Newest events of every machine that sends syslog; pick a line's machine to see it alone";
     } else {
       renderDeviceLogCards(data);
@@ -6813,7 +6814,7 @@ function renderDeviceLogCards(data) {
   var syslogSub = document.getElementById("syslog-panel-subtitle");
   if (syslogTitle) {
     var devName = STATE.selectedDeviceName || STATE.deviceId;
-    syslogTitle.textContent = "Syslog Stream: " + devName;
+    syslogTitle.textContent = "Logs: " + devName;
     if (syslogSub) {
       if (STATE.isRouter) {
         syslogSub.textContent = "System, firewall, and security logs received via UDP 514";
@@ -7006,7 +7007,7 @@ function renderLogTable(data, fleet) {
       }
       switchTab("tab-timeline");
       loadTimeline();
-      showToast("Centered Incident Timeline around " + formatLocal(STATE.timelineAtUtc));
+      showToast("Centered Timeline around " + formatLocal(STATE.timelineAtUtc));
     });
   }
 
@@ -7137,13 +7138,13 @@ async function loadTimeline() {
     var devName = STATE.selectedDeviceName || STATE.deviceId;
 
     if (STATE.isRouter || data.telemetry_mode === "snmp") {
-      if (tlTitle) tlTitle.textContent = "Incident Timeline Correlation";
+      if (tlTitle) tlTitle.textContent = "Timeline";
       if (tlSubtitle) tlSubtitle.textContent = "Synchronized time window across SNMP rates, Syslog events, and IPFIX flows";
       if (tlLegendRx) tlLegendRx.textContent = "RX Rate";
       if (tlLegendTx) tlLegendTx.textContent = "TX Rate";
       if (tlHostsHeading) tlHostsHeading.textContent = "Concurrent Active Hosts";
     } else {
-      if (tlTitle) tlTitle.textContent = "Incident Timeline Correlation: " + devName;
+      if (tlTitle) tlTitle.textContent = "Timeline: " + devName;
       if (tlSubtitle) tlSubtitle.textContent = "Synchronized IPFIX host throughput, Syslog events, and peer conversations";
       if (tlLegendRx) tlLegendRx.textContent = "Host Inbound (RX)";
       if (tlLegendTx) tlLegendTx.textContent = "Host Outbound (TX)";
@@ -8456,7 +8457,7 @@ async function loadNodes() {
             devSelect.value = devId;
             devSelect.dispatchEvent(new Event("change"));
           }
-          switchTab("tab-overview");
+          switchTab("tab-machine");
         });
       }
     }
@@ -8513,7 +8514,7 @@ function exportAlertHistoryJson() {
 // Pulse board (Overview): one row per machine, one cell per slice of the window.
 // The cells come from /api/fleet/pulse: d down, f switched off, c critical alert, w warning alert, o ok, n no data.
 // It is an ARIA grid with one tab stop (roving tabindex): arrows move, Home/End jump along the row, Enter opens that moment on
-// the Incident Timeline. State is never only a colour: each cell has its own height and pattern, and a text label.
+// the Timeline. State is never only a colour: each cell has its own height and pattern, and a text label.
 // ==========================================================================
 
 var PULSE_WORDS = { d: "down", f: "switched off", c: "critical alert", w: "warning alert", o: "ok", n: "no data" };
@@ -8628,7 +8629,7 @@ function renderPulse(data) {
     name.type = "button";
     name.className = "pulse-name";
     name.setAttribute("data-device", row.id);
-    name.setAttribute("title", "Select " + row.name);
+    name.setAttribute("title", "Open " + row.name);
     name.textContent = row.name;
     head.appendChild(name);
     if (row.now !== "ok") {
@@ -8728,11 +8729,7 @@ function initPulse() {
   board.addEventListener("click", function (ev) {
     var name = ev.target.closest ? ev.target.closest(".pulse-name") : null;
     if (name) {
-      var select = document.getElementById("device-select");
-      if (select) {
-        select.value = name.getAttribute("data-device");
-        select.dispatchEvent(new Event("change"));
-      }
+      selectDevice(name.getAttribute("data-device"));
       return;
     }
     var cell = ev.target.closest ? ev.target.closest(".pulse-cell") : null;
@@ -8778,14 +8775,15 @@ function initPulse() {
 // ==========================================================================
 
 var PALETTE_VIEWS = [
-  { id: "tab-overview", title: "Overview", desc: "NOC health & device telemetry summary", keys: "1", words: "home dashboard summary" },
+  { id: "tab-overview", title: "Overview", desc: "Alerts and every machine", keys: "1", words: "home dashboard summary" },
   { id: "tab-topology", title: "Topology", desc: "Network & infrastructure topology map", keys: "2", words: "graph map network hierarchy proxmox guests dependencies" },
-  { id: "tab-bandwidth", title: "Bandwidth & Interfaces", desc: "Router interfaces and delta traffic rates", keys: "3", words: "traffic rates throughput" },
-  { id: "tab-flows", title: "IPFIX & NAT", desc: "NAT-attributed conversations and top talkers", keys: "4", words: "netflow conversations talkers ports" },
-  { id: "tab-syslog", title: "Syslog Stream", desc: "Security and system log events", keys: "5", words: "logs events console" },
-  { id: "tab-timeline", title: "Incident Timeline", desc: "Correlated events around a moment in time", keys: "6", words: "alerts history correlate" },
-  { id: "tab-health", title: "Health & Inventory", desc: "Collectors, storage, alert noise and monitored targets", keys: "7", words: "engine sqlite disk noise collectors" },
-  { id: "tab-settings", title: "Settings", desc: "Alert rules, destinations, inventory and account", keys: "8", words: "configuration destinations tokens" }
+  { id: "tab-machine", title: "Machine summary", desc: "Indicators, traffic and services of one machine", keys: "", words: "device host router detail" },
+  { id: "tab-bandwidth", title: "Traffic", desc: "Router interfaces and delta traffic rates", keys: "", words: "bandwidth interfaces rates throughput" },
+  { id: "tab-flows", title: "Flows", desc: "NAT-attributed conversations and top talkers", keys: "", words: "ipfix nat netflow conversations talkers ports" },
+  { id: "tab-syslog", title: "Logs", desc: "Security and system log events", keys: "3", words: "syslog events console" },
+  { id: "tab-timeline", title: "Timeline", desc: "Correlated events around a moment in time", keys: "", words: "incident alerts history correlate" },
+  { id: "tab-health", title: "Health & Inventory", desc: "Collectors, storage, alert noise and monitored targets", keys: "4", words: "engine sqlite disk noise collectors" },
+  { id: "tab-settings", title: "Settings", desc: "Alert rules, destinations, inventory and account", keys: "5", words: "configuration destinations tokens" }
 ];
 
 var PALETTE_SETTINGS = [
@@ -9244,6 +9242,7 @@ function renderPaletteResults(query) {
 
 var ROUTE_VIEWS = {
   overview: "tab-overview",
+  machine: "tab-machine",
   topology: "tab-topology",
   bandwidth: "tab-bandwidth",
   flows: "tab-flows",
@@ -9347,10 +9346,13 @@ function buildRouteHash() {
   var view = routeSlugForTab(STATE.activeTab);
   var params = [];
   var def = routeDefaultDevice();
-  if (STATE.allMachines) {
-    params.push("device=" + ALL_ROUTE);
-  } else if (STATE.deviceId && STATE.deviceId !== def) {
-    params.push("device=" + encodeURIComponent(STATE.deviceId));
+  // Only the views of one machine (and the logs) carry it
+  if (MACHINE_TABS.indexOf(STATE.activeTab) !== -1) {
+    if (STATE.allMachines) {
+      params.push("device=" + ALL_ROUTE);
+    } else if (STATE.deviceId && STATE.deviceId !== def) {
+      params.push("device=" + encodeURIComponent(STATE.deviceId));
+    }
   }
   if (ROUTE_RANGES.indexOf(STATE.range) !== -1 && STATE.range !== ROUTE_DEFAULT_RANGE) {
     params.push("range=" + encodeURIComponent(STATE.range));
@@ -9435,6 +9437,9 @@ async function applyRoute(hash, initial) {
       device = ALL_VALUE;
     }
     var range = route.range !== null ? route.range : ROUTE_DEFAULT_RANGE;
+    if (route.view === "overview" && route.device !== null && routeKnownDevice(route.device)) {
+      route.view = "machine";
+    }
     var tabId = ROUTE_VIEWS[route.view];
 
     var rangeChanged = range !== STATE.range;
@@ -9604,7 +9609,7 @@ function copyViewLink() {
 // ==========================================================================
 
 var TV_TIMER = null;
-var TV_VIEWS = ["tab-overview", "tab-bandwidth", "tab-flows", "tab-health"];
+var TV_VIEWS = ["tab-overview", "tab-machine", "tab-bandwidth", "tab-flows", "tab-health"];
 var TV_VIEW_INDEX = 0;
 
 function toggleTvMode(force) {
@@ -9821,7 +9826,7 @@ function initShortcutHelp() {
   });
 }
 
-var TAB_ORDER = ["tab-overview", "tab-topology", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline", "tab-health", "tab-settings"];
+var TAB_ORDER = ["tab-overview", "tab-topology", "tab-syslog", "tab-health", "tab-settings"];
 
 // The header "More tools" menu is a native <details>: this only adds close-on-outside-click and Escape.
 function initToolsMenu() {
@@ -9957,7 +9962,7 @@ function initControls() {
     }
     var n = parseInt(key, 10);
     if (n >= 1 && n <= TAB_ORDER.length) {
-      switchTab(TAB_ORDER[n - 1]);
+      openMainView(TAB_ORDER[n - 1]);
     } else if (key === "h" || key === "H") {
       goHome();
     } else if (key === "r" || key === "R") {
@@ -12765,8 +12770,57 @@ function selectDevice(deviceId) {
     select.value = deviceId;
     select.dispatchEvent(new Event("change"));
   }
-  switchTab("tab-overview");
+  switchTab("tab-machine");
   return true;
+}
+
+// The views that are about one machine; with one picked they show the machine bar (name and subtabs)
+var MACHINE_TABS = ["tab-machine", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline"];
+
+function syncMachineView() {
+  var tab = STATE.activeTab;
+  var machine = !STATE.allMachines && MACHINE_TABS.indexOf(tab) !== -1;
+  // "Pick a machine" (a link to a view of one machine with none picked) keeps the bar, so there is a way back
+  var bar = machine || tab === "tab-bandwidth" || tab === "tab-flows" || tab === "tab-timeline";
+  if (bar) {
+    document.body.setAttribute("data-machine-view", "1");
+  } else if (tab === "tab-syslog") {
+    // The logs of every machine: only the picker, as their filter
+    document.body.setAttribute("data-machine-view", "filter");
+  } else {
+    document.body.removeAttribute("data-machine-view");
+  }
+  var buttons = document.querySelectorAll(".nav-tab-btn");
+  var i = 0;
+  for (i = 0; i < buttons.length; i += 1) {
+    var id = buttons[i].getAttribute("data-tab");
+    var on = buttons[i].classList.contains("machine-tab") ? bar && id === tab : (bar ? id === "tab-overview" : id === tab);
+    buttons[i].classList.toggle("active", on);
+    if (on) {
+      buttons[i].setAttribute("aria-current", "page");
+    } else {
+      buttons[i].removeAttribute("aria-current");
+    }
+  }
+  updateNavMenuLabel();
+}
+
+// A view picked in the header (not a subtab): Logs there means the logs of every machine
+function openMainView(tabId) {
+  var select = document.getElementById("device-select");
+  if (tabId === "tab-syslog" && !STATE.allMachines && select && select.options.length > 0) {
+    routeBatch(function () {
+      switchTab(tabId);
+      select.value = ALL_VALUE;
+      select.dispatchEvent(new Event("change"));
+    });
+    return;
+  }
+  if (tabId === STATE.activeTab) {
+    reloadView(tabId);
+  } else {
+    switchTab(tabId);
+  }
 }
 
 // The short fade of a view that was switched to: the class goes away with the animation, so the next switch can replay it.
@@ -12795,17 +12849,7 @@ function switchTab(targetTabId) {
   } else if (targetTabId === "tab-topology") {
     Promise.resolve(loadTopology()).then(pulseTopologyNode);
   }
-  var tabButtons = document.querySelectorAll(".nav-tab-btn");
-  var b = 0;
-  for (b = 0; b < tabButtons.length; b += 1) {
-    if (tabButtons[b].getAttribute("data-tab") === targetTabId) {
-      tabButtons[b].classList.add("active");
-      tabButtons[b].setAttribute("aria-current", "page");
-    } else {
-      tabButtons[b].classList.remove("active");
-      tabButtons[b].removeAttribute("aria-current");
-    }
-  }
+  syncMachineView();
 
   var panes = document.querySelectorAll(".tab-pane");
   var p = 0;
@@ -12827,7 +12871,7 @@ function switchTab(targetTabId) {
 
   // Trigger re-render of canvas charts on tab reveal to fit dimensions
   setTimeout(function () {
-    if (targetTabId === "tab-overview") {
+    if (targetTabId === "tab-machine") {
       if (STATE.isRouter && STATE.cacheBwPoints.length > 0) {
         renderInteractiveRateChart("overview-chart", "overview-chart-tooltip", STATE.cacheBwPoints, [], {});
       } else if (!STATE.isRouter && STATE.cacheHostPoints.length > 0) {
@@ -12865,7 +12909,7 @@ async function reloadView(tabId) {
   }
   STATE.countdownRemaining = STATE.autoRefreshSeconds;
   await loadAlerts();
-  if (tabId === "tab-overview") {
+  if (tabId === "tab-overview" || tabId === "tab-machine") {
     await loadOverviewAndDevice();
     await loadDnsMetrics();
   } else if (tabId === "tab-bandwidth") {
@@ -12972,6 +13016,10 @@ function initDashboard() {
   for (t = 0; t < tabButtons.length; t += 1) {
     tabButtons[t].addEventListener("click", function (e) {
       var targetTab = e.currentTarget.getAttribute("data-tab");
+      if (!e.currentTarget.classList.contains("machine-tab")) {
+        openMainView(targetTab);
+        return;
+      }
       if (targetTab === STATE.activeTab) {
         reloadView(targetTab);
         return;
@@ -12981,6 +13029,10 @@ function initDashboard() {
   }
 
   // Quick Jump buttons inside overview
+  var backBtn = document.getElementById("machine-back");
+  if (backBtn) {
+    backBtn.addEventListener("click", function () { switchTab("tab-overview"); });
+  }
   var jumpTabBtns = document.querySelectorAll(".jump-tab-btn");
   var j = 0;
   for (j = 0; j < jumpTabBtns.length; j += 1) {
@@ -13001,7 +13053,7 @@ function initDashboard() {
       loadBandwidth();
       loadFlows();
       loadLogs();
-      if (STATE.activeTab === "tab-overview") {
+      if (STATE.activeTab === "tab-machine" || STATE.activeTab === "tab-overview") {
         loadOverviewAndDevice();
       }
       showToast("Range updated to " + newRange);
@@ -13017,7 +13069,7 @@ function initDashboard() {
       loadBandwidth();
       loadFlows();
       loadLogs();
-      if (STATE.activeTab === "tab-overview") {
+      if (STATE.activeTab === "tab-machine" || STATE.activeTab === "tab-overview") {
         loadOverviewAndDevice();
       }
     });
@@ -13048,6 +13100,12 @@ function initDashboard() {
       applyAllMachinesUi();
       STATE.selectedIfIndex = null;
       STATE.selectedIfName = "";
+      // Picking a machine opens it; "All machines" from its summary goes back to the list
+      if (!STATE.allMachines && STATE.activeTab === "tab-overview") {
+        switchTab("tab-machine");
+      } else if (STATE.allMachines && STATE.activeTab === "tab-machine") {
+        switchTab("tab-overview");
+      }
       // Replace, not push: Back and Forward (Alt+arrows) walk through the views, not through every device that was picked
       routeSync("replace");
       refreshDevice();

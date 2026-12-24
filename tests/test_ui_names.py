@@ -1,7 +1,7 @@
 """One name per view and per concept in the web UI (K114, point 4 of the interface backlog).
 
 The tab name is the only name of its view: the command palette, the buttons that jump to it and the lead of its panel
-title all use it. "Syslog Stream" is reserved for the Syslog tab; summaries elsewhere say "Syslog".
+title all use it. "Logs" is the name of that view; summaries elsewhere say "Syslog".
 """
 
 import html
@@ -12,16 +12,22 @@ import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
-TAB_NAMES = {
+# The views in the header, and the views of one machine (its subtabs). "Logs" is in both: every machine, or one.
+HEADER_NAMES = {
     "tab-overview": "Overview",
     "tab-topology": "Topology",
-    "tab-bandwidth": "Bandwidth & Interfaces",
-    "tab-flows": "IPFIX & NAT",
-    "tab-syslog": "Syslog Stream",
-    "tab-timeline": "Incident Timeline",
+    "tab-syslog": "Logs",
     "tab-health": "Health & Inventory",
     "tab-settings": "Settings",
 }
+MACHINE_NAMES = {
+    "tab-machine": "Summary",
+    "tab-bandwidth": "Traffic",
+    "tab-flows": "Flows",
+    "tab-syslog": "Logs",
+    "tab-timeline": "Timeline",
+}
+TAB_NAMES = dict(HEADER_NAMES, **MACHINE_NAMES)
 
 
 def read(*parts):
@@ -61,11 +67,14 @@ class UiNamesTest(unittest.TestCase):
     def test_tab_bar_uses_the_agreed_names(self):
         parser = ButtonParser("data-tab", "nav-tab-btn")
         parser.feed(read("partials", "header_nav.html"))
-        self.assertEqual(dict(parser.found), TAB_NAMES)
+        self.assertEqual(dict(parser.found), HEADER_NAMES)
+        parser = ButtonParser("data-tab", "nav-tab-btn")
+        parser.feed(read("partials", "machine_bar.html"))
+        self.assertEqual(dict(parser.found), MACHINE_NAMES)
 
     def test_command_palette_uses_the_tab_names(self):
         titles = dict(re.findall(r'id: "(tab-[a-z]+)", title: "([^"]+)"', read("static", "js", "components", "palette.js")))
-        self.assertEqual(titles, TAB_NAMES)
+        self.assertEqual(titles, dict(TAB_NAMES, **{"tab-machine": "Machine summary"}))
 
     def test_every_jump_button_carries_the_name_of_its_destination(self):
         found = []
@@ -90,23 +99,23 @@ class UiNamesTest(unittest.TestCase):
         flows = read("static", "js", "views", "flows.js")
         syslog = read("static", "js", "views", "syslog.js")
         for text in re.findall(r'flowsTitle\.textContent = "([^"]+)"', flows):
-            self.assertTrue(text.startswith("IPFIX & NAT"), text)
+            self.assertTrue(text.startswith("Flows"), text)
         for text in re.findall(r'syslogTitle\.textContent = "([^"]+)"', syslog):
-            self.assertTrue(text.startswith("Syslog Stream"), text)
-        self.assertRegex(plain(read("partials", "tab_flows.html")), r"^.*IPFIX & NAT: ")
-        self.assertIn("<h2 id=\"syslog-panel-title\">Syslog Stream: ", read("partials", "tab_syslog.html"))
-        self.assertIn("Incident Timeline", read("partials", "tab_timeline.html"))
+            self.assertTrue(text.startswith("Logs"), text)
+        self.assertRegex(plain(read("partials", "tab_flows.html")), r"^.*Flows: ")
+        self.assertIn("<h2 id=\"syslog-panel-title\">Logs: ", read("partials", "tab_syslog.html"))
+        self.assertIn("Timeline", read("partials", "tab_timeline.html"))
 
-    def test_syslog_stream_names_only_the_syslog_tab(self):
+    def test_logs_names_only_the_logs_view(self):
         overview = read("static", "js", "views", "overview.js")
         self.assertNotIn("Syslog Stream", overview)
-        titles = re.findall(r'<h[34] id="overview-[a-z]+-title">([^<]+)<', read("partials", "tab_overview.html"))
+        titles = re.findall(r'<h[34] id="overview-[a-z]+-title">([^<]+)<', read("partials", "tab_machine.html"))
         self.assertEqual(len(titles), 3)
         for title in titles:
             self.assertNotIn("Stream", title)
 
     def test_overview_side_panels_start_with_the_same_title_the_script_sets(self):
-        page = read("partials", "tab_overview.html")
+        page = read("partials", "tab_machine.html")
         script = read("static", "js", "views", "overview.js")
         for element_id, variable in (("overview-talkers-title", "ovTalkersTitle"), ("overview-syslog-title", "ovSyslogTitle")):
             in_html = re.search(r'id="%s">([^<]+)<' % element_id, page).group(1)

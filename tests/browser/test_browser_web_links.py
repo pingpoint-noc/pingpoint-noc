@@ -2,7 +2,7 @@
 
 import unittest
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, open_tab
 from .test_browser_topology import open_topology
 
 LINKS = "Panel|http://192.0.2.20:8080\nhttps://192.0.2.21/admin"
@@ -34,11 +34,13 @@ class WebLinksTest(BrowserTestCase):
     def test_the_overview_shows_the_links_of_the_selected_machine(self):
         self.give_links()
         page = self.open_page()
+        open_tab(page, "tab-machine")
         self.check_buttons(page, "#target-web-links")
 
     def test_a_machine_with_no_saved_links_shows_the_one_that_can_be_worked_out(self):
         # the demo's first machine is a router: its own web page is offered without anybody typing it
         page = self.open_page()
+        open_tab(page, "tab-machine")
         link = page.locator("#target-web-links a").first
         link.wait_for(state="visible")
         self.assertTrue(link.get_attribute("href").startswith("http://"))

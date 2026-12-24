@@ -159,7 +159,7 @@ function initShortcutHelp() {
   });
 }
 
-var TAB_ORDER = ["tab-overview", "tab-topology", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline", "tab-health", "tab-settings"];
+var TAB_ORDER = ["tab-overview", "tab-topology", "tab-syslog", "tab-health", "tab-settings"];
 
 // The header "More tools" menu is a native <details>: this only adds close-on-outside-click and Escape.
 function initToolsMenu() {
@@ -295,7 +295,7 @@ function initControls() {
     }
     var n = parseInt(key, 10);
     if (n >= 1 && n <= TAB_ORDER.length) {
-      switchTab(TAB_ORDER[n - 1]);
+      openMainView(TAB_ORDER[n - 1]);
     } else if (key === "h" || key === "H") {
       goHome();
     } else if (key === "r" || key === "R") {

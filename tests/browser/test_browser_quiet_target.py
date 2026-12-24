@@ -4,7 +4,7 @@ import time
 
 from storage import create_repository
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, pick_machine
 
 
 class QuietTargetTest(BrowserTestCase):
@@ -26,8 +26,8 @@ class QuietTargetTest(BrowserTestCase):
 
     def open_target(self, device_id):
         page = self.open_page()
-        page.wait_for_selector("#device-select")
-        page.select_option("#device-select", device_id)
+        page.wait_for_selector("#device-select option", state="attached")
+        pick_machine(page, device_id)
         page.wait_for_selector("#kpi-reach-val")
         page.wait_for_timeout(1500)
         return page

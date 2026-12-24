@@ -4,7 +4,7 @@ bottom, and no box inside the page keeps a swipe that should scroll the page. Ne
 import re
 import unittest
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, open_tab
 
 # Boxes that scrolled on their own (and, on a phone, held on to the swipe)
 SCROLL_BOXES = (".active-alerts-list", ".alert-history-body", ".table-container.compact", ".log-console-container",
@@ -31,7 +31,7 @@ class PhoneTest(BrowserTestCase):
         menu = page.locator("#nav-menu-btn")
         for width, height in ((320, 640), (844, 390)):
             page.set_viewport_size({"width": width, "height": height})
-            for button in page.locator(".nav-tab-btn[data-tab]").all():
+            for button in page.locator(".nav-tab-btn[data-tab]:not(.machine-tab)").all():
                 menu.click()
                 button.click()
                 self.assertEqual(menu.get_attribute("aria-expanded"), "false")
@@ -40,12 +40,11 @@ class PhoneTest(BrowserTestCase):
 
     def test_device_picker_is_aligned_and_list_options_are_tappable(self):
         page = self.phone_page()
+        open_tab(page, "tab-machine")
         target = page.locator("#device-select")
         for width, label, value in ((320, "Demo switch", "demo-switch"), (390, "All machines", "*")):
             page.set_viewport_size({"width": width, "height": 640})
             device_box = target.bounding_box()
-            nav_box = page.locator("#nav-menu-btn").bounding_box()
-            self.assertAlmostEqual(device_box["y"], nav_box["y"], delta=1)
             self.assertGreaterEqual(device_box["height"], 44)
             target.tap()
             option = page.get_by_role("option", name=re.compile("^" + label))

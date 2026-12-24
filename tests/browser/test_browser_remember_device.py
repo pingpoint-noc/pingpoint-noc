@@ -4,7 +4,7 @@ Covers a reopened address, a hash with a view but no device, and a stored id tha
 
 import unittest
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, pick_machine
 
 
 class RememberDeviceTest(BrowserTestCase):
@@ -16,7 +16,7 @@ class RememberDeviceTest(BrowserTestCase):
     def pick_other(self, page):
         ids = page.evaluate("[...document.querySelectorAll('#device-select option')].map(o => o.value).filter(v => v !== '*')")
         other = [i for i in ids if i != page.input_value("#device-select")][-1]
-        page.select_option("#device-select", other)
+        pick_machine(page, other)
         page.wait_for_function("STATE.deviceId === %r" % other)
         return other
 

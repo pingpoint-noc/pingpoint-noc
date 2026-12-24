@@ -4751,7 +4751,20 @@ button.coverage-gap:focus-visible { outline: 2px solid var(--border-focus); outl
 .pick-machine-list { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem 1rem 1rem; }
 body[data-all-machines="1"] :is(#tab-bandwidth, #tab-flows, #tab-timeline) > :not(.pick-machine) { display: none; }
 body[data-all-machines="1"] :is(#tab-bandwidth, #tab-flows, #tab-timeline) > .pick-machine { display: block; }
-body[data-all-machines="1"] #tab-overview :is(.kpi-group-target, .overview-split-layout) { display: none; }
+.machine-bar { display: none; align-items: center; flex-wrap: wrap; gap: 0.6rem 1rem; margin: 0.85rem var(--edge) 0; }
+body[data-machine-view] .machine-bar { display: flex; }
+body[data-machine-view="filter"] :is(#machine-back, .machine-tabs) { display: none; }
+body.tv-mode .machine-bar { display: none; }
+.machine-tabs { display: flex; gap: 0.25rem; max-width: 100%; overflow-x: auto; }
+.machine-tabs .nav-tab-btn { white-space: nowrap; }
+.machine-tabs .nav-tab-btn.active::after { content: none; }
+/* The bar above already says which machine this is */
+#target-section-tag { display: none; }
+/* Phones: the alert cards start folded on the Overview too, so the machines are not pushed screens down */
+@media (max-width: 700px) {
+  body[data-active-tab="tab-overview"] button.btn.alerts-fold-btn { display: inline-flex; }
+  body[data-active-tab="tab-overview"] #alerts-section:has(#alerts-fold-btn[aria-expanded="false"]) :is(.active-alerts-list, .alerts-actions, .alert-history-box) { display: none; }
+}
 /* Syslog mixes every machine instead: a Machine column, and no per-machine extras (export, config changes, source note). */
 .col-machine { display: none; }
 body[data-all-machines="1"] #tab-syslog .col-machine { display: table-cell; }
@@ -5120,3 +5133,18 @@ a.cmd-item, .web-link-tab { text-decoration: none; }
 .no-data { display: none !important; }
 .host-activity-container:not(:has(.host-stat-box:not(.no-data))) { display: none !important; }
 .overview-split-layout:not(:has(.side-panel:not(.no-data))) { grid-template-columns: minmax(0, 1fr); }
+
+@media (max-width: 700px) {
+  /* Touch targets in the machine bar */
+  .machine-bar :is(.form-select, #machine-back, .nav-tab-btn) { min-height: 44px; }
+  /* Keep the room of the strip above from the first paint: it arrives with the alerts and would push the whole page */
+  html.alerts-pending[data-alerts="1"] .alert-strip.hidden { display: block !important; visibility: hidden; }
+  html.alerts-pending[data-alerts="1"] .alert-strip.hidden::before { content: "\00a0"; }
+}
+
+/* Five subtabs have to fit a phone */
+@media (max-width: 700px) {
+  .machine-tabs { gap: 0; width: 100%; justify-content: space-between; }
+  .machine-tabs .nav-tab-btn { padding-inline: 0.55rem; }
+  .machine-tabs .tab-icon { display: none; }
+}

@@ -9,7 +9,7 @@ import unittest
 
 from .support import BrowserTestCase
 
-TABS = ["tab-overview", "tab-topology", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline", "tab-health"]
+TABS = ["tab-overview", "tab-machine", "tab-topology", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline", "tab-health"]
 
 READING_ORDER = """(tabId) => {
   const problems = [];
@@ -42,7 +42,7 @@ class PanelHeaderReadingOrderTest(BrowserTestCase):
     def check_every_tab(self, page):
         total = 0
         for tab in TABS:
-            page.locator("button[data-tab='%s']" % tab).evaluate("el => el.click()")
+            page.evaluate("id => switchTab(id)", tab)
             page.wait_for_timeout(400)
             result = page.evaluate(READING_ORDER, tab)
             self.assertEqual(result["problems"], [], tab)

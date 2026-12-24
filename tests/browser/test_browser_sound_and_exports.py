@@ -12,7 +12,7 @@ import unittest
 
 from storage import create_repository
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, open_tab
 
 SOUND_KEY = "mini-noc-sound"
 ROUTER = "edge-router-1"
@@ -106,7 +106,7 @@ class SoundTest(SpyPageMixin, BrowserTestCase):
 
     def test_m_key_is_ignored_while_typing_in_a_field(self):
         page = self.open_spied_page()
-        page.keyboard.press("5")  # Syslog tab, it has a text filter
+        page.keyboard.press("3")  # Syslog tab, it has a text filter
         page.focus("#log-search-input")
         page.keyboard.type("mm")
         self.assertEqual(page.input_value("#log-search-input"), "mm")
@@ -182,7 +182,7 @@ def wait_for_href(page, link_id):
 
 class ExportTest(BrowserTestCase):
     def open_tab(self, page, tab_id):
-        page.locator("button[data-tab='%s']" % tab_id).click()
+        page.evaluate("id => switchTab(id)", tab_id)
         page.wait_for_load_state("networkidle")
 
     def collect_console_errors(self, page):

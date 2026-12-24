@@ -405,7 +405,7 @@ class TopologyTest(BrowserTestCase):
         open_topology(page)
         selectors = ["#refresh-btn"] + [
             ".nav-tab-btn[data-tab='%s']" % t
-            for t in page.evaluate("[...document.querySelectorAll('.nav-tab-btn')].map(b => b.dataset.tab)")
+            for t in page.evaluate("[...document.querySelectorAll('.nav-tab-btn:not(.machine-tab)')].map(b => b.dataset.tab)")
         ]
         self.assertTrue(len(selectors) >= 5)
         for sel in selectors:

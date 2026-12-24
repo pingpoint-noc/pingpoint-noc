@@ -14,6 +14,7 @@ class TabScrollTest(BrowserTestCase):
 
     def _open(self):
         page = self.open_page()
+        page.set_viewport_size({"width": 1400, "height": 500})  # the Overview is short: make it scroll
         page.wait_for_selector("#device-select option", state="attached")
         page.wait_for_timeout(1500)
         return page
@@ -26,7 +27,7 @@ class TabScrollTest(BrowserTestCase):
         page.wait_for_timeout(150)
 
     def _tab(self, page, tab_id):
-        page.click('.nav-tab-btn[data-tab="' + tab_id + '"]')
+        page.evaluate("id => switchTab(id)", tab_id)
         page.wait_for_timeout(500)
 
     def test_a_view_seen_for_the_first_time_starts_at_the_top(self):

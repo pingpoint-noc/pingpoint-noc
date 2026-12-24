@@ -80,7 +80,7 @@ async function loadFlows() {
 
     if (STATE.isRouter) {
       if (flowsTitle) {
-        flowsTitle.textContent = "IPFIX & NAT: Top Talkers & Attribution";
+        flowsTitle.textContent = "Flows: Top Talkers & Attribution";
       }
       if (flowsSub) {
         flowsSub.textContent = "Traffic per internal host, after NAT";
@@ -94,7 +94,7 @@ async function loadFlows() {
     } else {
       var devName = STATE.selectedDeviceName || STATE.deviceId;
       if (flowsTitle) {
-        flowsTitle.textContent = "IPFIX & NAT: Conversations of " + devName;
+        flowsTitle.textContent = "Flows: Conversations of " + devName;
       }
       if (flowsSub) {
         flowsSub.textContent = "Traffic flows attributed to " + devName + " traversing the network router";

@@ -580,7 +580,7 @@ async function loadAlerts() {
           "<div class='alert-item-actions'>" +
           "<span class='alert-item-time'>Fired: " + escapeHtml(formatLocal(al.fired_utc)) + "</span>" +
           "<button type='button' class='btn btn-secondary btn-small alert-timeline-btn' data-ts='" + escapeHtml(al.fired_utc) +
-          "' data-device='" + escapeHtml(al.device_id) + "'title='Show what happened around this alert on the Incident Timeline'>Open timeline &rarr;</button>" +
+          "' data-device='" + escapeHtml(al.device_id) + "'title='Show what happened around this alert on the Timeline'>Open timeline &rarr;</button>" +
           silenceControlsHtml(al) + ackControlsHtml(al) +
           "</div>";
         wireSilenceControls(card, al);

@@ -448,7 +448,7 @@ class TestWebAssets(unittest.TestCase):
     def test_markup_has_the_p95_chip_the_ribbon_the_column_and_the_panel(self):
         self.assertIn('id="chk-show-p95"', self.read("web/partials/tab_bandwidth.html"))
         self.assertIn('id="bw-capacity"', self.read("web/partials/tab_bandwidth.html"))
-        self.assertIn('id="top-if-p95-head"', self.read("web/partials/tab_overview.html"))
+        self.assertIn('id="top-if-p95-head"', self.read("web/partials/tab_machine.html"))
         health = self.read("web/partials/tab_health.html")
         self.assertIn('id="capacity-panel"', health)
         self.assertIn('id="capacity-freshness"', health)

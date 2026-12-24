@@ -144,6 +144,20 @@ class ApiServer:
         shutil.rmtree(str(self.tmp), ignore_errors=True)
 
 
+def pick_machine(page, value):
+    """Choose a machine ("*" for all). Its list shows on the views of a machine and on Logs; elsewhere set it directly."""
+    select = page.locator("#device-select")
+    if select.is_visible():
+        select.select_option(value)
+    else:
+        select.evaluate("(el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }", value)
+
+
+def open_tab(page, tab_id):
+    """Show a view, including the views of one machine that have no button in the header."""
+    page.evaluate("id => { if (id === STATE.activeTab) { reloadView(id); } else { switchTab(id); } }", tab_id)
+
+
 class BrowserTestCase(unittest.TestCase):
     """Starts one server and one Chromium per class; skips the class if they are unavailable."""
 

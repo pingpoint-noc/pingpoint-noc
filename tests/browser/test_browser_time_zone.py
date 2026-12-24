@@ -10,7 +10,7 @@ import unittest
 from .support import BrowserTestCase
 
 WIDTHS = (320, 390, 1001, 1440)
-TABS = ("tab-overview", "tab-topology", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline", "tab-health", "tab-settings")
+TABS = ("tab-overview", "tab-machine", "tab-topology", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline", "tab-health", "tab-settings")
 
 MEASURE = """() => {
   const box = (el) => { const b = el.getBoundingClientRect(); return {left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width}; };

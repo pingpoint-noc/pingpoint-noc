@@ -1,10 +1,10 @@
 """Browser test: selectDevice() (used by the "Runs on Proxmox" link and the topology drawer) really changes the target."""
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, pick_machine
 
 
 class SelectDeviceTest(BrowserTestCase):
-    def test_selecting_a_known_device_changes_the_target_and_shows_the_overview(self):
+    def test_selecting_a_known_device_changes_the_target_and_shows_the_machine(self):
         page = self.ready()
         ids = page.evaluate("[...document.querySelectorAll('#device-select option')].map(o => o.value).filter(v => v !== '*')")
         other = [i for i in ids if i != page.input_value("#device-select")][0]
@@ -12,7 +12,7 @@ class SelectDeviceTest(BrowserTestCase):
         self.assertTrue(page.evaluate("selectDevice(%r)" % other))
         self.assertEqual(page.input_value("#device-select"), other)
         self.assertEqual(page.evaluate("STATE.deviceId"), other)
-        self.assertTrue(page.is_visible("#tab-overview"))
+        self.assertTrue(page.is_visible("#tab-machine"))
 
     def test_an_unknown_device_says_so_and_changes_nothing(self):
         page = self.ready()
@@ -31,6 +31,6 @@ class SelectDeviceTest(BrowserTestCase):
         ids = page.evaluate("[...document.querySelectorAll('#device-select option')].map(o => o.value).filter(v => v !== '*')")
         before = page.evaluate("history.length")
         for device in ids[:3]:
-            page.select_option("#device-select", device)
+            pick_machine(page, device)
             page.wait_for_function("STATE.deviceId === %r" % device)
         self.assertEqual(page.evaluate("history.length"), before)

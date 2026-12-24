@@ -1185,7 +1185,7 @@ async function loadNodes() {
             devSelect.value = devId;
             devSelect.dispatchEvent(new Event("change"));
           }
-          switchTab("tab-overview");
+          switchTab("tab-machine");
         });
       }
     }

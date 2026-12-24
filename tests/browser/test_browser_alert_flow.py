@@ -2,12 +2,12 @@
 
 The demo database fires, among others, icmp_loss_high on demo-nas, icmp_latency_high on demo-laptop and host_cpu_high /
 host_disk_high on demo-switch. From the alert card, "Check first" links go to the right view with the device selected, and
-the Incident Timeline says which alert it was opened for and marks the moment on the chart.
+the Timeline says which alert it was opened for and marks the moment on the chart.
 """
 
 import unittest
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, open_tab
 
 CARD = "#active-alerts-list .alert-item-card"
 
@@ -85,7 +85,7 @@ class AlertToInvestigationTest(BrowserTestCase):
 
     def test_opening_the_timeline_without_an_alert_shows_no_origin(self):
         page = self.open_page()
-        page.keyboard.press("6")
+        open_tab(page, "tab-timeline")
         page.wait_for_function("document.getElementById('tab-timeline').classList.contains('active')")
         page.wait_for_timeout(500)
         self.assertFalse(page.is_visible("#tl-origin"))

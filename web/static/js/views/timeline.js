@@ -76,13 +76,13 @@ async function loadTimeline() {
     var devName = STATE.selectedDeviceName || STATE.deviceId;
 
     if (STATE.isRouter || data.telemetry_mode === "snmp") {
-      if (tlTitle) tlTitle.textContent = "Incident Timeline Correlation";
+      if (tlTitle) tlTitle.textContent = "Timeline";
       if (tlSubtitle) tlSubtitle.textContent = "Synchronized time window across SNMP rates, Syslog events, and IPFIX flows";
       if (tlLegendRx) tlLegendRx.textContent = "RX Rate";
       if (tlLegendTx) tlLegendTx.textContent = "TX Rate";
       if (tlHostsHeading) tlHostsHeading.textContent = "Concurrent Active Hosts";
     } else {
-      if (tlTitle) tlTitle.textContent = "Incident Timeline Correlation: " + devName;
+      if (tlTitle) tlTitle.textContent = "Timeline: " + devName;
       if (tlSubtitle) tlSubtitle.textContent = "Synchronized IPFIX host throughput, Syslog events, and peer conversations";
       if (tlLegendRx) tlLegendRx.textContent = "Host Inbound (RX)";
       if (tlLegendTx) tlLegendTx.textContent = "Host Outbound (TX)";

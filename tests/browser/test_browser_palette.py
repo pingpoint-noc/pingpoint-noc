@@ -15,23 +15,23 @@ def titles(page):
 
 
 def active_tab(page):
-    return page.evaluate("document.querySelector('.nav-tab-btn.active').getAttribute('data-tab')")
+    return page.evaluate("STATE.activeTab")
 
 
 class PaletteTest(BrowserTestCase):
     def test_fuzzy_query_finds_a_view_by_scattered_letters(self):
         page = self.open_page()
         open_palette(page)
-        page.fill("#cmd-palette-input", "bndw")
-        self.assertIn("Bandwidth", titles(page)[0])
+        page.fill("#cmd-palette-input", "trfc")
+        self.assertIn("Traffic", titles(page)[0])
         page.keyboard.press("Enter")
         self.assertEqual(active_tab(page), "tab-bandwidth")
 
     def test_views_and_actions_show_their_keyboard_shortcut(self):
         page = self.open_page()
         open_palette(page)
-        page.fill("#cmd-palette-input", "syslog")
-        self.assertEqual(page.inner_text("#cmd-palette-results .cmd-item.active .cmd-item-keys kbd"), "5")
+        page.fill("#cmd-palette-input", "logs")
+        self.assertEqual(page.inner_text("#cmd-palette-results .cmd-item.active .cmd-item-keys kbd"), "3")
         page.fill("#cmd-palette-input", "pause")
         self.assertEqual(page.inner_text("#cmd-palette-results .cmd-item.active .cmd-item-keys kbd"), "P")
 
@@ -45,7 +45,7 @@ class PaletteTest(BrowserTestCase):
 
     def test_an_active_alert_is_listed_and_opens_its_timeline(self):
         page = self.open_page()
-        page.wait_for_selector(".alert-item-card")
+        page.wait_for_selector(".alert-item-card", state="attached")
         open_palette(page)
         page.fill("#cmd-palette-input", "interface_down")
         self.assertTrue(page.locator("#cmd-palette-results .cmd-item-badge", has_text="Alert").count() >= 1)

@@ -4,14 +4,15 @@
 // ==========================================================================
 
 var PALETTE_VIEWS = [
-  { id: "tab-overview", title: "Overview", desc: "NOC health & device telemetry summary", keys: "1", words: "home dashboard summary" },
+  { id: "tab-overview", title: "Overview", desc: "Alerts and every machine", keys: "1", words: "home dashboard summary" },
   { id: "tab-topology", title: "Topology", desc: "Network & infrastructure topology map", keys: "2", words: "graph map network hierarchy proxmox guests dependencies" },
-  { id: "tab-bandwidth", title: "Bandwidth & Interfaces", desc: "Router interfaces and delta traffic rates", keys: "3", words: "traffic rates throughput" },
-  { id: "tab-flows", title: "IPFIX & NAT", desc: "NAT-attributed conversations and top talkers", keys: "4", words: "netflow conversations talkers ports" },
-  { id: "tab-syslog", title: "Syslog Stream", desc: "Security and system log events", keys: "5", words: "logs events console" },
-  { id: "tab-timeline", title: "Incident Timeline", desc: "Correlated events around a moment in time", keys: "6", words: "alerts history correlate" },
-  { id: "tab-health", title: "Health & Inventory", desc: "Collectors, storage, alert noise and monitored targets", keys: "7", words: "engine sqlite disk noise collectors" },
-  { id: "tab-settings", title: "Settings", desc: "Alert rules, destinations, inventory and account", keys: "8", words: "configuration destinations tokens" }
+  { id: "tab-machine", title: "Machine summary", desc: "Indicators, traffic and services of one machine", keys: "", words: "device host router detail" },
+  { id: "tab-bandwidth", title: "Traffic", desc: "Router interfaces and delta traffic rates", keys: "", words: "bandwidth interfaces rates throughput" },
+  { id: "tab-flows", title: "Flows", desc: "NAT-attributed conversations and top talkers", keys: "", words: "ipfix nat netflow conversations talkers ports" },
+  { id: "tab-syslog", title: "Logs", desc: "Security and system log events", keys: "3", words: "syslog events console" },
+  { id: "tab-timeline", title: "Timeline", desc: "Correlated events around a moment in time", keys: "", words: "incident alerts history correlate" },
+  { id: "tab-health", title: "Health & Inventory", desc: "Collectors, storage, alert noise and monitored targets", keys: "4", words: "engine sqlite disk noise collectors" },
+  { id: "tab-settings", title: "Settings", desc: "Alert rules, destinations, inventory and account", keys: "5", words: "configuration destinations tokens" }
 ];
 
 var PALETTE_SETTINGS = [

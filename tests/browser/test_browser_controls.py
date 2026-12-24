@@ -2,16 +2,16 @@
 
 import unittest
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, open_tab
 
 TAB_ORDER = [
-    "tab-overview", "tab-topology", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline", "tab-health", "tab-settings",
+    "tab-overview", "tab-topology", "tab-syslog", "tab-health", "tab-settings",
 ]
 
 
 def active_tab(page):
     return page.evaluate(
-        "document.querySelector('.nav-tab-btn.active').getAttribute('data-tab')"
+        "STATE.activeTab"
     )
 
 
@@ -59,7 +59,7 @@ class ShortcutTest(BrowserTestCase):
 
     def test_shortcuts_are_ignored_while_typing_in_a_field(self):
         page = self.open_page()
-        page.keyboard.press("8")
+        page.keyboard.press("5")
         page.click("#settings-nav-bar [data-settings-section='account']")  # Settings opens on the rules since K117
         page.fill("#login-username", "")
         page.focus("#login-username")
@@ -76,7 +76,7 @@ class ShortcutTest(BrowserTestCase):
 
     def test_h_returns_to_the_overview(self):
         page = self.open_page()
-        page.keyboard.press("5")
+        page.keyboard.press("3")
         self.assertEqual(active_tab(page), "tab-syslog")
         page.keyboard.press("h")
         self.assertEqual(active_tab(page), "tab-overview")
@@ -113,16 +113,16 @@ class TabReloadAndScrollHintTest(BrowserTestCase):
 
     def test_pressing_the_current_tab_fetches_its_data_again(self):
         page = self.open_page()
-        page.click("button[data-tab='tab-syslog']")
+        open_tab(page, "tab-syslog")
         page.wait_for_load_state("networkidle")
         with page.expect_request(lambda request: "/logs" in request.url):
-            page.click("button[data-tab='tab-syslog']")
+            open_tab(page, "tab-syslog")
         self.assertEqual(active_tab(page), "tab-syslog")
 
     def test_a_table_wider_than_its_box_shows_the_arrow_on_the_side_that_continues(self):
         page = self.open_page()
         page.set_viewport_size({"width": 1200, "height": 900})
-        page.click("button[data-tab='tab-syslog']")
+        open_tab(page, "tab-syslog")
         page.evaluate(
             "const t = document.querySelector('#logs-tbody').closest('table'); t.style.minWidth = '2400px';"
         )
@@ -137,7 +137,7 @@ class TabReloadAndScrollHintTest(BrowserTestCase):
         # K73: the arrow used to be a drawing with pointer-events: none, so clicking it did nothing on every table.
         page = self.open_page()
         page.set_viewport_size({"width": 1200, "height": 900})
-        page.click("button[data-tab='tab-syslog']")
+        open_tab(page, "tab-syslog")
         page.evaluate(
             "const t = document.querySelector('#logs-tbody').closest('table'); t.style.minWidth = '2400px';"
         )

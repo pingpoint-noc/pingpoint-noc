@@ -12,7 +12,7 @@ import unittest
 
 from .support import BrowserTestCase
 
-TABS = ("tab-overview", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline", "tab-health", "tab-settings")
+TABS = ("tab-overview", "tab-machine", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline", "tab-health", "tab-settings")
 
 PADDING = """() => [...document.querySelectorAll('select:not([multiple]):not([size])')]
   .filter(s => { const r = s.getBoundingClientRect(); return r.width > 40 && r.height > 12 && s.offsetParent !== null; })
@@ -39,7 +39,7 @@ class SelectCenteringTest(BrowserTestCase):
         return page
 
     def paddings(self, page, tab_id):
-        page.evaluate("t => document.querySelector('.nav-tab-btn[data-tab=\"' + t + '\"]').click()", tab_id)
+        page.evaluate("t => switchTab(t)", tab_id)
         page.wait_for_timeout(500)
         return page.evaluate(PADDING)
 
@@ -59,7 +59,7 @@ class SelectCenteringTest(BrowserTestCase):
         page = self.open_page()
         page.wait_for_selector("#device-select option", state="attached")
         page.wait_for_timeout(1000)
-        header = next(i for i in self.paddings(page, "tab-overview") if i["name"] == "device-select")
+        header = next(i for i in self.paddings(page, "tab-machine") if i["name"] == "device-select")
         self.assertEqual((header["top"], header["bottom"]), (0.0, 3.0))
 
 

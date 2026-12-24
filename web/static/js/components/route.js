@@ -7,6 +7,7 @@
 
 var ROUTE_VIEWS = {
   overview: "tab-overview",
+  machine: "tab-machine",
   topology: "tab-topology",
   bandwidth: "tab-bandwidth",
   flows: "tab-flows",
@@ -110,10 +111,13 @@ function buildRouteHash() {
   var view = routeSlugForTab(STATE.activeTab);
   var params = [];
   var def = routeDefaultDevice();
-  if (STATE.allMachines) {
-    params.push("device=" + ALL_ROUTE);
-  } else if (STATE.deviceId && STATE.deviceId !== def) {
-    params.push("device=" + encodeURIComponent(STATE.deviceId));
+  // Only the views of one machine (and the logs) carry it
+  if (MACHINE_TABS.indexOf(STATE.activeTab) !== -1) {
+    if (STATE.allMachines) {
+      params.push("device=" + ALL_ROUTE);
+    } else if (STATE.deviceId && STATE.deviceId !== def) {
+      params.push("device=" + encodeURIComponent(STATE.deviceId));
+    }
   }
   if (ROUTE_RANGES.indexOf(STATE.range) !== -1 && STATE.range !== ROUTE_DEFAULT_RANGE) {
     params.push("range=" + encodeURIComponent(STATE.range));
@@ -198,6 +202,9 @@ async function applyRoute(hash, initial) {
       device = ALL_VALUE;
     }
     var range = route.range !== null ? route.range : ROUTE_DEFAULT_RANGE;
+    if (route.view === "overview" && route.device !== null && routeKnownDevice(route.device)) {
+      route.view = "machine";
+    }
     var tabId = ROUTE_VIEWS[route.view];
 
     var rangeChanged = range !== STATE.range;

@@ -9,7 +9,7 @@ import sqlite3
 import time
 import unittest
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, open_tab
 
 DEVICE = "edge-router-1"
 FAST_IF = 99
@@ -78,7 +78,7 @@ class CapacityTest(BrowserTestCase):
     def open_bandwidth(self, if_index, color_scheme="dark", width=1400):
         page = self.open_page(color_scheme=color_scheme)
         page.set_viewport_size({"width": width, "height": 900})
-        page.keyboard.press("3")
+        open_tab(page, "tab-bandwidth")
         page.wait_for_selector("#bw-if-select option[value='%d']" % if_index, state="attached")
         page.select_option("#bw-if-select", str(if_index))
         # The box says which interface it describes, so the wait cannot be satisfied by the previous one.
@@ -122,7 +122,7 @@ class CapacityTest(BrowserTestCase):
 
     def test_all_interfaces_asks_for_one_interface(self):
         page = self.open_page()
-        page.keyboard.press("3")
+        open_tab(page, "tab-bandwidth")
         page.wait_for_selector("#bw-if-select option", state="attached")
         page.select_option("#bw-if-select", "0")
         page.wait_for_function("document.getElementById('bw-capacity').textContent.indexOf('select one interface') !== -1")
@@ -140,7 +140,7 @@ class CapacityTest(BrowserTestCase):
 
     def test_health_capacity_panel_has_growth_days_and_freshness(self):
         page = self.open_page()
-        page.keyboard.press("7")
+        page.keyboard.press("4")
         page.wait_for_function("document.getElementById('capacity-cards').textContent.indexOf('Days to the size cap') !== -1")
         text = page.text_content("#capacity-cards")
         self.assertRegex(text, r"\+[0-9.]+ MB/day")
@@ -168,7 +168,7 @@ class CapacityTest(BrowserTestCase):
                 )
                 self.assertTrue(inside, "bw-capacity %s %d" % (scheme, width))
                 page.evaluate("document.activeElement.blur()")  # shortcuts are ignored while a field has focus
-                page.keyboard.press("7")
+                page.keyboard.press("4")
                 page.wait_for_function("document.getElementById('capacity-cards').textContent.indexOf('Days to the size cap') !== -1")
                 self.assertLessEqual(
                     page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0,

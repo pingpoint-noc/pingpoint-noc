@@ -30,14 +30,14 @@ class AlertRailTest(BrowserTestCase):
 
     def test_a_wide_screen_puts_the_alerts_in_a_rail_beside_the_view(self):
         page = self.page_at(1680)
-        page.wait_for_selector("#active-alerts-list .alert-item-card")
+        page.wait_for_selector("#active-alerts-list .alert-item-card", state="attached")
         b = self.boxes(page)
         self.assertGreaterEqual(b["aLeft"], b["mRight"] - 1, "the rail sits at the right of the view")
         self.assertLess(b["aTop"], 200, "and starts under the header, not below the view")
         self.assertGreaterEqual(b["mWidth"], 1100, "the view keeps the width the desktop layout was designed for")
         self.assertLessEqual(b["scrollWidth"], b["clientWidth"])
         # The rail follows the person to every view, open, with no fold button
-        page.keyboard.press("5")
+        page.keyboard.press("3")
         page.wait_for_function("document.getElementById('tab-syslog').classList.contains('active')")
         self.assertTrue(page.is_visible("#active-alerts-list .alert-item-card"))
         self.assertFalse(page.is_visible("#alerts-fold-btn"))
@@ -46,7 +46,7 @@ class AlertRailTest(BrowserTestCase):
 
     def test_opening_the_history_gives_the_banner_its_width_back(self):
         page = self.page_at(1680)
-        page.wait_for_selector("#active-alerts-list .alert-item-card")
+        page.wait_for_selector("#active-alerts-list .alert-item-card", state="attached")
         page.click("#toggle-alert-history-btn")
         page.wait_for_selector("#alert-history-box", state="visible")
         b = self.boxes(page)
@@ -97,7 +97,7 @@ class AlertRailTest(BrowserTestCase):
 
     def test_the_theme_swaps_at_once_without_a_colour_fade(self):
         page = self.page_at(1400)
-        page.wait_for_selector("#active-alerts-list .alert-item-card")
+        page.wait_for_selector("#active-alerts-list .alert-item-card", state="attached")
         before = page.evaluate("document.documentElement.getAttribute('data-theme')")
         during = page.evaluate(
             """() => {
@@ -112,7 +112,7 @@ class AlertRailTest(BrowserTestCase):
 
     def test_the_rail_card_controls_line_up_with_the_text_of_the_card(self):
         page = self.page_at(1680)
-        page.wait_for_selector("#active-alerts-list .alert-item-card")
+        page.wait_for_selector("#active-alerts-list .alert-item-card", state="attached")
         rows = page.evaluate(
             """() => [...document.querySelectorAll('#alerts-section .alert-item-card')].map(card => {
                 const c = card.getBoundingClientRect();
@@ -139,7 +139,7 @@ class AlertRailTest(BrowserTestCase):
 
         page.route("**/api/alerts", handler)
         page.reload()
-        page.wait_for_selector("#active-alerts-list .alert-item-card")
+        page.wait_for_selector("#active-alerts-list .alert-item-card", state="attached")
         # The first load says nothing, and the whole banner is no longer a live region (it re-spoke on every refresh)
         self.assertEqual((page.text_content("#alerts-live") or "").strip(), "")
         self.assertIsNone(page.get_attribute("#alerts-section", "aria-live"))
@@ -154,12 +154,6 @@ class AlertRailTest(BrowserTestCase):
             "#pulse-board .pulse-now", "els => els.map(e => ['down', 'pending', 'up', 'off'].indexOf(e.textContent.trim()))")
         self.assertNotIn(-1, order)
         self.assertEqual([v for v in order if v == 0], order[:order.count(0)], "machines that are down come first")
-
-    def test_tab_groups_are_separated_on_the_one_row_bar_only(self):
-        page = self.page_at(1400)
-        self.assertEqual(page.locator(".nav-sep:visible").count(), 2)
-        page.set_viewport_size({"width": 1000, "height": 900})
-        self.assertEqual(page.locator(".nav-sep:visible").count(), 0)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,14 @@
+  <!-- Shown on the views of one machine: which one, and its subtabs -->
+  <div id="machine-bar" class="machine-bar">
+    <button type="button" id="machine-back" class="btn btn-ghost btn-small">&larr; All machines</button>
+    <div class="select-wrapper">
+      <select id="device-select" class="form-select" aria-label="Monitored device"></select>
+    </div>
+    <nav class="machine-tabs" aria-label="Views of this machine">
+      <button type="button" class="nav-tab-btn machine-tab" data-tab="tab-machine">Summary</button>
+      <button type="button" class="nav-tab-btn machine-tab" data-tab="tab-bandwidth"><svg class="tab-icon" id="nav-tab-bandwidth-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bandwidth"></use></svg> <span id="nav-tab-bandwidth-label">Traffic</span></button>
+      <button type="button" class="nav-tab-btn machine-tab" data-tab="tab-flows">Flows</button>
+      <button type="button" class="nav-tab-btn machine-tab" data-tab="tab-syslog">Logs</button>
+      <button type="button" class="nav-tab-btn machine-tab" data-tab="tab-timeline">Timeline</button>
+    </nav>
+  </div>

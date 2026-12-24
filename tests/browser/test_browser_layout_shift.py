@@ -18,7 +18,7 @@ class LayoutShiftTest(BrowserTestCase):
         page = self.open_page()
         page.set_viewport_size({"width": width, "height": height})
         page.reload()
-        page.wait_for_selector("#active-alerts-list .alert-item-card, #alerts-section.ok")
+        page.wait_for_selector("#active-alerts-list .alert-item-card, #alerts-section.ok", state="attached")
         page.wait_for_timeout(600)  # the banner height is stored on the next frame after the alerts render
         self.assertGreater(int(page.evaluate("localStorage.getItem('mini-noc-alerts-h') || 0")), 0)
         # A slow machine (a phone, a CI runner) paints before the scripts run: test with the processor four times slower

@@ -5,7 +5,7 @@ lines at half-screen width. Now two addresses show, the rest are behind a "+N" c
 
 import unittest
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, open_tab
 
 DOCKER = ["192.168.1.72"] + ["172.%d.0.1" % n for n in range(17, 31)] + ["fdcc:ad94:bacf:61a3::1", "fe80::1"]
 
@@ -37,6 +37,7 @@ class GuestsTableTest(BrowserTestCase):
         page.set_default_timeout(10000)
         page.goto(self.server.base_url)
         page.wait_for_function("typeof renderProxmoxOverview === 'function' && STATE.cacheDeviceDetail !== undefined")
+        open_tab(page, "tab-machine")
         # The block is only shown for a Proxmox host, and the page hides it again whenever it reloads a device that is not one:
         # a rule that wins over that keeps it on screen for the measurements.
         page.add_style_tag(content="#overview-proxmox-wrap.hidden { display: block !important; }")

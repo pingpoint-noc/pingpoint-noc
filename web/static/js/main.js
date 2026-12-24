@@ -115,8 +115,57 @@ function selectDevice(deviceId) {
     select.value = deviceId;
     select.dispatchEvent(new Event("change"));
   }
-  switchTab("tab-overview");
+  switchTab("tab-machine");
   return true;
+}
+
+// The views that are about one machine; with one picked they show the machine bar (name and subtabs)
+var MACHINE_TABS = ["tab-machine", "tab-bandwidth", "tab-flows", "tab-syslog", "tab-timeline"];
+
+function syncMachineView() {
+  var tab = STATE.activeTab;
+  var machine = !STATE.allMachines && MACHINE_TABS.indexOf(tab) !== -1;
+  // "Pick a machine" (a link to a view of one machine with none picked) keeps the bar, so there is a way back
+  var bar = machine || tab === "tab-bandwidth" || tab === "tab-flows" || tab === "tab-timeline";
+  if (bar) {
+    document.body.setAttribute("data-machine-view", "1");
+  } else if (tab === "tab-syslog") {
+    // The logs of every machine: only the picker, as their filter
+    document.body.setAttribute("data-machine-view", "filter");
+  } else {
+    document.body.removeAttribute("data-machine-view");
+  }
+  var buttons = document.querySelectorAll(".nav-tab-btn");
+  var i = 0;
+  for (i = 0; i < buttons.length; i += 1) {
+    var id = buttons[i].getAttribute("data-tab");
+    var on = buttons[i].classList.contains("machine-tab") ? bar && id === tab : (bar ? id === "tab-overview" : id === tab);
+    buttons[i].classList.toggle("active", on);
+    if (on) {
+      buttons[i].setAttribute("aria-current", "page");
+    } else {
+      buttons[i].removeAttribute("aria-current");
+    }
+  }
+  updateNavMenuLabel();
+}
+
+// A view picked in the header (not a subtab): Logs there means the logs of every machine
+function openMainView(tabId) {
+  var select = document.getElementById("device-select");
+  if (tabId === "tab-syslog" && !STATE.allMachines && select && select.options.length > 0) {
+    routeBatch(function () {
+      switchTab(tabId);
+      select.value = ALL_VALUE;
+      select.dispatchEvent(new Event("change"));
+    });
+    return;
+  }
+  if (tabId === STATE.activeTab) {
+    reloadView(tabId);
+  } else {
+    switchTab(tabId);
+  }
 }
 
 // The short fade of a view that was switched to: the class goes away with the animation, so the next switch can replay it.
@@ -145,17 +194,7 @@ function switchTab(targetTabId) {
   } else if (targetTabId === "tab-topology") {
     Promise.resolve(loadTopology()).then(pulseTopologyNode);
   }
-  var tabButtons = document.querySelectorAll(".nav-tab-btn");
-  var b = 0;
-  for (b = 0; b < tabButtons.length; b += 1) {
-    if (tabButtons[b].getAttribute("data-tab") === targetTabId) {
-      tabButtons[b].classList.add("active");
-      tabButtons[b].setAttribute("aria-current", "page");
-    } else {
-      tabButtons[b].classList.remove("active");
-      tabButtons[b].removeAttribute("aria-current");
-    }
-  }
+  syncMachineView();
 
   var panes = document.querySelectorAll(".tab-pane");
   var p = 0;
@@ -177,7 +216,7 @@ function switchTab(targetTabId) {
 
   // Trigger re-render of canvas charts on tab reveal to fit dimensions
   setTimeout(function () {
-    if (targetTabId === "tab-overview") {
+    if (targetTabId === "tab-machine") {
       if (STATE.isRouter && STATE.cacheBwPoints.length > 0) {
         renderInteractiveRateChart("overview-chart", "overview-chart-tooltip", STATE.cacheBwPoints, [], {});
       } else if (!STATE.isRouter && STATE.cacheHostPoints.length > 0) {
@@ -215,7 +254,7 @@ async function reloadView(tabId) {
   }
   STATE.countdownRemaining = STATE.autoRefreshSeconds;
   await loadAlerts();
-  if (tabId === "tab-overview") {
+  if (tabId === "tab-overview" || tabId === "tab-machine") {
     await loadOverviewAndDevice();
     await loadDnsMetrics();
   } else if (tabId === "tab-bandwidth") {
@@ -322,6 +361,10 @@ function initDashboard() {
   for (t = 0; t < tabButtons.length; t += 1) {
     tabButtons[t].addEventListener("click", function (e) {
       var targetTab = e.currentTarget.getAttribute("data-tab");
+      if (!e.currentTarget.classList.contains("machine-tab")) {
+        openMainView(targetTab);
+        return;
+      }
       if (targetTab === STATE.activeTab) {
         reloadView(targetTab);
         return;
@@ -331,6 +374,10 @@ function initDashboard() {
   }
 
   // Quick Jump buttons inside overview
+  var backBtn = document.getElementById("machine-back");
+  if (backBtn) {
+    backBtn.addEventListener("click", function () { switchTab("tab-overview"); });
+  }
   var jumpTabBtns = document.querySelectorAll(".jump-tab-btn");
   var j = 0;
   for (j = 0; j < jumpTabBtns.length; j += 1) {
@@ -351,7 +398,7 @@ function initDashboard() {
       loadBandwidth();
       loadFlows();
       loadLogs();
-      if (STATE.activeTab === "tab-overview") {
+      if (STATE.activeTab === "tab-machine" || STATE.activeTab === "tab-overview") {
         loadOverviewAndDevice();
       }
       showToast("Range updated to " + newRange);
@@ -367,7 +414,7 @@ function initDashboard() {
       loadBandwidth();
       loadFlows();
       loadLogs();
-      if (STATE.activeTab === "tab-overview") {
+      if (STATE.activeTab === "tab-machine" || STATE.activeTab === "tab-overview") {
         loadOverviewAndDevice();
       }
     });
@@ -398,6 +445,12 @@ function initDashboard() {
       applyAllMachinesUi();
       STATE.selectedIfIndex = null;
       STATE.selectedIfName = "";
+      // Picking a machine opens it; "All machines" from its summary goes back to the list
+      if (!STATE.allMachines && STATE.activeTab === "tab-overview") {
+        switchTab("tab-machine");
+      } else if (STATE.allMachines && STATE.activeTab === "tab-machine") {
+        switchTab("tab-overview");
+      }
       // Replace, not push: Back and Forward (Alt+arrows) walk through the views, not through every device that was picked
       routeSync("replace");
       refreshDevice();

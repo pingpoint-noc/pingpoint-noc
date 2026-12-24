@@ -606,7 +606,7 @@ console.log(JSON.stringify([
         # Unicode glyphs (◈ ▲ ⇄ ≡ ⧗ ♥ ⚙ and two emoji) measured 8 to 15 px wide, so the labels did not line up.
         html = self.client.get("/").text
         icons = re.findall(r'<(\w+)[^>]*class="tab-icon"', html)
-        self.assertEqual(len(icons), 8)
+        self.assertEqual(len(icons), 6)
         self.assertEqual(set(icons), {"svg"})
         for glyph in "◈▲⇄≡⧗♥⚙":
             self.assertNotIn(glyph, html)
