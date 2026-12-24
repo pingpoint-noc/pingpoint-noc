@@ -140,7 +140,7 @@ class CapacityTest(BrowserTestCase):
 
     def test_health_capacity_panel_has_growth_days_and_freshness(self):
         page = self.open_page()
-        page.keyboard.press("4")
+        open_tab(page, "tab-health")
         page.wait_for_function("document.getElementById('capacity-cards').textContent.indexOf('Days to the size cap') !== -1")
         text = page.text_content("#capacity-cards")
         self.assertRegex(text, r"\+[0-9.]+ MB/day")
@@ -168,7 +168,7 @@ class CapacityTest(BrowserTestCase):
                 )
                 self.assertTrue(inside, "bw-capacity %s %d" % (scheme, width))
                 page.evaluate("document.activeElement.blur()")  # shortcuts are ignored while a field has focus
-                page.keyboard.press("4")
+                open_tab(page, "tab-health")
                 page.wait_for_function("document.getElementById('capacity-cards').textContent.indexOf('Days to the size cap') !== -1")
                 self.assertLessEqual(
                     page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0,

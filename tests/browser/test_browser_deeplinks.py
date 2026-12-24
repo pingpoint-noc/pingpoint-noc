@@ -59,7 +59,7 @@ class DeepLinkTest(BrowserTestCase):
         open_tab(page, "tab-syslog")
         pick_machine(page, other)
         self.assertEqual(page.evaluate("location.hash"), "#/syslog?device=" + other)
-        page.locator("button[data-tab='tab-health']").click()
+        open_tab(page, "tab-health")
         self.assertEqual(active_tab(page), "tab-health")
         page.go_back()
         page.wait_for_function("STATE.activeTab === 'tab-syslog'")

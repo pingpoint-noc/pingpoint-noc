@@ -61,7 +61,7 @@ if [ "$ACTION" = "uninstall" ]; then
     rm -f /usr/local/bin/mininoc-agent.sh /etc/cron.d/mininoc-telemetry
     rm -rf /etc/mininoc /var/lib/mininoc
     if restart_rsyslog; then
-        ok "Telemetry agent and syslog forwarding to $NOC_IP removed. The host stays in the inventory until it is deleted in Health & Inventory."
+        ok "Telemetry agent and syslog forwarding to $NOC_IP removed. The host stays in the inventory until it is deleted in Settings > Machines."
     else
         warn "Forwarding file and agent removed, but rsyslog could not be restarted: restart it by hand."
         exit 1

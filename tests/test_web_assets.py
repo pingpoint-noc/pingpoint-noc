@@ -606,7 +606,7 @@ console.log(JSON.stringify([
         # Unicode glyphs (◈ ▲ ⇄ ≡ ⧗ ♥ ⚙ and two emoji) measured 8 to 15 px wide, so the labels did not line up.
         html = self.client.get("/").text
         icons = re.findall(r'<(\w+)[^>]*class="tab-icon"', html)
-        self.assertEqual(len(icons), 6)
+        self.assertEqual(len(icons), 5)
         self.assertEqual(set(icons), {"svg"})
         for glyph in "◈▲⇄≡⧗♥⚙":
             self.assertNotIn(glyph, html)
@@ -763,10 +763,10 @@ console.log(JSON.stringify([
 
     def test_settings_section_buttons_use_the_attribute_the_script_reads(self):
         # K51: the buttons carried data-settings-section but the script read data-sec, so they never switched anything
-        # and "All Sections" was the only view there ever was.
-        html = self._src("partials", "tab_settings.html")
+        # and the whole long page was the only view there ever was.
+        html = self._src("partials", "tab_settings.html") + self._src("partials", "settings_bar.html")
         js = self.client.get("/static/app.js").text
-        for name in ("rules", "inventory", "maintenance", "channels", "account", "all"):
+        for name in ("rules", "inventory", "maintenance", "channels", "account"):
             self.assertIn('data-settings-section="' + name + '"', html)
         self.assertNotIn('getAttribute("data-sec")', js)
         self.assertIn('getAttribute("data-settings-section")', js)

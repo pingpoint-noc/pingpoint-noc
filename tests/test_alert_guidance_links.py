@@ -11,7 +11,7 @@ import unittest
 from api.services import ALERT_GUIDANCE, with_guidance
 
 PARTIALS = Path(__file__).resolve().parent.parent / "web" / "partials"
-VIEWS = {"overview", "topology", "bandwidth", "flows", "syslog", "timeline", "health", "settings"}
+VIEWS = {"overview", "machine", "topology", "bandwidth", "flows", "syslog", "timeline", "health", "settings"}
 # Its fix is on the DNS server itself, not in a view of this dashboard.
 NO_VIEW = {"dns_blocklist_dropped"}
 

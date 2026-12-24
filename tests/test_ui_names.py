@@ -17,7 +17,6 @@ HEADER_NAMES = {
     "tab-overview": "Overview",
     "tab-topology": "Topology",
     "tab-syslog": "Logs",
-    "tab-health": "Health & Inventory",
     "tab-settings": "Settings",
 }
 MACHINE_NAMES = {
@@ -27,7 +26,8 @@ MACHINE_NAMES = {
     "tab-syslog": "Logs",
     "tab-timeline": "Timeline",
 }
-TAB_NAMES = dict(HEADER_NAMES, **MACHINE_NAMES)
+# The platform itself is a section of Settings.
+TAB_NAMES = dict(HEADER_NAMES, **MACHINE_NAMES, **{"tab-health": "System"})
 
 
 def read(*parts):
@@ -71,6 +71,9 @@ class UiNamesTest(unittest.TestCase):
         parser = ButtonParser("data-tab", "nav-tab-btn")
         parser.feed(read("partials", "machine_bar.html"))
         self.assertEqual(dict(parser.found), MACHINE_NAMES)
+        parser = ButtonParser("data-tab", "settings-sec-btn")
+        parser.feed(read("partials", "settings_bar.html"))
+        self.assertEqual(dict(parser.found), {"tab-health": "System"})
 
     def test_command_palette_uses_the_tab_names(self):
         titles = dict(re.findall(r'id: "(tab-[a-z]+)", title: "([^"]+)"', read("static", "js", "components", "palette.js")))

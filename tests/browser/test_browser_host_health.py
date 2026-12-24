@@ -5,7 +5,7 @@ The demo database has a normal router (memory 83 %, disk 20 %) and a `demo-switc
 
 import unittest
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, open_tab
 
 VIEWPORTS = (320, 390, 1440)
 
@@ -16,7 +16,7 @@ class HostHealthPanelTest(BrowserTestCase):
     def open_health(self, width=1400):
         page = self.open_page()
         page.set_viewport_size({"width": width, "height": 900})
-        page.keyboard.press("4")
+        open_tab(page, "tab-health")
         page.wait_for_function("document.querySelectorAll('#host-health-tbody tr').length > 0")
         return page
 

@@ -118,6 +118,7 @@ class TopologyTest(BrowserTestCase):
         page = self.open_page()
         open_topology(page)
         for label in ("All", "Routers", "Linux / DNS"):
+            page.click("#topo-filter-menu > summary")
             page.click('.btn-pill:text-is("%s")' % label)
             self.assertEqual(self.dimmed_subnets(page), 0, "subnet dimmed with filter " + label)
 
@@ -350,6 +351,7 @@ class TopologyTest(BrowserTestCase):
     def test_phone_has_no_horizontal_overflow_and_hosts_in_at_most_two_per_row(self):
         page = self.open_sized(390, 844)
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 390)
+        page.click("#topo-filter-menu > summary")
         pills = page.locator(".btn-pill")
         self.assertTrue(pills.count() >= 4)
         for i in range(pills.count()):

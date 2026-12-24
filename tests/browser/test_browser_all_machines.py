@@ -81,7 +81,7 @@ class AllMachinesTest(BrowserTestCase):
         self.assertTrue(page.is_visible("#pulse-panel"))
         self.assertFalse(page.is_visible("#tab-overview .overview-split-layout"))
         for tab in ("topology", "health"):
-            page.click("button[data-tab=tab-%s]" % tab)
+            open_tab(page, "tab-%s" % tab)
             self.assertFalse(page.is_visible("#tab-%s .pick-machine" % tab) if page.locator("#tab-%s .pick-machine" % tab).count() else False)
 
     def test_picking_from_the_card_selects_that_machine(self):

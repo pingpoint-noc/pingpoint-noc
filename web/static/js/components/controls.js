@@ -159,7 +159,7 @@ function initShortcutHelp() {
   });
 }
 
-var TAB_ORDER = ["tab-overview", "tab-topology", "tab-syslog", "tab-health", "tab-settings"];
+var TAB_ORDER = ["tab-overview", "tab-topology", "tab-syslog", "tab-settings"];
 
 // The header "More tools" menu is a native <details>: this only adds close-on-outside-click and Escape.
 function initToolsMenu() {

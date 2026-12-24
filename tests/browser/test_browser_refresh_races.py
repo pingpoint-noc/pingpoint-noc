@@ -182,7 +182,7 @@ class RefreshRacesTest(BrowserTestCase):
             new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(n => window.__toasts.push(n.textContent))))
                 .observe(document.getElementById('toast-container'), {childList: true});
         }""")
-        page.click("#settings-top-save-btn")
+        page.click("#settings-save")
         page.wait_for_selector("#set-thresh-bw-bps[aria-invalid='true']", timeout=30000)
         self.assertTrue(any("not saved" in t for t in page.evaluate("window.__toasts")), page.evaluate("window.__toasts"))
         self.assertEqual(page.evaluate("document.activeElement.id"), "set-thresh-bw-bps")

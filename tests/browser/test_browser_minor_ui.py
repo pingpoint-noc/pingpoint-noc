@@ -66,6 +66,7 @@ class TopologyEmptySearchTest(BrowserTestCase):
         page.wait_for_timeout(200)
         self.assertFalse(page.is_visible("#topo-no-match"))
         page.fill("#topo-search-input", "pihole")
+        page.click("#topo-filter-menu > summary")
         page.click("[data-topo-filter='proxmox']")  # the DNS server is not a hypervisor
         page.wait_for_selector("#topo-no-match", state="visible")
         self.assertIn("filter", page.inner_text("#topo-no-match").lower())

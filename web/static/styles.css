@@ -5148,3 +5148,25 @@ a.cmd-item, .web-link-tab { text-decoration: none; }
   .machine-tabs .nav-tab-btn { padding-inline: 0.55rem; }
   .machine-tabs .tab-icon { display: none; }
 }
+
+/* Settings: one bar of sections for Settings and its System view */
+.settings-nav-bar { display: none; margin: 0.85rem 0 0; }
+body[data-settings-view="1"] .settings-nav-bar { display: flex; }
+body.tv-mode .settings-nav-bar { display: none; }
+
+/* One row per alert rule: the switch, then the limits of that rule */
+.rule-list { display: flex; flex-direction: column; }
+.rule-row { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: 0.6rem 1.5rem; padding: 0.7rem 0; border-top: 1px solid var(--border-subtle); align-items: start; }
+.rule-params { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0.8rem 1.25rem; }
+@media (max-width: 800px) { .rule-row { grid-template-columns: minmax(0, 1fr); } }
+
+.settings-savebar { position: sticky; bottom: 0; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.7rem 0; background: var(--bg-surface); border-top: 1px solid var(--border-default); }
+
+/* Topology: one toolbar row, filters in a menu, legend folded under the map */
+#topology-panel .topology-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
+#topology-panel .topo-tool-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.topo-filter-menu { position: relative; }
+.topo-filter-menu > summary { list-style: none; cursor: pointer; }
+.topo-filter-menu > .pill-group { position: absolute; z-index: 30; top: calc(100% + 0.25rem); left: 0; display: flex; flex-direction: column; align-items: stretch; min-width: 12rem; padding: 0.35rem; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: var(--radius-md); }
+.topo-filter-menu:not([open]) > .pill-group { display: none; }
+.topology-legend-box > summary { cursor: pointer; padding: 0.5rem 1rem; color: var(--text-muted); font-size: var(--fs-sm); }

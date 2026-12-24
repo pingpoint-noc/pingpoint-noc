@@ -5,7 +5,7 @@ import unittest
 from .support import BrowserTestCase, open_tab
 
 TAB_ORDER = [
-    "tab-overview", "tab-topology", "tab-syslog", "tab-health", "tab-settings",
+    "tab-overview", "tab-topology", "tab-syslog", "tab-settings",
 ]
 
 
@@ -59,7 +59,7 @@ class ShortcutTest(BrowserTestCase):
 
     def test_shortcuts_are_ignored_while_typing_in_a_field(self):
         page = self.open_page()
-        page.keyboard.press("5")
+        page.keyboard.press("4")
         page.click("#settings-nav-bar [data-settings-section='account']")  # Settings opens on the rules since K117
         page.fill("#login-username", "")
         page.focus("#login-username")

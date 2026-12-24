@@ -127,7 +127,7 @@ así se puede leer, pasar por `bash -n` y probar entera. La ruta la rellena con 
 `HOST_RE`: nada que cierre las comillas). Qué hace, en orden:
 
 1. **Exige root** y entiende `--uninstall` (`curl ... | sudo bash -s -- --uninstall` quita el reenvío; el equipo sigue en el
-   inventario hasta que se borre en *Health & Inventory*). Cualquier otra opción termina con código 2.
+   inventario hasta que se borre en *Settings > Machines*). Cualquier otra opción termina con código 2.
 2. **Instala rsyslog y curl si faltan** con `apt-get`, `dnf`, `yum` o `apk`; si no hay ninguno, o falla, **se detiene** (sin rsyslog no se
    reenvía nada).
 3. **Escribe `/etc/rsyslog.d/99-mininoc.conf`** (una acción `omfwd` a UDP 514 con cola acotada en memoria: 5000 mensajes, y pasados 4000 se descartan los de severidad info y debug; un colector IPv6 va sin corchetes en `target`) y la **valida con
@@ -147,7 +147,7 @@ así se puede leer, pasar por `bash -n` y probar entera. La ruta la rellena con 
 curl -fsS http://192.168.88.4:8080/api/bootstrap.sh | sudo MININOC_ENROLL_TOKEN=<token> bash
 ```
 El alta exige el **token de enrolado** (`MININOC_ENROLL_TOKEN` en `mini-noc.env`, cabecera `X-Enroll-Token`): `deploy/install.sh` lo genera la
-primera vez y no lo muestra. Un administrador lo ve ya puesto en los comandos de Health & Inventory (Onboarding y la matriz de cobertura);
+primera vez y no lo muestra. Un administrador lo ve ya puesto en los comandos de Settings > System (Onboarding y la matriz de cobertura);
 el resto ve `<enrolment token>`. Sin token configurado en el servidor el alta responde 403, también desde la red local.
 Se puede repetir sin riesgo: reescribe el mismo fichero. Cómo se probó (14 escenarios): `tools/bootstrap_scenarios.sh`.
 

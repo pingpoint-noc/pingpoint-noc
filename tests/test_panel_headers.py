@@ -11,7 +11,7 @@ import unittest
 
 PARTIALS = Path(__file__).resolve().parent.parent / "web" / "partials"
 VOID = {"br", "hr", "img", "input", "link", "meta", "col", "wbr", "source"}
-ACTION_IDS = {"topology-refresh-btn", "settings-top-save-btn"}
+ACTION_IDS = {"topology-refresh-btn"}
 ACTION_CLASSES = {"export-button-group", "jump-tab-btn"}
 
 

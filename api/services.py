@@ -1897,7 +1897,7 @@ ALERT_GUIDANCE = {
     },
     "stale_source": {
         "why": "A collector stopped reporting, so what the dashboard shows for that source may be old.",
-        "check": "Health & Inventory: which collector, its last error and its age; then the status of that service.",
+        "check": "Settings > System: which collector, its last error and its age; then the status of that service.",
         "links": [{"view": "health", "anchor": "health-panel"}],
     },
     "flow_port_scan": {
@@ -1917,7 +1917,7 @@ ALERT_GUIDANCE = {
     },
     "dns_service_down": {
         "why": "DNS resolution probe failed or resolution latency timed out: clients cannot resolve domain names.",
-        "check": "Health & Inventory: DNS collector status; then check the DNS server daemon (e.g. pihole-FTL).",
+        "check": "Settings > System: DNS collector status; then check the DNS server daemon (e.g. pihole-FTL).",
         "links": [{"view": "health", "anchor": "health-panel"}],
     },
     "dns_blocklist_dropped": {
@@ -1927,52 +1927,52 @@ ALERT_GUIDANCE = {
     },
     "host_cpu_high": {
         "why": "The device CPU load stayed above the threshold for the configured time (a short peak does not alert).",
-        "check": "Health & Inventory: the device health panel; then the device itself (which process or traffic load).",
+        "check": "Settings > System: the device health panel; then the device itself (which process or traffic load).",
         "links": [{"view": "health", "anchor": "host-health-panel"}],
     },
     "disk_full_forecast": {
         "why": "Hourly samples predict when the NOC disk will fill. The weekly estimate requires support from the last 48 hours. A warning means under 14 days and critical means under 3. A full disk stops data collection.",
-        "check": "Check free space in Health & Inventory > Capacity. Compare database growth with total disk growth and check the volume occupied by backups and logs.",
+        "check": "Check free space in Settings > System > Capacity. Compare database growth with total disk growth and check the volume occupied by backups and logs.",
         "links": [{"view": "health", "anchor": "capacity-panel"}],
     },
     "disk_health_failed": {
         "why": "A disk reports a failing health status (SMART), or a ZFS pool or RAID array is degraded, faulted or rebuilding. Data may be at risk: a second failure can lose it.",
-        "check": "Health & Inventory > Resources by Machine: the disk health of this machine. Then on the host: smartctl -a on the disk, zpool status or cat /proc/mdstat. Back up what matters before replacing the disk.",
+        "check": "Settings > System > Resources by Machine: the disk health of this machine. Then on the host: smartctl -a on the disk, zpool status or cat /proc/mdstat. Back up what matters before replacing the disk.",
         "links": [{"view": "health", "anchor": "fleet-panel"}],
     },
     "disk_temperature_high": {
         "why": "A disk is hotter than the threshold (60 C by default). Heat shortens a disk's life and often means a stopped fan or a blocked airflow.",
-        "check": "Health & Inventory > Resources by Machine: the disk health of this machine. Then the case airflow, fans and dust; it clears when the disk is a few degrees below the line.",
+        "check": "Settings > System > Resources by Machine: the disk health of this machine. Then the case airflow, fans and dust; it clears when the disk is a few degrees below the line.",
         "links": [{"view": "health", "anchor": "fleet-panel"}],
     },
     "disk_wear_high": {
         "why": "An NVMe drive has used most of its rated life (90 % by default). It still works, but it is time to plan its replacement.",
-        "check": "Health & Inventory > Resources by Machine: the disk health of this machine. Then smartctl -a on the drive and plan a replacement and a backup.",
+        "check": "Settings > System > Resources by Machine: the disk health of this machine. Then smartctl -a on the drive and plan a replacement and a backup.",
         "links": [{"view": "health", "anchor": "fleet-panel"}],
     },
     "disk_bad_blocks_increase": {
         "why": "The count of bad sectors of a disk (reallocated, pending or uncorrectable) rose during the last 24 hours. A steady count is not judged: only a rise, which is often the first sign of a failing disk.",
-        "check": "Health & Inventory > Resources by Machine: the disk health of this machine. Then smartctl -a on the disk; if it keeps rising, back up and replace it. It clears after a day without further rises.",
+        "check": "Settings > System > Resources by Machine: the disk health of this machine. Then smartctl -a on the disk; if it keeps rising, back up and replace it. It clears after a day without further rises.",
         "links": [{"view": "health", "anchor": "fleet-panel"}],
     },
     "host_memory_high": {
         "why": "The device RAM is almost full. A router that runs out of memory drops connections or restarts.",
-        "check": "Health & Inventory: the device health panel; then the device itself (large tables, logs or a leak).",
+        "check": "Settings > System: the device health panel; then the device itself (large tables, logs or a leak).",
         "links": [{"view": "health", "anchor": "host-health-panel"}],
     },
     "icmp_loss_high": {
         "why": "Pings to this device are being lost (the last five-ping sample is at or above the threshold): the link, a switch port, the device itself or a filter on ICMP may be at fault.",
-        "check": "Health & Inventory: the ICMP block of the device panel; then the cable, the port and the device. Compare with other devices behind the same router.",
+        "check": "Settings > System: the ICMP block of the device panel; then the cable, the port and the device. Compare with other devices behind the same router.",
         "links": [{"view": "health", "anchor": "icmp-health-panel"}],
     },
     "icmp_latency_high": {
         "why": "The round-trip time of the pings to this device is above the threshold: a congested or degraded link, or an overloaded device.",
-        "check": "Health & Inventory: the ICMP block of the device panel (latency and jitter); then the traffic on the path (Overview) and the CPU of the device.",
+        "check": "Settings > System: the ICMP block of the device panel (latency and jitter); then the traffic on the path (Traffic) and the CPU of the device.",
         "links": [{"view": "health", "anchor": "icmp-health-panel"}],
     },
     "host_disk_high": {
         "why": "A disk of the device is almost full (the alert names the disk): logs, backups or files can no longer be written.",
-        "check": "Health & Inventory: the device health panel; then delete or move old files on that disk.",
+        "check": "Settings > System: the device health panel; then delete or move old files on that disk.",
         "links": [{"view": "health", "anchor": "host-health-panel"}],
     },
     "host_service_down": {
@@ -1983,7 +1983,7 @@ ALERT_GUIDANCE = {
     "pve_storage_high": {
         "why": "A Proxmox VE storage pool (datastore, LVM-thin, or directory) is running out of capacity (at or above the configured threshold, 85 % by default). Virtual disks cannot grow and snapshots will fail.",
         "check": "Overview with the Proxmox host selected: the Storage Pools table; prune unused VM disks, clean old ISO templates, or allocate additional LVM extents.",
-        "links": [{"view": "overview", "anchor": "overview-proxmox-wrap"}],
+        "links": [{"view": "machine", "anchor": "overview-proxmox-wrap"}],
     },
     "syslog_burst": {
         "why": "This host is sending far more syslog messages than usual: the last minute reached the absolute threshold and at least 3 times its own average rate of the previous hour (log spam, crashing service, or cascading errors). A host that is always chatty does not trigger it.",

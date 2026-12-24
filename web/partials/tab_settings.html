@@ -7,19 +7,8 @@
             <span class="panel-subtitle">Manage alert rules, thresholds, notification channels, monitored target inventory, and operator preferences.</span>
           </div>
           <div class="panel-actions">
-            <button type="button" id="settings-top-save-btn" class="btn btn-primary btn-small">Save All Settings</button>
             <span id="settings-state" class="freshness-badge">Loading...</span>
           </div>
-        </div>
-
-        <!-- Section Navigation Bar -->
-        <div id="settings-nav-bar" class="settings-nav-bar" role="tablist" aria-label="Settings categories">
-          <button type="button" class="settings-sec-btn" data-settings-section="all">All Sections</button>
-          <button type="button" class="settings-sec-btn" data-settings-section="rules">Alert Rules &amp; Thresholds</button>
-          <button type="button" class="settings-sec-btn" data-settings-section="inventory">Monitored Targets &amp; Inventory</button>
-          <button type="button" class="settings-sec-btn" data-settings-section="maintenance">Maintenance</button>
-          <button type="button" class="settings-sec-btn" data-settings-section="channels">Notification Channels</button>
-          <button type="button" class="settings-sec-btn" data-settings-section="account">Account &amp; UI Preferences</button>
         </div>
 
         <p id="settings-readonly" class="settings-note hidden">
@@ -371,7 +360,7 @@
           </div>
         </section>
 
-        <form id="settings-form" class="settings-form" autocomplete="off">
+        <form id="settings-form" class="settings-form" autocomplete="off" novalidate>
           <!-- Section: Alert Rules & Operational Thresholds (K22) -->
           <section class="dest settings-section-block" id="dest-rules-operational" data-section-group="rules" aria-labelledby="rules-operational-title">
             <div class="dest-head">
@@ -382,108 +371,13 @@
             </div>
             <p class="dest-blurb">Fine-tune detection thresholds and pause/enable rules live. Changes apply on the next engine cycle (within 30 s) with no restart.</p>
 
-            <h4 class="settings-subheading">Rule Activation &amp; Toggles</h4>
-            <div class="dest-fields toggles-grid">
+            <div class="rule-list">
+              <div class="rule-row">
               <div class="settings-field settings-check">
                 <input id="toggle-rule-high-bandwidth" type="checkbox" checked>
                 <label for="toggle-rule-high-bandwidth">High Bandwidth (<code>high_bandwidth</code>)</label>
               </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-interface-down" type="checkbox" checked>
-                <label for="toggle-rule-interface-down">Interface Down (<code>interface_down</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-failed-logins" type="checkbox" checked>
-                <label for="toggle-rule-failed-logins">Failed SSH Logins (<code>failed_logins</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-stale-source" type="checkbox" checked>
-                <label for="toggle-rule-stale-source">Stale Collector Source (<code>stale_source</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-flow-port-scan" type="checkbox" checked>
-                <label for="toggle-rule-flow-port-scan">IPFIX Port Scan (<code>flow_port_scan</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-interface-flapping" type="checkbox" checked>
-                <label for="toggle-rule-interface-flapping">Interface Flapping (<code>interface_flapping</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-interface-errors" type="checkbox" checked>
-                <label for="toggle-rule-interface-errors">Errors &amp; Discards (<code>interface_errors</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-interface-speed-drop" type="checkbox" checked>
-                <label for="toggle-rule-interface-speed-drop">Link Speed Drop (<code>interface_speed_drop</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-flow-new-destination" type="checkbox" checked>
-                <label for="toggle-rule-flow-new-destination">New External Destination (<code>flow_new_destination</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-dns-service-down" type="checkbox" checked>
-                <label for="toggle-rule-dns-service-down">DNS Resolution Service (<code>dns_service_down</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-dns-blocklist-dropped" type="checkbox" checked>
-                <label for="toggle-rule-dns-blocklist-dropped">DNS Blocklist Status (<code>dns_blocklist_dropped</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-host-cpu-high" type="checkbox" checked>
-                <label for="toggle-rule-host-cpu-high">Device CPU (<code>host_cpu_high</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-host-memory-high" type="checkbox" checked>
-                <label for="toggle-rule-host-memory-high">Device Memory (<code>host_memory_high</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-host-disk-high" type="checkbox" checked>
-                <label for="toggle-rule-host-disk-high">Device Disk (<code>host_disk_high</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-icmp-loss-high" type="checkbox" checked>
-                <label for="toggle-rule-icmp-loss-high">ICMP Packet Loss (<code>icmp_loss_high</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-icmp-latency-high" type="checkbox" checked>
-                <label for="toggle-rule-icmp-latency-high">ICMP Latency (<code>icmp_latency_high</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-host-service-down" type="checkbox" checked>
-                <label for="toggle-rule-host-service-down">Host Service Down (<code>host_service_down</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-syslog-burst" type="checkbox" checked>
-                <label for="toggle-rule-syslog-burst">Syslog Burst (<code>syslog_burst</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-disk-full-forecast" type="checkbox">
-                <label for="toggle-rule-disk-full-forecast">Disk Full Forecast (<code>disk_full_forecast</code>, off until you turn it on)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-pve-storage-high" type="checkbox" checked>
-                <label for="toggle-rule-pve-storage-high">Proxmox Storage (<code>pve_storage_high</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-disk-health-failed" type="checkbox" checked>
-                <label for="toggle-rule-disk-health-failed">Disk, Pool or Array Failed (<code>disk_health_failed</code>; hosts with disk health on)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-disk-temperature-high" type="checkbox" checked>
-                <label for="toggle-rule-disk-temperature-high">Disk Temperature (<code>disk_temperature_high</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-disk-wear-high" type="checkbox" checked>
-                <label for="toggle-rule-disk-wear-high">Disk Wear (<code>disk_wear_high</code>)</label>
-              </div>
-              <div class="settings-field settings-check">
-                <input id="toggle-rule-disk-bad-blocks-increase" type="checkbox" checked>
-                <label for="toggle-rule-disk-bad-blocks-increase">Bad Sectors Rising (<code>disk_bad_blocks_increase</code>)</label>
-              </div>
-            </div>
-
-            <h4 class="settings-subheading">Detection Thresholds</h4>
-            <div class="dest-fields thresholds-grid">
+                <div class="rule-params">
               <div class="settings-field">
                 <label for="set-thresh-bw-util">Bandwidth Threshold (% of link speed)</label>
                 <input id="set-thresh-bw-util" class="form-input" type="number" min="0" max="100" step="5">
@@ -500,16 +394,46 @@
                 <input id="set-thresh-bw-hold" class="form-input" type="number" min="15" max="3600" step="15">
                 <small>Default: 120 s. Rate must exceed threshold across this duration.</small>
               </div>
+                </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-interface-down" type="checkbox" checked>
+                <label for="toggle-rule-interface-down">Interface Down (<code>interface_down</code>)</label>
+              </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-failed-logins" type="checkbox" checked>
+                <label for="toggle-rule-failed-logins">Failed SSH Logins (<code>failed_logins</code>)</label>
+              </div>
+                <div class="rule-params">
               <div class="settings-field">
                 <label for="set-thresh-failed-logins">Failed Logins Threshold (count)</label>
                 <input id="set-thresh-failed-logins" class="form-input" type="number" min="1" max="100" step="1">
                 <small>Default: 5 failed attempts in 60 s window.</small>
               </div>
+                </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-stale-source" type="checkbox" checked>
+                <label for="toggle-rule-stale-source">Stale Collector Source (<code>stale_source</code>)</label>
+              </div>
+                <div class="rule-params">
               <div class="settings-field">
                 <label for="set-thresh-stale-seconds">Telemetry Timeout (seconds)</label>
                 <input id="set-thresh-stale-seconds" class="form-input" type="number" min="30" max="86400" step="30">
                 <small>Default: 300 s (5 min). Silence before marking collector stale.</small>
               </div>
+                </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-flow-port-scan" type="checkbox" checked>
+                <label for="toggle-rule-flow-port-scan">IPFIX Port Scan (<code>flow_port_scan</code>)</label>
+              </div>
+                <div class="rule-params">
               <div class="settings-field">
                 <label for="set-thresh-port-scan-ports">Port Scan Destination Ports</label>
                 <input id="set-thresh-port-scan-ports" class="form-input" type="number" min="5" max="500" step="1">
@@ -520,6 +444,14 @@
                 <input id="set-thresh-port-scan-window" class="form-input" type="number" min="30" max="3600" step="15">
                 <small>Default: 180 s. Window accommodating IPFIX batching and rotation.</small>
               </div>
+                </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-interface-flapping" type="checkbox" checked>
+                <label for="toggle-rule-interface-flapping">Interface Flapping (<code>interface_flapping</code>)</label>
+              </div>
+                <div class="rule-params">
               <div class="settings-field">
                 <label for="set-thresh-flap-changes">Flapping Transitions Count</label>
                 <input id="set-thresh-flap-changes" class="form-input" type="number" min="2" max="50" step="1">
@@ -530,6 +462,14 @@
                 <input id="set-thresh-flap-window" class="form-input" type="number" min="30" max="3600" step="15">
                 <small>Default: 300 s (5 min).</small>
               </div>
+                </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-interface-errors" type="checkbox" checked>
+                <label for="toggle-rule-interface-errors">Errors &amp; Discards (<code>interface_errors</code>)</label>
+              </div>
+                <div class="rule-params">
               <div class="settings-field">
                 <label for="set-thresh-err-increase">Errors Min Increase</label>
                 <input id="set-thresh-err-increase" class="form-input" type="number" min="1" max="1000" step="1">
@@ -540,16 +480,52 @@
                 <input id="set-thresh-err-window" class="form-input" type="number" min="30" max="3600" step="15">
                 <small>Default: 300 s (5 min).</small>
               </div>
+                </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-interface-speed-drop" type="checkbox" checked>
+                <label for="toggle-rule-interface-speed-drop">Link Speed Drop (<code>interface_speed_drop</code>)</label>
+              </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-flow-new-destination" type="checkbox" checked>
+                <label for="toggle-rule-flow-new-destination">New External Destination (<code>flow_new_destination</code>)</label>
+              </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-dns-service-down" type="checkbox" checked>
+                <label for="toggle-rule-dns-service-down">DNS Resolution Service (<code>dns_service_down</code>)</label>
+              </div>
+                <div class="rule-params">
               <div class="settings-field">
                 <label for="set-thresh-dns-latency">DNS Max Latency (ms)</label>
                 <input id="set-thresh-dns-latency" class="form-input" type="number" min="50" max="5000" step="10">
                 <small>Default: 500 ms. Latency threshold over UDP 53 before alerting dns_service_down.</small>
               </div>
+                </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-dns-blocklist-dropped" type="checkbox" checked>
+                <label for="toggle-rule-dns-blocklist-dropped">DNS Blocklist Status (<code>dns_blocklist_dropped</code>)</label>
+              </div>
+                <div class="rule-params">
               <div class="settings-field">
                 <label for="set-thresh-dns-min-queries">DNS Blocklist Min Queries</label>
                 <input id="set-thresh-dns-min-queries" class="form-input" type="number" min="10" max="10000" step="10">
                 <small>Default: 100 queries. Minimum traffic before blocklist_dropped can trigger. It only fires if the server was seen filtering before.</small>
               </div>
+                </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-host-cpu-high" type="checkbox" checked>
+                <label for="toggle-rule-host-cpu-high">Device CPU (<code>host_cpu_high</code>)</label>
+              </div>
+                <div class="rule-params">
               <div class="settings-field">
                 <label for="set-thresh-host-cpu">Device CPU (%)</label>
                 <input id="set-thresh-host-cpu" class="form-input" type="number" min="10" max="100" step="1">
@@ -560,26 +536,72 @@
                 <input id="set-thresh-host-cpu-hold" class="form-input" type="number" min="30" max="3600" step="30">
                 <small>Default: 300 s. The CPU must stay above the threshold this long; a short peak is normal.</small>
               </div>
+                </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-host-memory-high" type="checkbox" checked>
+                <label for="toggle-rule-host-memory-high">Device Memory (<code>host_memory_high</code>)</label>
+              </div>
+                <div class="rule-params">
               <div class="settings-field">
                 <label for="set-thresh-host-memory">Device Memory (%)</label>
                 <input id="set-thresh-host-memory" class="form-input" type="number" min="10" max="100" step="1">
                 <small>Default: 90 %. Used RAM before alerting host_memory_high.</small>
               </div>
+                </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-host-disk-high" type="checkbox" checked>
+                <label for="toggle-rule-host-disk-high">Device Disk (<code>host_disk_high</code>)</label>
+              </div>
+                <div class="rule-params">
               <div class="settings-field">
                 <label for="set-thresh-host-disk">Device Disk (%)</label>
                 <input id="set-thresh-host-disk" class="form-input" type="number" min="10" max="100" step="1">
                 <small>Default: 90 %. Used space of each disk before alerting host_disk_high.</small>
               </div>
+                </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-icmp-loss-high" type="checkbox" checked>
+                <label for="toggle-rule-icmp-loss-high">ICMP Packet Loss (<code>icmp_loss_high</code>)</label>
+              </div>
+                <div class="rule-params">
               <div class="settings-field">
                 <label for="set-thresh-icmp-loss">ICMP Packet Loss (%)</label>
                 <input id="set-thresh-icmp-loss" class="form-input" type="number" min="1" max="100" step="1">
                 <small>Default: 40 %. Loss in the last sample of five pings (two lost pings reach 40 %).</small>
               </div>
+                </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-icmp-latency-high" type="checkbox" checked>
+                <label for="toggle-rule-icmp-latency-high">ICMP Latency (<code>icmp_latency_high</code>)</label>
+              </div>
+                <div class="rule-params">
               <div class="settings-field">
                 <label for="set-thresh-icmp-latency">ICMP Latency (ms)</label>
                 <input id="set-thresh-icmp-latency" class="form-input" type="number" min="10" max="10000" step="10">
                 <small>Default: 150 ms. Mean round-trip time of the last sample before alerting icmp_latency_high.</small>
               </div>
+                </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-host-service-down" type="checkbox" checked>
+                <label for="toggle-rule-host-service-down">Host Service Down (<code>host_service_down</code>)</label>
+              </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-syslog-burst" type="checkbox" checked>
+                <label for="toggle-rule-syslog-burst">Syslog Burst (<code>syslog_burst</code>)</label>
+              </div>
+                <div class="rule-params">
               <div class="settings-field">
                 <label for="set-thresh-syslog-burst">Syslog Burst (messages)</label>
                 <input id="set-thresh-syslog-burst" class="form-input" type="number" min="5" max="10000" step="5">
@@ -590,20 +612,64 @@
                 <input id="set-thresh-syslog-burst-window" class="form-input" type="number" min="10" max="3600" step="10">
                 <small>Default: 60 s. Window in which the messages are counted.</small>
               </div>
+                </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-disk-full-forecast" type="checkbox">
+                <label for="toggle-rule-disk-full-forecast">Disk Full Forecast (<code>disk_full_forecast</code>, off until you turn it on)</label>
+              </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-pve-storage-high" type="checkbox" checked>
+                <label for="toggle-rule-pve-storage-high">Proxmox Storage (<code>pve_storage_high</code>)</label>
+              </div>
+                <div class="rule-params">
               <div class="settings-field">
                 <label for="set-thresh-pve-storage">Proxmox Storage (%)</label>
                 <input id="set-thresh-pve-storage" class="form-input" type="number" min="10" max="100" step="1">
                 <small>Default: 85 %. Usage of a Proxmox VE storage at or above which pve_storage_high fires.</small>
               </div>
+                </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-disk-health-failed" type="checkbox" checked>
+                <label for="toggle-rule-disk-health-failed">Disk, Pool or Array Failed (<code>disk_health_failed</code>; hosts with disk health on)</label>
+              </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-disk-temperature-high" type="checkbox" checked>
+                <label for="toggle-rule-disk-temperature-high">Disk Temperature (<code>disk_temperature_high</code>)</label>
+              </div>
+                <div class="rule-params">
               <div class="settings-field">
                 <label for="set-thresh-disk-temp">Disk Temperature (&deg;C)</label>
                 <input id="set-thresh-disk-temp" class="form-input" type="number" min="30" max="90" step="1">
                 <small>Default: 60 &deg;C. A disk at or above it fires disk_temperature_high (needs disk health on the host).</small>
               </div>
+                </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-disk-wear-high" type="checkbox" checked>
+                <label for="toggle-rule-disk-wear-high">Disk Wear (<code>disk_wear_high</code>)</label>
+              </div>
+                <div class="rule-params">
               <div class="settings-field">
                 <label for="set-thresh-disk-wear">Disk Wear (%)</label>
                 <input id="set-thresh-disk-wear" class="form-input" type="number" min="50" max="100" step="1">
                 <small>Default: 90 %. NVMe life used at or above which disk_wear_high fires.</small>
+              </div>
+                </div>
+              </div>
+              <div class="rule-row">
+              <div class="settings-field settings-check">
+                <input id="toggle-rule-disk-bad-blocks-increase" type="checkbox" checked>
+                <label for="toggle-rule-disk-bad-blocks-increase">Bad Sectors Rising (<code>disk_bad_blocks_increase</code>)</label>
+              </div>
               </div>
             </div>
           </section>
@@ -941,7 +1007,7 @@
           </div>
 
           <section class="dest settings-admin settings-section-block" data-section-group="always" aria-labelledby="admin-title">
-            <div class="dest-head"><h3 id="admin-title">Save &amp; Emergency Token</h3></div>
+            <div class="dest-head"><h3 id="admin-title">Emergency Token</h3></div>
             <div class="dest-fields">
               <div class="settings-field">
                 <label for="set-admin-token">Admin token (alternative to signing in)</label>
@@ -949,13 +1015,16 @@
                 <small>Kept in this browser tab only (session storage). Passwords and webhook URLs are never shown again after saving; leave a field empty to keep the saved value.</small>
               </div>
             </div>
+          </section>
+
+          <div class="settings-savebar" data-section-group="always">
             <div class="settings-actions">
               <button type="submit" id="settings-save" class="btn btn-primary">Save</button>
               <button type="button" id="settings-test" class="btn btn-secondary">Send test to all</button>
             </div>
             <p class="dest-blurb">Test and Remove use what is already saved, so save first.</p>
             <p id="settings-msg" class="settings-msg" role="status" aria-live="polite"></p>
-          </section>
+          </div>
         </form>
       </section>
     </div>

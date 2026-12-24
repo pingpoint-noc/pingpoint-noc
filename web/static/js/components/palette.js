@@ -11,8 +11,8 @@ var PALETTE_VIEWS = [
   { id: "tab-flows", title: "Flows", desc: "NAT-attributed conversations and top talkers", keys: "", words: "ipfix nat netflow conversations talkers ports" },
   { id: "tab-syslog", title: "Logs", desc: "Security and system log events", keys: "3", words: "syslog events console" },
   { id: "tab-timeline", title: "Timeline", desc: "Correlated events around a moment in time", keys: "", words: "incident alerts history correlate" },
-  { id: "tab-health", title: "Health & Inventory", desc: "Collectors, storage, alert noise and monitored targets", keys: "4", words: "engine sqlite disk noise collectors" },
-  { id: "tab-settings", title: "Settings", desc: "Alert rules, destinations, inventory and account", keys: "5", words: "configuration destinations tokens" }
+  { id: "tab-health", title: "System", desc: "Collectors, storage, alert noise and availability", keys: "", words: "engine sqlite disk noise collectors" },
+  { id: "tab-settings", title: "Settings", desc: "Alert rules, destinations, inventory and account", keys: "4", words: "configuration destinations tokens" }
 ];
 
 var PALETTE_SETTINGS = [
@@ -106,7 +106,7 @@ function paletteHighlight(text, marks) {
   return out;
 }
 
-// The name the tab bar gives a view ("health" -> "Health & Inventory").
+// The name the tab bar gives a view ("health" -> "System").
 function tabNameForView(view) {
   var i = 0;
   for (i = 0; i < PALETTE_VIEWS.length; i += 1) {

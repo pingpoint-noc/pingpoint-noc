@@ -1220,6 +1220,7 @@ function clearTopologyFilters() {
   if (searchInput) {
     searchInput.value = "";
   }
+  syncTopoFilterLabel("all");
   var pills = document.querySelectorAll("[data-topo-filter]");
   var p = 0;
   for (p = 0; p < pills.length; p += 1) {
@@ -1723,6 +1724,7 @@ function initTopologyControls() {
         btn.classList.add("active");
         btn.setAttribute("aria-pressed", "true");
         TOPOLOGY_STATE.filterType = btn.getAttribute("data-topo-filter");
+        syncTopoFilterLabel(TOPOLOGY_STATE.filterType);
         applyTopologyFilters();
       });
     })(filterButtons[b]);
@@ -1870,3 +1872,16 @@ function fitTopologyView() {
   applyTopologyTransform();
 }
 
+
+// The kind of machine shown is named on the closed menu; picking one closes it
+function syncTopoFilterLabel(type) {
+  var menu = document.getElementById("topo-filter-menu");
+  var label = document.getElementById("topo-filter-label");
+  var pill = document.querySelector('[data-topo-filter="' + type + '"]');
+  if (label && pill) {
+    label.textContent = pill.textContent.trim();
+  }
+  if (menu) {
+    menu.open = false;
+  }
+}

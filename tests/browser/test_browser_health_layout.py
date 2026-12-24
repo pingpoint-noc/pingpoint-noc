@@ -6,7 +6,7 @@ Optional (Playwright + Chromium).
 
 import unittest
 
-from .support import BrowserTestCase
+from .support import BrowserTestCase, open_tab
 
 HEIGHT = "document.getElementById('tab-health').getBoundingClientRect().height"
 PANELS_NOW = ("health-panel", "host-health-panel", "icmp-health-panel")
@@ -23,7 +23,7 @@ class HealthGroupsTest(BrowserTestCase):
         page = context.new_page()
         page.set_default_timeout(10000)
         page.goto(self.server.base_url)
-        page.keyboard.press("4")
+        open_tab(page, "tab-health")
         page.wait_for_function("document.querySelectorAll('#icmp-health-tbody tr').length > 0")
         page.wait_for_function("document.getElementById('capacity-cards').textContent.length > 0")
         return page

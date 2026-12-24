@@ -195,10 +195,6 @@ function updateSettingsEditabilityUI() {
       }
     }
   }
-  var topSaveBtn = document.getElementById("settings-top-save-btn");
-  if (topSaveBtn) {
-    topSaveBtn.disabled = !editable;
-  }
   var note = document.getElementById("settings-readonly");
   var state = document.getElementById("settings-state");
   if (note && state) {
@@ -214,7 +210,7 @@ function updateSettingsEditabilityUI() {
   }
 }
 
-var SETTINGS_SECTIONS = ["rules", "inventory", "maintenance", "channels", "account", "all"];
+var SETTINGS_SECTIONS = ["rules", "inventory", "maintenance", "channels", "account"];
 var SETTINGS_SECTION_KEY = "mini-noc-settings-section";
 
 function storedSettingsSection() {
@@ -249,7 +245,7 @@ function switchSettingsSection(sectionName, remember) {
   if (!pane) {
     return;
   }
-  var btns = pane.querySelectorAll(".settings-sec-btn");
+  var btns = document.querySelectorAll(".settings-sec-btn[data-settings-section]");
   var b = 0;
   for (b = 0; b < btns.length; b += 1) {
     var on = btns[b].getAttribute("data-settings-section") === wanted;
@@ -260,7 +256,7 @@ function switchSettingsSection(sectionName, remember) {
   var g = 0;
   for (g = 0; g < groups.length; g += 1) {
     var grpName = groups[g].getAttribute("data-section-group");
-    groups[g].classList.toggle("hidden", !(wanted === "all" || grpName === wanted || grpName === "always"));
+    groups[g].classList.toggle("hidden", !(grpName === wanted || grpName === "always"));
   }
   pane.classList.remove("settings-pending");
   updateSigninHint();
@@ -275,7 +271,7 @@ function updateSigninHint() {
   if (!hint) {
     return;
   }
-  var show = !hasCredentials() && STATE.activeSettingsSection !== "account" && STATE.activeSettingsSection !== "all" &&
+  var show = !hasCredentials() && STATE.activeSettingsSection !== "account" &&
     !(readonlyNote && !readonlyNote.classList.contains("hidden"));
   hint.classList.toggle("hidden", !show);
 }
@@ -1930,11 +1926,15 @@ function initSettings() {
   if (settingsPane) {
     // Hidden until the first load has chosen a section, so the whole page never flashes before it collapses.
     settingsPane.classList.add("settings-pending");
-    var secBtns = settingsPane.querySelectorAll("[data-settings-section]");
+    var secBtns = document.querySelectorAll("[data-settings-section]");
     var sb = 0;
     for (sb = 0; sb < secBtns.length; sb += 1) {
       secBtns[sb].addEventListener("click", function (ev) {
-        switchSettingsSection(ev.currentTarget.getAttribute("data-settings-section"));
+        var section = ev.currentTarget.getAttribute("data-settings-section");
+        if (STATE.activeTab !== "tab-settings") {
+          switchTab("tab-settings"); // from the System section
+        }
+        switchSettingsSection(section);
       });
     }
   }
@@ -2028,13 +2028,6 @@ function initSettings() {
     ev.preventDefault();
     saveAllSettings();
   });
-
-  var topSaveBtn = document.getElementById("settings-top-save-btn");
-  if (topSaveBtn) {
-    topSaveBtn.addEventListener("click", function () {
-      saveAllSettings();
-    });
-  }
 
   async function runTest(destination) {
     var path = "/api/settings/test-notification";

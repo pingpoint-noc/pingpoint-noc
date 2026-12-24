@@ -35,7 +35,8 @@
       </div>
 
       <div class="topology-toolbar-group topo-tool-filter">
-        <span class="toolbar-label">Filter:</span>
+        <details class="topo-filter-menu" id="topo-filter-menu">
+        <summary class="btn btn-secondary btn-small">Show: <span id="topo-filter-label">All</span></summary>
         <div class="pill-group" role="group" aria-label="Device type filter">
           <button type="button" class="btn-pill active" data-topo-filter="all" aria-pressed="true">All</button>
           <button type="button" class="btn-pill" data-topo-filter="router" aria-pressed="false">Routers</button>
@@ -45,6 +46,7 @@
           <button type="button" class="btn-pill" data-topo-filter="vm" aria-pressed="false">VMs</button>
           <button type="button" class="btn-pill" data-topo-filter="host" aria-pressed="false">Linux / DNS</button>
         </div>
+        </details>
         <button type="button" id="topo-filter-issues-btn" class="btn btn-secondary btn-small topo-issues-btn" aria-pressed="false">
           <span class="issue-dot"></span> Only Issues
         </button>
@@ -58,23 +60,6 @@
         <button type="button" id="topo-undo" class="btn btn-secondary btn-small" title="Undo the last card move (Ctrl+Z)" aria-label="Undo the last card move" disabled>Undo</button>
         <button type="button" id="topo-redo" class="btn btn-secondary btn-small" title="Redo (Ctrl+Shift+Z or Ctrl+Y)" aria-label="Redo the card move" disabled>Redo</button>
       </div>
-    </div>
-
-    <!-- Status Legend Strip -->
-    <div class="topology-legend" aria-label="Status legend">
-      <span class="legend-group">
-      <span class="legend-item"><span class="legend-dot status-healthy"></span> Healthy</span>
-      <span class="legend-item"><span class="legend-dot status-warning"></span> Warning Alert</span>
-      <span class="legend-item"><span class="legend-dot status-critical"></span> Critical / Down</span>
-      <span class="legend-item"><span class="legend-dot status-suppressed"></span> Suppressed by Parent</span>
-      <span class="legend-item"><span class="legend-dot status-maintenance"></span> Maintenance</span>
-      <span class="legend-item"><span class="legend-dot status-off"></span> Switched off in Proxmox</span>
-      </span>
-      <span class="legend-group">
-      <span class="legend-item"><span class="legend-line line-network"></span> Subnet Link</span>
-      <span class="legend-item"><span class="legend-line line-hypervisor"></span> Proxmox Hosted Guest</span>
-      <span class="legend-item"><span class="legend-line line-dependency"></span> Dependency</span>
-      </span>
     </div>
 
     <!-- Map and detail drawer share one positioned box: the drawer is absolute, so without it it was anchored to the document
@@ -171,5 +156,23 @@
 
     </aside>
     </div>
+    <details class="topology-legend-box">
+      <summary>Legend</summary>
+    <div class="topology-legend" aria-label="Status legend">
+      <span class="legend-group">
+      <span class="legend-item"><span class="legend-dot status-healthy"></span> Healthy</span>
+      <span class="legend-item"><span class="legend-dot status-warning"></span> Warning Alert</span>
+      <span class="legend-item"><span class="legend-dot status-critical"></span> Critical / Down</span>
+      <span class="legend-item"><span class="legend-dot status-suppressed"></span> Suppressed by Parent</span>
+      <span class="legend-item"><span class="legend-dot status-maintenance"></span> Maintenance</span>
+      <span class="legend-item"><span class="legend-dot status-off"></span> Switched off in Proxmox</span>
+      </span>
+      <span class="legend-group">
+      <span class="legend-item"><span class="legend-line line-network"></span> Subnet Link</span>
+      <span class="legend-item"><span class="legend-line line-hypervisor"></span> Proxmox Hosted Guest</span>
+      <span class="legend-item"><span class="legend-line line-dependency"></span> Dependency</span>
+      </span>
+    </div>
+    </details>
   </section>
 </div>

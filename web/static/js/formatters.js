@@ -316,7 +316,7 @@ function applySourceAbsence(detail) {
   document.body.setAttribute("data-absent-flows", flows && traffic ? "1" : "0");
   document.body.setAttribute("data-absent-syslog", syslog ? "1" : "0");
   var texts = {
-    traffic: name + " is watched by ping only: no SNMP counters, flows or agent report its traffic. Its latency, loss and availability are on the Health & Inventory tab. To see bandwidth, give it an SNMP profile (python -m tools.add_device) or install the agent.",
+    traffic: name + " is watched by ping only: no SNMP counters, flows or agent report its traffic. Its latency, loss and availability are under Settings > System. To see bandwidth, give it an SNMP profile (python -m tools.add_device) or install the agent.",
     flows: name + " sends no IPFIX/NetFlow to this NOC. Point the router's flow export at " + noc + " (UDP 2055) to see conversations and top talkers.",
     syslog: "No syslog is received from " + name + ". Send its logs to " + noc + " on UDP 514 (in rsyslog: *.* @" + noc + ":514) and they appear here by themselves."
   };

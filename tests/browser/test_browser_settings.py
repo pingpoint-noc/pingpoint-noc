@@ -185,9 +185,6 @@ class SettingsSectionsTest(BrowserTestCase):
         self.assertEqual(self.visible_groups(page), ["always", "rules"])
         self.assertEqual(page.get_attribute("[data-settings-section='rules']", "aria-pressed"), "true")
         self.assertFalse(page.locator("#login-form").is_visible())
-        # "All sections" is still there for anyone who wants the long page.
-        page.click("[data-settings-section='all']")
-        self.assertEqual(self.visible_groups(page), ["account", "always", "channels", "inventory", "maintenance", "rules"])
         page.click("[data-settings-section='channels']")
         page.reload()
         page.locator("button[data-tab='tab-settings']").click()

@@ -549,7 +549,7 @@ function applySourceAbsence(detail) {
   document.body.setAttribute("data-absent-flows", flows && traffic ? "1" : "0");
   document.body.setAttribute("data-absent-syslog", syslog ? "1" : "0");
   var texts = {
-    traffic: name + " is watched by ping only: no SNMP counters, flows or agent report its traffic. Its latency, loss and availability are on the Health & Inventory tab. To see bandwidth, give it an SNMP profile (python -m tools.add_device) or install the agent.",
+    traffic: name + " is watched by ping only: no SNMP counters, flows or agent report its traffic. Its latency, loss and availability are under Settings > System. To see bandwidth, give it an SNMP profile (python -m tools.add_device) or install the agent.",
     flows: name + " sends no IPFIX/NetFlow to this NOC. Point the router's flow export at " + noc + " (UDP 2055) to see conversations and top talkers.",
     syslog: "No syslog is received from " + name + ". Send its logs to " + noc + " on UDP 514 (in rsyslog: *.* @" + noc + ":514) and they appear here by themselves."
   };
@@ -4770,6 +4770,7 @@ function clearTopologyFilters() {
   if (searchInput) {
     searchInput.value = "";
   }
+  syncTopoFilterLabel("all");
   var pills = document.querySelectorAll("[data-topo-filter]");
   var p = 0;
   for (p = 0; p < pills.length; p += 1) {
@@ -5273,6 +5274,7 @@ function initTopologyControls() {
         btn.classList.add("active");
         btn.setAttribute("aria-pressed", "true");
         TOPOLOGY_STATE.filterType = btn.getAttribute("data-topo-filter");
+        syncTopoFilterLabel(TOPOLOGY_STATE.filterType);
         applyTopologyFilters();
       });
     })(filterButtons[b]);
@@ -5418,6 +5420,20 @@ function fitTopologyView() {
   TOPOLOGY_STATE.panX = (vw - box.width * fitScale) / 2 - box.x * fitScale;
   TOPOLOGY_STATE.panY = (vh - box.height * fitScale) / 2 - box.y * fitScale;
   applyTopologyTransform();
+}
+
+
+// The kind of machine shown is named on the closed menu; picking one closes it
+function syncTopoFilterLabel(type) {
+  var menu = document.getElementById("topo-filter-menu");
+  var label = document.getElementById("topo-filter-label");
+  var pill = document.querySelector('[data-topo-filter="' + type + '"]');
+  if (label && pill) {
+    label.textContent = pill.textContent.trim();
+  }
+  if (menu) {
+    menu.open = false;
+  }
 }
 // --- END: views/topology.js ---
 
@@ -8782,8 +8798,8 @@ var PALETTE_VIEWS = [
   { id: "tab-flows", title: "Flows", desc: "NAT-attributed conversations and top talkers", keys: "", words: "ipfix nat netflow conversations talkers ports" },
   { id: "tab-syslog", title: "Logs", desc: "Security and system log events", keys: "3", words: "syslog events console" },
   { id: "tab-timeline", title: "Timeline", desc: "Correlated events around a moment in time", keys: "", words: "incident alerts history correlate" },
-  { id: "tab-health", title: "Health & Inventory", desc: "Collectors, storage, alert noise and monitored targets", keys: "4", words: "engine sqlite disk noise collectors" },
-  { id: "tab-settings", title: "Settings", desc: "Alert rules, destinations, inventory and account", keys: "5", words: "configuration destinations tokens" }
+  { id: "tab-health", title: "System", desc: "Collectors, storage, alert noise and availability", keys: "", words: "engine sqlite disk noise collectors" },
+  { id: "tab-settings", title: "Settings", desc: "Alert rules, destinations, inventory and account", keys: "4", words: "configuration destinations tokens" }
 ];
 
 var PALETTE_SETTINGS = [
@@ -8877,7 +8893,7 @@ function paletteHighlight(text, marks) {
   return out;
 }
 
-// The name the tab bar gives a view ("health" -> "Health & Inventory").
+// The name the tab bar gives a view ("health" -> "System").
 function tabNameForView(view) {
   var i = 0;
   for (i = 0; i < PALETTE_VIEWS.length; i += 1) {
@@ -9826,7 +9842,7 @@ function initShortcutHelp() {
   });
 }
 
-var TAB_ORDER = ["tab-overview", "tab-topology", "tab-syslog", "tab-health", "tab-settings"];
+var TAB_ORDER = ["tab-overview", "tab-topology", "tab-syslog", "tab-settings"];
 
 // The header "More tools" menu is a native <details>: this only adds close-on-outside-click and Escape.
 function initToolsMenu() {
@@ -10261,10 +10277,6 @@ function updateSettingsEditabilityUI() {
       }
     }
   }
-  var topSaveBtn = document.getElementById("settings-top-save-btn");
-  if (topSaveBtn) {
-    topSaveBtn.disabled = !editable;
-  }
   var note = document.getElementById("settings-readonly");
   var state = document.getElementById("settings-state");
   if (note && state) {
@@ -10280,7 +10292,7 @@ function updateSettingsEditabilityUI() {
   }
 }
 
-var SETTINGS_SECTIONS = ["rules", "inventory", "maintenance", "channels", "account", "all"];
+var SETTINGS_SECTIONS = ["rules", "inventory", "maintenance", "channels", "account"];
 var SETTINGS_SECTION_KEY = "mini-noc-settings-section";
 
 function storedSettingsSection() {
@@ -10315,7 +10327,7 @@ function switchSettingsSection(sectionName, remember) {
   if (!pane) {
     return;
   }
-  var btns = pane.querySelectorAll(".settings-sec-btn");
+  var btns = document.querySelectorAll(".settings-sec-btn[data-settings-section]");
   var b = 0;
   for (b = 0; b < btns.length; b += 1) {
     var on = btns[b].getAttribute("data-settings-section") === wanted;
@@ -10326,7 +10338,7 @@ function switchSettingsSection(sectionName, remember) {
   var g = 0;
   for (g = 0; g < groups.length; g += 1) {
     var grpName = groups[g].getAttribute("data-section-group");
-    groups[g].classList.toggle("hidden", !(wanted === "all" || grpName === wanted || grpName === "always"));
+    groups[g].classList.toggle("hidden", !(grpName === wanted || grpName === "always"));
   }
   pane.classList.remove("settings-pending");
   updateSigninHint();
@@ -10341,7 +10353,7 @@ function updateSigninHint() {
   if (!hint) {
     return;
   }
-  var show = !hasCredentials() && STATE.activeSettingsSection !== "account" && STATE.activeSettingsSection !== "all" &&
+  var show = !hasCredentials() && STATE.activeSettingsSection !== "account" &&
     !(readonlyNote && !readonlyNote.classList.contains("hidden"));
   hint.classList.toggle("hidden", !show);
 }
@@ -11996,11 +12008,15 @@ function initSettings() {
   if (settingsPane) {
     // Hidden until the first load has chosen a section, so the whole page never flashes before it collapses.
     settingsPane.classList.add("settings-pending");
-    var secBtns = settingsPane.querySelectorAll("[data-settings-section]");
+    var secBtns = document.querySelectorAll("[data-settings-section]");
     var sb = 0;
     for (sb = 0; sb < secBtns.length; sb += 1) {
       secBtns[sb].addEventListener("click", function (ev) {
-        switchSettingsSection(ev.currentTarget.getAttribute("data-settings-section"));
+        var section = ev.currentTarget.getAttribute("data-settings-section");
+        if (STATE.activeTab !== "tab-settings") {
+          switchTab("tab-settings"); // from the System section
+        }
+        switchSettingsSection(section);
       });
     }
   }
@@ -12094,13 +12110,6 @@ function initSettings() {
     ev.preventDefault();
     saveAllSettings();
   });
-
-  var topSaveBtn = document.getElementById("settings-top-save-btn");
-  if (topSaveBtn) {
-    topSaveBtn.addEventListener("click", function () {
-      saveAllSettings();
-    });
-  }
 
   async function runTest(destination) {
     var path = "/api/settings/test-notification";
@@ -12802,7 +12811,32 @@ function syncMachineView() {
       buttons[i].removeAttribute("aria-current");
     }
   }
+  syncSettingsBar(tab);
   updateNavMenuLabel();
+}
+
+// Settings and its System section (the platform health view) share one bar of sections
+function syncSettingsBar(tab) {
+  var system = tab === "tab-health";
+  if (system || tab === "tab-settings") {
+    document.body.setAttribute("data-settings-view", "1");
+  } else {
+    document.body.removeAttribute("data-settings-view");
+  }
+  var buttons = document.querySelectorAll(".settings-sec-btn");
+  var i = 0;
+  for (i = 0; i < buttons.length; i += 1) {
+    var on = buttons[i].getAttribute("data-tab") ? system : !system && buttons[i].getAttribute("data-settings-section") === STATE.activeSettingsSection;
+    buttons[i].classList.toggle("active", on);
+    buttons[i].setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  if (system) {
+    var main = document.querySelector('.nav-tab-btn[data-tab="tab-settings"]');
+    if (main) {
+      main.classList.add("active");
+      main.setAttribute("aria-current", "page");
+    }
+  }
 }
 
 // A view picked in the header (not a subtab): Logs there means the logs of every machine
@@ -13029,6 +13063,16 @@ function initDashboard() {
   }
 
   // Quick Jump buttons inside overview
+  var systemBtn = document.getElementById("settings-system-btn");
+  if (systemBtn) {
+    systemBtn.addEventListener("click", function () {
+      if (STATE.activeTab === "tab-health") {
+        reloadView("tab-health");
+      } else {
+        switchTab("tab-health");
+      }
+    });
+  }
   var backBtn = document.getElementById("machine-back");
   if (backBtn) {
     backBtn.addEventListener("click", function () { switchTab("tab-overview"); });

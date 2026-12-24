@@ -104,7 +104,7 @@ avisa de que la tendencia puede estar desfasada.
 El umbral crítico es inferior a 3 días. Si la medición actual del disco indica que está lleno, la regla avisa como
 crítica aunque falten muestras históricas.
 
-**Web.** Panel «Capacity» en Health & Inventory: tamaño actual, crecimiento por día, días hasta el tope con su rango,
+**Web.** Panel «Capacity» en Settings > System: tamaño actual, crecimiento por día, días hasta el tope con su rango,
 espacio libre, crecimiento del disco y días hasta llenarlo.
 
 ## 3. Límites conocidos

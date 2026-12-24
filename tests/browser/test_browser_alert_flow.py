@@ -29,7 +29,7 @@ class AlertToInvestigationTest(BrowserTestCase):
         page = self.open_page()
         card = self.card_for(page, "icmp_latency_high")
         details = self.open_guidance(card)
-        link = details.locator("button.alert-check-link", has_text="Health & Inventory")
+        link = details.locator("button.alert-check-link", has_text="System")
         self.assertEqual(link.count(), 1)
         link.click()
         page.wait_for_function("document.getElementById('tab-health').classList.contains('active')")

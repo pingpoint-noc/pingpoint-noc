@@ -147,7 +147,32 @@ function syncMachineView() {
       buttons[i].removeAttribute("aria-current");
     }
   }
+  syncSettingsBar(tab);
   updateNavMenuLabel();
+}
+
+// Settings and its System section (the platform health view) share one bar of sections
+function syncSettingsBar(tab) {
+  var system = tab === "tab-health";
+  if (system || tab === "tab-settings") {
+    document.body.setAttribute("data-settings-view", "1");
+  } else {
+    document.body.removeAttribute("data-settings-view");
+  }
+  var buttons = document.querySelectorAll(".settings-sec-btn");
+  var i = 0;
+  for (i = 0; i < buttons.length; i += 1) {
+    var on = buttons[i].getAttribute("data-tab") ? system : !system && buttons[i].getAttribute("data-settings-section") === STATE.activeSettingsSection;
+    buttons[i].classList.toggle("active", on);
+    buttons[i].setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  if (system) {
+    var main = document.querySelector('.nav-tab-btn[data-tab="tab-settings"]');
+    if (main) {
+      main.classList.add("active");
+      main.setAttribute("aria-current", "page");
+    }
+  }
 }
 
 // A view picked in the header (not a subtab): Logs there means the logs of every machine
@@ -374,6 +399,16 @@ function initDashboard() {
   }
 
   // Quick Jump buttons inside overview
+  var systemBtn = document.getElementById("settings-system-btn");
+  if (systemBtn) {
+    systemBtn.addEventListener("click", function () {
+      if (STATE.activeTab === "tab-health") {
+        reloadView("tab-health");
+      } else {
+        switchTab("tab-health");
+      }
+    });
+  }
   var backBtn = document.getElementById("machine-back");
   if (backBtn) {
     backBtn.addEventListener("click", function () { switchTab("tab-overview"); });
