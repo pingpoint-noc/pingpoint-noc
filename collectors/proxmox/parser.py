@@ -156,6 +156,18 @@ def parse_qemu_list(payload):
     return vms
 
 
+def parse_qemu_guest_mem(payload):
+    """Memory the VM itself uses, from GET /api2/json/nodes/{node}/qemu/{vmid}/status/current, or None when unknown.
+
+    `mem` only describes the guest when the guest reports its memory (balloon driver, `freemem`); otherwise it is what
+    the QEMU process takes on the host, which can exceed the RAM given to the VM.
+    """
+    data = _extract_data(payload)
+    if not isinstance(data, dict) or data.get("freemem") is None or data.get("mem") is None:
+        return None
+    return int(data["mem"])
+
+
 def parse_lxc_list(payload):
     """Extract LXC containers from GET /api2/json/nodes/{node}/lxc."""
     data = _extract_data(payload)

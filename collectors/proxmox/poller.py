@@ -20,6 +20,7 @@ from collectors.proxmox.parser import (
     parse_lxc_list,
     parse_node_status,
     parse_qemu_config,
+    parse_qemu_guest_mem,
     parse_qemu_list,
     parse_storage_list,
 )
@@ -100,7 +101,7 @@ def guest_usage_metrics(guest):
         return []
     label = str(guest["vmid"])
     rows = [{"metric_name": "pve_guest_cpu_pct", "label": label, "value": round(float(guest.get("cpu", 0.0)) * 100.0, 2)}]
-    if guest.get("maxmem", 0) > 0:
+    if guest.get("maxmem", 0) > 0 and guest.get("mem", 0) is not None:  # None: the VM does not report it
         rows.append({"metric_name": "pve_guest_mem_used_pct", "label": label, "value": round(100.0 * guest.get("mem", 0) / guest["maxmem"], 2)})
         rows.append({"metric_name": "pve_guest_mem_used_bytes", "label": label, "value": float(guest.get("mem", 0))})
     if guest.get("maxdisk", 0) > 0 and guest.get("disk", 0) > 0:
@@ -209,6 +210,14 @@ def poll_proxmox_device(repo, device, now_ts=None, client_factory=None, environ=
                         macs.append(net["mac"])
             except Exception as exc:
                 LOGGER.debug("Could not fetch config for VM %s: %s", vmid, exc)
+
+            # The list's `mem` is host memory: only the per-VM status says what the guest uses
+            vm["mem"] = None
+            if vm["status"] == "running":
+                try:
+                    vm["mem"] = parse_qemu_guest_mem(client.get(f"/nodes/{node_name}/qemu/{vmid}/status/current"))
+                except Exception as exc:
+                    LOGGER.debug("Could not fetch status for VM %s: %s", vmid, exc)
 
             # Correlate with monitored devices
             matched_id = correlate_guest_device(

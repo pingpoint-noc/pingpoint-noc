@@ -151,6 +151,26 @@ class TestProxmoxPoller(unittest.TestCase):
         self.assertTrue(poll_proxmox_device(self.repo, device, now_ts=2200)["ok"])
         self.assertEqual({g["vmid"] for g in self.repo.list_proxmox_guests("pve-node-1")}, before - {104})
 
+    @patch("collectors.proxmox.poller.ProxmoxApiClient")
+    def test_vm_memory_comes_from_the_guest_or_is_unknown(self, mock_client_cls):
+        # The list call reports what the QEMU process takes on the host, which can exceed the RAM given to the VM
+        vm = {"status": "running", "cpus": 2, "cpu": 0.1, "maxmem": 1000, "mem": 1010}
+        answers = {
+            "/nodes/proxmox/status": self.sample_status["data"],
+            "/nodes/proxmox/qemu": [dict(vm, vmid=200, name="balloon"), dict(vm, vmid=201, name="silent")],
+            "/nodes/proxmox/qemu/200/status/current": {"mem": 400, "maxmem": 1000, "freemem": 600},
+            "/nodes/proxmox/qemu/201/status/current": {"mem": 1010, "maxmem": 1000},
+        }
+        mock_client_cls.return_value.get.side_effect = lambda endpoint, params=None: answers.get(endpoint, [])
+        device = self.repo.get_device_status("pve-node-1")
+        self.assertTrue(poll_proxmox_device(self.repo, device, now_ts=2000)["ok"])
+
+        guests = {g["vmid"]: g for g in self.repo.list_proxmox_guests("pve-node-1")}
+        self.assertEqual((guests[200]["mem_used_bytes"], guests[201]["mem_used_bytes"]), (400, None))
+        samples = {(r["metric_name"], r["label"]): r["value"] for r in self.repo.get_latest_metric_rows(
+            "pve-node-1", ["pve_guest_mem_used_pct"])}
+        self.assertEqual(samples, {("pve_guest_mem_used_pct", "200"): 40.0})
+
 
 if __name__ == "__main__":
     unittest.main()

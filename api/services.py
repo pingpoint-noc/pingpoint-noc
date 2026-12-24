@@ -3538,7 +3538,8 @@ def get_fleet_resources_view(repo, now_ts, range_name="24h"):
                     cpu = round(float(g["cpu_frac"]) * 100.0, 1)
                 mem_used = g.get("mem_used_bytes") if running else None
                 mem_total = g.get("maxmem_bytes") or None
-                mem_pct = latest.get(("pve_guest_mem_used_pct", label))
+                # No current figure (stopped, or a VM that does not report it): an older sample must not stand in for it
+                mem_pct = latest.get(("pve_guest_mem_used_pct", label)) if mem_used is not None else None
                 if mem_pct is None and mem_used is not None and mem_total:
                     mem_pct = round(100.0 * mem_used / mem_total, 1)
                 usage = {
@@ -3546,7 +3547,7 @@ def get_fleet_resources_view(repo, now_ts, range_name="24h"):
                     "disk_pct": latest.get(("pve_guest_disk_used_pct", label)) if running else None,
                     "mem_used_bytes": mem_used, "mem_total_bytes": mem_total,
                     "cpu_series": _spark(history.get(("pve_guest_cpu_pct", label), [])),
-                    "mem_series": _spark(history.get(("pve_guest_mem_used_pct", label), [])),
+                    "mem_series": _spark(history.get(("pve_guest_mem_used_pct", label), []) if mem_used is not None else []),
                     "as_of_utc": g.get("updated_utc"), "source": "proxmox", "disk_health": None,
                 }
             own_dev = next((d for d in devices if d["id"] == matched), None) if matched else None

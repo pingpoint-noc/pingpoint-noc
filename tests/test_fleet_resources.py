@@ -42,6 +42,15 @@ class Base(unittest.TestCase):
         return {r["name"]: r for r in get_fleet_resources_view(self.repo, NOW, **kwargs)["rows"]}
 
 
+class TestUnknownGuestMemory(Base):
+    def test_samples_recorded_before_the_memory_became_unknown_are_not_shown(self):
+        self.guest(200, "silent", gtype="qemu", mem=None)
+        self.repo.record_device_metrics("pve", NOW - 600, [{"metric_name": "pve_guest_mem_used_pct", "label": "200", "value": 101.0}])
+        row = self.rows()["silent"]
+        self.assertIsNone(row["mem_pct"])
+        self.assertEqual(row["mem_series"], [])
+
+
 class TestDiskHealth(Base):
     """G20: a machine whose agent reports disk health carries it in its row (None when it does not)."""
 
