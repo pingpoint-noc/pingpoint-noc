@@ -119,7 +119,11 @@ class PulseBoardTest(BrowserTestCase):
                     const board = document.getElementById('pulse-board');
                     const rows = [...board.querySelectorAll('.pulse-row')].map(r => r.getBoundingClientRect().height);
                     const hidden = s => document.querySelector(s).offsetWidth === 0;
-                    return { x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                    const mid = e => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+                    const row = board.querySelectorAll('.pulse-row')[1];
+                    const bar = row.querySelector('.pulse-c-o > span');
+                    return { drift: bar && bar.offsetHeight ? Math.abs(mid(bar) - mid(row.querySelector('.pulse-name'))) : 0,
+                             x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
                              y: document.documentElement.scrollHeight - document.documentElement.clientHeight,
                              inner: board.scrollWidth - board.clientWidth, bottom: board.getBoundingClientRect().bottom,
                              min: Math.min(...rows), max: Math.max(...rows), cells: !hidden('.pulse-cell'),
@@ -133,7 +137,8 @@ class PulseBoardTest(BrowserTestCase):
             self.assertLessEqual(m["inner"], 0, "board scrolls sideways " + size)
             self.assertLessEqual(m["bottom"], height, "board runs off the window " + size)
             self.assertGreaterEqual(m["min"], 19.5, size)
-            self.assertLessEqual(m["max"], 48.5, size)
+            self.assertLessEqual(m["max"], 36.5, size)
+            self.assertLess(m["drift"], 2, "bars out of line with the name " + size)
             self.assertEqual(m["cells"], width > 700, "history " + size)
             self.assertTrue(m["exit"] and m["badge"] and m["chrome"], size)
 

@@ -5218,7 +5218,7 @@ body.machine-loading .noc-viewport::after { content: "Loading\2026"; display: bl
 
 /* ==========================================================================
    Board only (B, or #/overview?board=1): the status line and the table of machines, fitted to the window.
-   The rows share the height between 1.25 and 3 rem; past that the table scrolls, problems first.
+   The rows share the height between 1.25 and 2.25 rem; past that the table scrolls, problems first.
    ========================================================================== */
 .board-exit { display: none; }
 body.board-mode { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
@@ -5239,8 +5239,9 @@ body.board-mode #pulse-panel .panel-title-wrap { display: flex; flex-direction: 
 body.board-mode #pulse-panel .panel-actions { flex: none; width: auto; margin: 0; }
 html:has(body.board-mode) { scrollbar-gutter: auto; overflow: hidden; }
 body.board-mode .pulse-scroll { overflow: hidden; }
-body.board-mode .pulse-board { display: grid; grid-auto-rows: minmax(1.25rem, 3rem); align-content: start; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
-body.board-mode .pulse-cell { min-height: 0; }
+body.board-mode .pulse-board { display: grid; grid-auto-rows: minmax(1.25rem, 2.25rem); align-content: start; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+/* Rows may stretch; the bars do not, and they sit on the line of the name and the figures */
+body.board-mode .pulse-cell { min-height: 0; height: min(1.5rem, 100%); align-self: center; align-items: center; }
 body.board-mode .pulse-cols, body.board-mode .pulse-axis { flex: none; }
 
 /* A narrow board is a list: name, state now and figures, without the history (it would scroll sideways) */
