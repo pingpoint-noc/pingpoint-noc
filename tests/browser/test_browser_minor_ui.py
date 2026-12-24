@@ -4,7 +4,6 @@ Topology search with no match, inventory messages in their own section, the Moni
 the page at 200 % and 300 % browser zoom, and what a screen reader is told (the accessibility tree).
 """
 
-import json
 import unittest
 
 from .support import BrowserTestCase, open_tab, pick_machine

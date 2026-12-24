@@ -12,7 +12,7 @@ import unittest
 
 from storage import create_repository
 
-from .support import BrowserTestCase, open_tab
+from .support import BrowserTestCase
 
 SOUND_KEY = "mini-noc-sound"
 ROUTER = "edge-router-1"
