@@ -54,6 +54,7 @@ Marca: **PingPoint NOC**, lema «No Ping, No Gain» (bajo el nombre desde 1101 p
 
 - **Ventanas medianas (701-1000 px).** Las cifras siguen visibles con columnas estrechas; por debajo de 850 px solo CPU y memoria, para que las celdas de 15 m no bajen de 12 px.
 - **Board only** (`B`, menú «…», paleta o `#/overview?board=1`): solo la línea de estado global y la tabla, ajustada a la ventana. Las filas se reparten el alto entre 1,25 y 2,25 rem (las barras, a altura fija y centradas con el texto) y, si no caben, se desplaza la tabla. Con 700 px o menos es una lista sin historial (nombre, estado y cifras; por debajo de 420 px, solo CPU y memoria). Se sale con `B`, `Esc`, «Exit board», el estado global (lleva a las alertas) o yendo a otra vista. Excluye el modo TV.
+  - **Bajo la tabla** (`views/board.js`): lo que quede de alto se llena con consultas de contenedor, sin medir desde JavaScript. Desde 2,5 rem, botones (Alerts, Logs, Topology, Settings); desde 9 rem, previews (alertas recientes, máquinas más cargadas, últimos logs), en columnas o apiladas según el ancho; desde 13 rem, previews y botones. Las listas enseñan solo entradas enteras (las que no caben quedan `inert`). La tabla tiene prioridad.
 
 ## G21 as built: historial por máquina (24-11)
 

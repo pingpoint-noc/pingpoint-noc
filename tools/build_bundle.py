@@ -22,6 +22,7 @@ MODULES = [
     "views/timeline.js",
     "views/health.js",
     "views/pulse.js",
+    "views/board.js",
     "components/palette.js",
     "components/route.js",
     "components/tv_mode.js",

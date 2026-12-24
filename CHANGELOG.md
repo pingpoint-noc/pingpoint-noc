@@ -7,7 +7,7 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 ## [Unreleased]
 
 ### Added: the Overview works in any window size
-- "Board only" (`B`, the "..." menu, the command palette or `#/overview?board=1`): the global status line and the table of machines, fitted to the window. On a narrow window it is a list without the history.
+- "Board only" (`B`, the "..." menu, the command palette or `#/overview?board=1`): the global status line and the table of machines, fitted to the window. On a narrow window it is a list without the history. The room left under the table shows recent alerts, the busiest machines, the latest logs and shortcuts to the other views.
 - Between 701 and 1000 px the Overview keeps the CPU, memory, disk and ping figures (CPU and memory below 850 px).
 
 ### Changed: the web interface was reorganised

@@ -55,6 +55,8 @@ class PulseBoardTest(BrowserTestCase):
         page.set_default_timeout(10000)
         page.goto(self.server.base_url + path)
         page.wait_for_selector("#pulse-board .pulse-row")
+        if "board=1" in path:
+            page.wait_for_function("document.body.classList.contains('board-mode')")  # the link is applied after the first load
         return page
 
     def test_no_sideways_page_scroll_at_any_width_and_phone_cells_stay_finger_sized(self):
@@ -168,6 +170,79 @@ class PulseBoardTest(BrowserTestCase):
         page.locator("#pulse-board .pulse-name").first.click()
         self.assertTrue(page.evaluate(off))
         self.assertNotIn("board", page.evaluate("location.hash"))
+
+    def test_board_only_leaves_no_empty_room_and_cuts_nothing(self):
+        measure = """() => {
+            const visible = [...document.querySelectorAll('#pulse-panel, .board-card, .board-links .btn')].filter(e => e.offsetHeight > 0);
+            const cut = [...document.querySelectorAll('.board-list')].filter(l => l.offsetHeight > 0).some(l => {
+                const box = l.getBoundingClientRect();
+                return [...l.children].some(li => { const r = li.getBoundingClientRect(); return !li.inert && (r.bottom > box.bottom + 1 || r.right > box.right + 1); });
+            });
+            return { gap: innerHeight - Math.max(...visible.map(e => e.getBoundingClientRect().bottom)), cut: cut,
+                     x: document.documentElement.scrollWidth - innerWidth,
+                     previews: [...document.querySelectorAll('.board-card')].filter(e => e.offsetHeight > 0).length };
+        }"""
+        for width, height in ((360, 480), (360, 844), (500, 400), (932, 1233), (1280, 720), (1920, 1080), (2560, 1440)):
+            page = self.page_at(width, "/#/overview?board=1")
+            page.set_viewport_size({"width": width, "height": height})
+            page.wait_for_timeout(500)
+            m = page.evaluate(measure)
+            size = "at %dx%d" % (width, height)
+            self.assertLessEqual(m["gap"], 60, "empty room under the board " + size)
+            self.assertLessEqual(m["x"], 0, size)
+            self.assertFalse(m["cut"], "an entry is cut " + size)
+            if height >= 1000:
+                self.assertEqual(m["previews"], 3, size)
+        # Many machines: the table takes the window and the rest stands aside
+        page.set_viewport_size({"width": 932, "height": 700})
+        page.evaluate("""() => { setPaused(true); const row = PULSE.rows[0];
+            renderPulse({ range: '15m', start_utc: 0, bucket_seconds: 30, cells: row.cells.length,
+                          rows: Array.from({ length: 40 }, (_, i) => ({ ...row, id: 'm' + i, name: 'machine ' + i })) }); }""")
+        page.wait_for_timeout(300)
+        m = page.evaluate(measure)
+        self.assertEqual(m["previews"], 0)
+        self.assertEqual(page.evaluate("document.documentElement.scrollHeight - innerHeight"), 0)
+
+    def test_board_previews_and_shortcuts_open_their_views(self):
+        page = self.page_at(1400, "/#/overview?board=1")
+        page.set_viewport_size({"width": 1400, "height": 1200})
+        page.wait_for_selector("#board-logs .board-item")
+        page.wait_for_selector("#board-usage .board-item")
+        page.wait_for_selector("#board-alerts .board-item")
+        page.wait_for_function("ROUTE.ready")
+        for target, tab in ((".board-links [data-view='tab-topology']", "tab-topology"),
+                            (".board-links [data-view='tab-settings']", "tab-settings"),
+                            (".board-links [data-view='tab-syslog']", "tab-syslog"),
+                            (".board-title[data-view='tab-health']", "tab-health"),
+                            ("#board-usage .board-item", "tab-machine"),
+                            ("#board-logs .board-item", "tab-syslog"),
+                            ("#board-alerts .board-item", "tab-timeline"),
+                            (".board-links [data-view='alerts']", "tab-overview")):
+            page.evaluate("goHome(); toggleBoardMode(true)")
+            page.locator(target).first.click()
+            page.wait_for_function("STATE.activeTab === %r && !STATE.boardMode" % tab)
+
+    def test_board_logs_are_shown_as_text_and_only_asked_for_on_the_board(self):
+        context = self.browser.new_context(viewport={"width": 1400, "height": 1200})
+        self.addCleanup(context.close)
+        page = context.new_page()
+        page.set_default_timeout(10000)
+        asked = []
+        markup = "<img src=x onerror=window.pwned=1>"
+
+        def answer(route):
+            asked.append(route.request.url)
+            route.fulfill(json={"events": [{"ts_utc": 0, "device_id": "a", "device_name": markup, "severity": "err", "message": markup}]})
+
+        page.route("**/api/logs?limit=20", answer)
+        page.goto(self.server.base_url)
+        page.wait_for_selector("#pulse-board .pulse-row")
+        page.wait_for_function("ROUTE.ready")
+        self.assertEqual(asked, [])
+        page.keyboard.press("b")
+        page.wait_for_selector("#board-logs .board-item")
+        self.assertEqual(page.text_content("#board-logs .board-text"), markup)
+        self.assertEqual(page.locator("#board-logs img").count(), 0)
 
     def test_the_machine_name_selects_that_machine(self):
         page = self.open_pulse()

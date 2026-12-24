@@ -188,6 +188,7 @@ async function loadPulse() {
       return;
     }
     renderPulse(data);
+    loadBoard();
     setFreshnessBadge("pulse-freshness", "ok", data.generated_utc);
   } catch (err) {
     setFreshnessBadge("pulse-freshness", "down", null);

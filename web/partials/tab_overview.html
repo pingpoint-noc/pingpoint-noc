@@ -26,6 +26,29 @@
         </div>
         <p id="pulse-empty" class="pulse-empty hidden">No machines are monitored yet.</p>
       </section>
+      <!-- Board only: what fills the window under the table (views/board.js); the CSS shows what there is room for -->
+      <div id="board-extra" class="board-extra">
+        <div class="board-previews">
+          <section class="panel board-card board-card-alerts" aria-label="Recent alerts">
+            <h3><button type="button" class="board-title" data-view="alerts">Recent alerts &rarr;</button></h3>
+            <ul id="board-alerts" class="board-list"></ul>
+          </section>
+          <section class="panel board-card board-card-usage" aria-label="Highest usage">
+            <h3><button type="button" class="board-title" data-view="tab-health">Highest usage &rarr;</button></h3>
+            <ul id="board-usage" class="board-list"></ul>
+          </section>
+          <section class="panel board-card board-card-logs" aria-label="Latest logs">
+            <h3><button type="button" class="board-title" data-view="tab-syslog">Latest logs &rarr;</button></h3>
+            <ul id="board-logs" class="board-list"></ul>
+          </section>
+        </div>
+        <nav class="board-links" aria-label="Go to">
+          <button type="button" class="btn btn-secondary" data-view="alerts">Alerts</button>
+          <button type="button" class="btn btn-secondary" data-view="tab-syslog">Logs</button>
+          <button type="button" class="btn btn-secondary" data-view="tab-topology">Topology</button>
+          <button type="button" class="btn btn-secondary" data-view="tab-settings">Settings</button>
+        </nav>
+      </div>
     </div>
 
     <!-- ============================================================== -->

@@ -70,6 +70,7 @@ function setBoardClass(on) {
   document.body.classList.toggle("board-mode", on);
   if (on) {
     scrollWindowTo(0);
+    loadBoard();
   }
 }
 

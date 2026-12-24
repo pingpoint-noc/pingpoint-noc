@@ -650,6 +650,7 @@ async function loadAlerts() {
     }
 
     STATE.cacheAlertHistory = data.history;
+    renderBoardAlerts();
 
     if (historyTbody) {
       var historyHolder = beginRows(historyTbody);
@@ -676,6 +677,7 @@ async function loadAlerts() {
   } catch (err) {
     console.error("Failed to load alerts:", err);
     showAlertsUnavailable(err);
+    renderBoardAlerts();
   }
 }
 

@@ -380,6 +380,7 @@ function initDashboard() {
   initAuthBox();
   initWelcome();
   initPulse();
+  initBoard();
   initNavMenu();
   initScrollHints();
   initTopologyControls();
