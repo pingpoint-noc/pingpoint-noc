@@ -34,14 +34,20 @@ class SettingsWithUserTest(BrowserTestCase):
             "document.getElementById('settings-msg').textContent.indexOf(" + repr(prefix) + ") === 0"
         )
 
+    def save_from_rules(self, page):
+        """The save bar belongs to the sections with a form (rules, channels); signed in, the tests sit on Account."""
+        page.click("[data-settings-section='rules']")
+        page.click("#settings-save")
+
     def materialize_defaults(self, page):
         """The first save on a fresh database stores every form default, so it lists every key.
 
         That is by design (a key absent from the database counts as changed), so tests that look at
         one key first save the untouched form once to get a baseline.
         """
-        page.click("#settings-save")
+        self.save_from_rules(page)
         self.wait_for_message(page, "Saved.")
+        page.click("[data-settings-section='account']")
         page.wait_for_function(self.SETTINGS_ROWS_JS + " > 0")
         page.wait_for_load_state("networkidle")
 
@@ -127,8 +133,9 @@ class SettingsWithUserTest(BrowserTestCase):
         self.assertEqual(before, 1)
         # The page reloads the change log after every save; wait for that very response.
         with page.expect_response(lambda response: "/api/settings/audit" in response.url):
-            page.click("#settings-save")
+            self.save_from_rules(page)
         page.wait_for_load_state("networkidle")
+        page.click("[data-settings-section='account']")
         self.assertEqual(len(self.audit_rows(page)), before)
 
     def test_without_a_session_saving_is_refused_and_the_log_stays_hidden(self):
@@ -149,7 +156,7 @@ class SettingsSectionsTest(BrowserTestCase):
 
     def visible_groups(self, page):
         return page.evaluate(
-            "[...new Set([...document.querySelectorAll('#tab-settings [data-section-group]')]"
+            "[...new Set([...document.querySelectorAll('#tab-settings [data-section-group]:not(.settings-savebar, .settings-savebar *)')]"
             ".filter(e => e.offsetParent !== null).map(e => e.getAttribute('data-section-group')))].sort()"
         )
 

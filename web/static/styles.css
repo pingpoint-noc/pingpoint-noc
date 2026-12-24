@@ -1007,8 +1007,7 @@ button.btn { font-family: "NOC Button", var(--font-sans); }
 /* The stats are cells of one strip, not a grid of identical cards: 1 px dividers come from the gap over the strip's own colour. */
 .kpi-ribbon {
   display: grid;
-  /* Four slots, always: a card has the same width whether the machine shows three of them or four (auto-fit made them stretch and shrink
-     as one picked another machine). A free slot stays empty. */
+  /* The machine view overrides this with one column per visible card, so no slot is left empty. */
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0;
   margin-bottom: 1rem;
@@ -5112,3 +5111,60 @@ body.tv-mode .settings-nav-bar { display: none; }
 /* TV mode hides most of the header: keep what is left of the menu at the right, or its list opens off the screen */
 body.tv-mode .icon-cluster { margin-left: auto; }
 body.tv-mode header.noc-navbar .control-group:has(.range-pill-btn) { display: none; }
+
+/* One rhythm between the blocks of a page: the same edges (the viewport's) and the same 20 px between one and the next.
+   The bars above a view had their own side margin and sat indented from the panels under them. */
+.machine-bar, .settings-nav-bar { margin: 0 0 1.25rem; }
+#settings-nav-bar { margin: 0 0 1.25rem; }
+.alerts-banner { margin-top: 1.25rem; }
+#pulse-panel { margin-top: 0; }
+.kpi-row, .overview-split-layout { margin-bottom: 1.25rem; }
+.overview-split-layout { gap: 1.25rem; }
+@media (min-width: 1520px) {
+  .noc-shell > .alerts-banner { margin-top: 1.25rem; }
+  .noc-shell:has(#alert-history-box:not(.hidden)) > .alerts-banner { margin-top: 1.25rem; }
+}
+
+/* Inside the panels */
+.settings-check > small { grid-column: 2; }                  /* a help line under a checkbox widened the box's column */
+.freshness-ok, #settings-state { padding-inline: 0; }        /* plain text: it lines up with its neighbours when it wraps */
+.host-banner-note { margin-bottom: 1.25rem; }
+/* The cards of a machine fill their row, however many it has */
+.target-device-ribbon { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+@media (min-width: 1280px) { .kpi-row .target-device-ribbon { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) {
+  .target-device-ribbon { display: flex; flex-wrap: wrap; }
+  .target-device-ribbon > .kpi-card { flex: 1 1 9rem; }
+}
+/* Alert limits keep one set of columns, whether a rule has one field or three */
+.rule-params { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .rule-params { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .rule-params { grid-template-columns: minmax(0, 1fr); } }
+#settings-panel .settings-note { max-width: none; margin-bottom: 0; }
+#settings-panel .settings-add-node-bar > .dest-blurb { margin-bottom: 1rem; }
+#settings-panel :is(#setup-environment-bar, #setup-guide) > .dest-blurb { margin-bottom: 0; }
+/* A heading is read whole: it wraps instead of ending in "..." */
+@media (min-width: 701px) {
+  .table-collectors thead th, .table-host-health thead th { white-space: normal; vertical-align: bottom; text-overflow: clip; }
+}
+/* Back to the list: a square button as tall as the machine selector beside it */
+.machine-bar #machine-back { align-self: center; justify-content: center; min-width: 2.25rem; }
+@media (max-width: 700px) { .machine-bar #machine-back { min-width: 44px; } }
+/* A folded block on a phone ends at its header: no rule and no empty band under it */
+@media (max-width: 700px) {
+  .panel:has(> .panel-header .phone-fold-btn[aria-expanded="false"]) > .panel-header { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
+}
+/* Between 701 and 1000 px the collector headings need the widths their own words ask for */
+@media (min-width: 701px) and (max-width: 1000px) { .table-collectors { table-layout: auto; } }
+/* Account: the panel header already draws the line above the first block */
+#settings-panel #auth-box { border-top: 0; padding-top: 0; }
+/* The environment table of a phone fits its box: the long variable names wrap */
+@media (max-width: 700px) {
+  #setup-environment-bar .data-table { min-width: 0; }
+  #setup-environment-bar .data-table :is(th, td) { padding-inline: 0.3rem; font-size: var(--fs-xs); white-space: normal; overflow-wrap: anywhere; }
+}
+/* The machine selector and the log filters breathe: 36 px, the same for every control of the row */
+.machine-bar select.form-select, .machine-bar #machine-back { min-height: 36px; }
+.machine-bar select.form-select { padding-inline: 0.75rem; }
+#tab-syslog .panel-actions :is(select, input, .btn) { min-height: 36px; box-sizing: border-box; }
+@media (max-width: 700px) { .machine-bar select.form-select, .machine-bar #machine-back, #tab-syslog .panel-actions :is(select, input, .btn) { min-height: 44px; } }

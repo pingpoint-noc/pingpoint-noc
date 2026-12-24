@@ -1,4 +1,4 @@
-"""Browser test: the indicator cards of the selected machine keep one width whatever the machine, nothing is cut, and the service pills of
+"""Browser test: the indicator cards of the selected machine fill their row, nothing is cut, and the service pills of
 Device Health keep a gap when they wrap. Optional (Playwright).
 
 Seen on the real NOC: a DNS machine (four cards) squeezed its last two cards to 58 px and cut their text, and picking another machine
@@ -16,7 +16,9 @@ CARDS = """() => {
     if (e.getBoundingClientRect().width > 0 && e.scrollWidth > e.clientWidth + 1) cut.push(e.textContent.trim());
   }
   const ribbon = group.querySelector('.kpi-ribbon');
-  return {widths: cards.map(c => Math.round(c.getBoundingClientRect().width)), cut: cut, sideways: ribbon.scrollWidth - ribbon.clientWidth,
+  const last = cards[cards.length - 1].getBoundingClientRect();
+  return {hole: Math.round(ribbon.getBoundingClientRect().right - last.right),
+          widths: cards.map(c => Math.round(c.getBoundingClientRect().width)), cut: cut, sideways: ribbon.scrollWidth - ribbon.clientWidth,
           group: Math.round(group.getBoundingClientRect().width)};
 }"""
 
@@ -31,7 +33,7 @@ class KpiCardsTest(BrowserTestCase):
         page.wait_for_timeout(900)
         return page.evaluate(CARDS)
 
-    def test_a_card_has_the_same_width_for_a_machine_with_three_cards_and_one_with_four(self):
+    def test_three_cards_or_four_fill_the_row_and_are_equal(self):
         for width in (1100, 1280, 1440, 1700):
             page = self.open_page()
             page.set_viewport_size({"width": width, "height": 900})
@@ -40,7 +42,9 @@ class KpiCardsTest(BrowserTestCase):
             four = self.target(page, "Pi-hole")
             self.assertEqual(len(three["widths"]), 3, width)
             self.assertEqual(len(four["widths"]), 4, width)
-            self.assertEqual(set(three["widths"]) | set(four["widths"]), {three["widths"][0]}, "%d px: %s vs %s" % (width, three, four))
+            for data in (three, four):
+                self.assertLessEqual(max(data["widths"]) - min(data["widths"]), 1, "%d px: %s" % (width, data))
+                self.assertLessEqual(data["hole"], 2, "%d px: %s" % (width, data))
             self.assertEqual(three["group"], four["group"], width)
 
     def test_no_text_is_cut_and_the_ribbon_does_not_overflow(self):

@@ -1017,12 +1017,12 @@
             </div>
           </section>
 
-          <div class="settings-savebar" data-section-group="always">
+          <div class="settings-savebar" data-section-group="rules channels">
             <div class="settings-actions">
               <button type="submit" id="settings-save" class="btn btn-primary">Save</button>
-              <button type="button" id="settings-test" class="btn btn-secondary">Send test to all</button>
+              <button type="button" id="settings-test" class="btn btn-secondary" data-section-group="channels">Send test to all</button>
             </div>
-            <p class="dest-blurb">Test and Remove use what is already saved, so save first.</p>
+            <p class="dest-blurb" data-section-group="channels">Test and Remove use what is already saved, so save first.</p>
             <p id="settings-msg" class="settings-msg" role="status" aria-live="polite"></p>
           </div>
         </form>

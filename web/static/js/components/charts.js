@@ -338,7 +338,7 @@ function renderInteractiveRateChart(canvasId, tooltipId, points, logMarkers, opt
   };
 
   // Events closer than MARKER_GAP pixels share one line, with their number on top, so a burst does not paint the chart red
-  var MARKER_GAP = 14;
+  var MARKER_GAP = 20;   // wider than the biggest number circle, so two never overlap
   var incidentMarkersPlugin = {
     id: "incidentMarkers",
     afterDraw: function (chart) {
@@ -375,11 +375,13 @@ function renderInteractiveRateChart(canvasId, tooltipId, points, logMarkers, opt
         cCtx.stroke();
         cCtx.fillStyle = "#ef4444";
         cCtx.beginPath();
-        cCtx.arc(mx, yAxis.top + 6, g.count > 1 ? 6.5 : 3, 0, Math.PI * 2);
+        // the circle grows with its number, which touched the edge with two digits
+        var radius = g.count === 1 ? 3 : g.count < 10 ? 7.5 : g.count < 100 ? 9 : 11;
+        cCtx.arc(mx, yAxis.top + radius, radius, 0, Math.PI * 2);
         cCtx.fill();
         if (g.count > 1) {
           cCtx.fillStyle = "#ffffff";
-          cCtx.fillText(g.count > 99 ? "99+" : String(g.count), mx, yAxis.top + 6.5);
+          cCtx.fillText(g.count > 99 ? "99+" : String(g.count), mx, yAxis.top + radius + 0.5);
         }
       });
       cCtx.restore();

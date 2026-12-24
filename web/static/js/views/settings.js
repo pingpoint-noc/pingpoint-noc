@@ -131,7 +131,7 @@ function markInvalidSettingsField(message) {
   }
   var group = target.closest("[data-section-group]");
   if (group && group.classList.contains("hidden")) {
-    switchSettingsSection(group.getAttribute("data-section-group"), "jump");
+    switchSettingsSection(group.getAttribute("data-section-group").split(" ")[0], "jump");
   }
   target.setAttribute("aria-invalid", "true");
   target.addEventListener("input", function clear() {
@@ -256,7 +256,8 @@ function switchSettingsSection(sectionName, remember) {
   var g = 0;
   for (g = 0; g < groups.length; g += 1) {
     var grpName = groups[g].getAttribute("data-section-group");
-    groups[g].classList.toggle("hidden", !(grpName === wanted || grpName === "always"));
+    // A block may belong to more than one section ("rules channels")
+    groups[g].classList.toggle("hidden", !(grpName === "always" || grpName.split(" ").indexOf(wanted) !== -1));
   }
   pane.classList.remove("settings-pending");
   updateSigninHint();

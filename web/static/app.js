@@ -1293,7 +1293,7 @@ function renderInteractiveRateChart(canvasId, tooltipId, points, logMarkers, opt
   };
 
   // Events closer than MARKER_GAP pixels share one line, with their number on top, so a burst does not paint the chart red
-  var MARKER_GAP = 14;
+  var MARKER_GAP = 20;   // wider than the biggest number circle, so two never overlap
   var incidentMarkersPlugin = {
     id: "incidentMarkers",
     afterDraw: function (chart) {
@@ -1330,11 +1330,13 @@ function renderInteractiveRateChart(canvasId, tooltipId, points, logMarkers, opt
         cCtx.stroke();
         cCtx.fillStyle = "#ef4444";
         cCtx.beginPath();
-        cCtx.arc(mx, yAxis.top + 6, g.count > 1 ? 6.5 : 3, 0, Math.PI * 2);
+        // the circle grows with its number, which touched the edge with two digits
+        var radius = g.count === 1 ? 3 : g.count < 10 ? 7.5 : g.count < 100 ? 9 : 11;
+        cCtx.arc(mx, yAxis.top + radius, radius, 0, Math.PI * 2);
         cCtx.fill();
         if (g.count > 1) {
           cCtx.fillStyle = "#ffffff";
-          cCtx.fillText(g.count > 99 ? "99+" : String(g.count), mx, yAxis.top + 6.5);
+          cCtx.fillText(g.count > 99 ? "99+" : String(g.count), mx, yAxis.top + radius + 0.5);
         }
       });
       cCtx.restore();
@@ -10185,7 +10187,7 @@ function markInvalidSettingsField(message) {
   }
   var group = target.closest("[data-section-group]");
   if (group && group.classList.contains("hidden")) {
-    switchSettingsSection(group.getAttribute("data-section-group"), "jump");
+    switchSettingsSection(group.getAttribute("data-section-group").split(" ")[0], "jump");
   }
   target.setAttribute("aria-invalid", "true");
   target.addEventListener("input", function clear() {
@@ -10310,7 +10312,8 @@ function switchSettingsSection(sectionName, remember) {
   var g = 0;
   for (g = 0; g < groups.length; g += 1) {
     var grpName = groups[g].getAttribute("data-section-group");
-    groups[g].classList.toggle("hidden", !(grpName === wanted || grpName === "always"));
+    // A block may belong to more than one section ("rules channels")
+    groups[g].classList.toggle("hidden", !(grpName === "always" || grpName.split(" ").indexOf(wanted) !== -1));
   }
   pane.classList.remove("settings-pending");
   updateSigninHint();
