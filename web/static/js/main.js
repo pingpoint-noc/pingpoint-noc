@@ -457,6 +457,18 @@ function initDashboard() {
 
   // Device Selector
   var devSel = document.getElementById("device-select");
+  // A machine's views stay blank until its own data is in: nobody watches the previous machine turn into this one. The short
+  // minimum keeps a fast answer from flickering; the maximum shows what there is when a source hangs.
+  var loadingRun = 0;
+  function showWhenLoaded(load) {
+    var run = (loadingRun += 1);
+    var done = function () {
+      if (run === loadingRun) document.body.classList.remove("machine-loading");
+    };
+    var wait = function (ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); };
+    document.body.classList.add("machine-loading");
+    Promise.race([Promise.all([load(), wait(350)]), wait(6000)]).then(done, done);
+  }
   if (devSel) {
     // After a pick with the mouse or a finger the list lets go of the focus (it kept its highlighted border); with the keyboard it keeps it.
     var pickedWithPointer = false;
@@ -488,7 +500,7 @@ function initDashboard() {
       }
       // Replace, not push: Back and Forward (Alt+arrows) walk through the views, not through every device that was picked
       routeSync("replace");
-      refreshDevice();
+      showWhenLoaded(refreshDevice);
       showToast(STATE.allMachines ? "Showing all machines" : "Selected device: " + STATE.deviceId);
     });
   }
