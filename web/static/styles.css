@@ -3302,14 +3302,6 @@ html.alerts-pending #alerts-section { min-height: var(--alerts-min-h, 0px); }
 /* A legend note that wraps starts at the left like the items above it; on a shared line the ribbon spreads them. */
 .chart-stats-ribbon .legend-meta { margin-left: 0; }
 
-/* Narrow phones: row 2 is Target + clock, row 3 the window and the tools, row 4 a full-width Refresh bar. */
-@media (max-width: 470px) {
-  .noc-navbar-controls .control-group:nth-child(2) { order: 3; }
-  .noc-navbar-controls .icon-cluster { order: 4; margin-left: auto; }
-  .noc-navbar-controls .auto-refresh-group { order: 5; flex: 1 1 100%; }
-  .noc-navbar-controls .auto-refresh-group #refresh-btn { flex: 1 1 auto; }
-}
-
 /* Audit (09-11): targets of at least 24 px with a mouse (WCAG 2.5.8) and 40 px on a touch screen. */
 @media (pointer: fine) {
   .btn-small { min-height: 26px; }
@@ -4393,17 +4385,22 @@ body:not([data-active-tab="tab-overview"]) .active-alerts-list { max-height: min
    Overview blocks. Everything here is inside the phone media query: a desktop does not change. */
 button.btn.alerts-fold-btn, button.btn.phone-fold-btn { display: none; }
 @media (max-width: 700px) {
-  /* Header: brand and the two small menus on the first row, window / refresh / clock on the second, view menu and target on the third.
-     The controls wrapper stops being a box so its children can share rows with the brand and the view menu. */
+  /* Header, three rows: brand and the two small menus; status badge and refresh; window and view menu.
+     The wrappers stop being boxes so their children can share rows. */
   header.noc-navbar { padding: 0.5rem var(--gutter, 1rem) 0.6rem; row-gap: 0.5rem; column-gap: 0.5rem; align-items: center; }
   header.noc-navbar .noc-navbar-controls { display: contents; }
-  header.noc-navbar .noc-navbar-brand { order: 1; flex: 1 1 auto; min-width: 0; }
+  body:not(.board-mode) header.noc-navbar .noc-navbar-brand { display: contents; }
+  /* 6.5rem: room for the two menu buttons; it also leaves no space for the badge to climb up to this row */
+  header.noc-navbar .brand-link { order: 1; flex: 1 1 calc(100% - 6.5rem); min-width: 0; overflow: hidden; }
   header.noc-navbar .icon-cluster { order: 2; margin-left: auto; flex: 0 0 auto; }
-  header.noc-navbar .noc-navbar-controls .control-group:nth-child(2) { order: 3; flex: 0 0 auto; }
-  header.noc-navbar .auto-refresh-group { order: 4; flex: 1 1 auto; justify-content: flex-end; }
+  header.noc-navbar .icon-cluster .theme-toggle { order: -1; } /* the menu goes last, so it opens inside the screen */
+  header.noc-navbar .global-status { order: 3; flex: 0 1 auto; min-width: 0; }
+  header.noc-navbar .noc-navbar-controls .auto-refresh-group { order: 4; flex: 1 1 0; justify-content: flex-end; }
   header.noc-navbar .clock-display { order: 5; flex: 0 0 auto; margin: 0; padding: 0; border: 0; }
-  header.noc-navbar .noc-navbar-controls .control-group:first-child { order: 6; flex: 1 1 calc(50% - 0.25rem); min-width: 0; }
-  header.noc-navbar .nav-menu-btn { order: 7; flex: 1 1 calc(50% - 0.25rem); min-width: 0; min-height: 44px; }
+  /* Ends the second row even when the badge is hidden (the alert strip says it); the margin takes back its row gap */
+  header.noc-navbar::after { content: ""; order: 5; flex: 0 0 100%; margin-top: -0.5rem; }
+  header.noc-navbar .noc-navbar-controls .control-group:first-child { order: 6; flex: 0 0 auto; }
+  header.noc-navbar .nav-menu-btn { order: 7; flex: 1 1 calc(100% - 9rem); min-width: 0; min-height: 44px; }
   header.noc-navbar .nav-menu-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   header.noc-navbar .noc-navbar-controls .control-group:first-child .select-wrapper { min-width: 0; width: 100%; }
   header.noc-navbar #device-select {
@@ -4439,7 +4436,7 @@ button.btn.alerts-fold-btn, button.btn.phone-fold-btn { display: none; }
   #alerts-section .alert-item-actions input { font-size: var(--fs-base); }
   /* Refresh keeps its word for screen readers and shows only the icon */
   .refresh-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  header.noc-navbar #refresh-btn { flex: 0 0 auto; padding-inline: 0.55rem; }
+  header.noc-navbar #refresh-btn { flex: 0 0 auto; min-width: 40px; justify-content: center; padding-inline: 0.55rem; }
 
   /* Alerts outside Overview: only the headline until asked (the sticky strip above already says how many fire) */
   body:not([data-active-tab="tab-overview"]) button.btn.alerts-fold-btn { display: inline-flex; }
@@ -4488,9 +4485,9 @@ button.btn.alerts-fold-btn, button.btn.phone-fold-btn { display: none; }
   .topo-zoom-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; width: 100%; }
   .topo-zoom-controls .btn { width: 100%; justify-content: center; }
 }
-@media (max-width: 360px) {
-  header.noc-navbar .clock-display { display: none; }
-}
+/* Beside the status badge: the countdown goes first, then the clock (a phone this narrow shows the time anyway) */
+@media (max-width: 470px) { header.noc-navbar .countdown-indicator { display: none; } }
+@media (max-width: 385px) { header.noc-navbar .clock-display { display: none; } }
 
 /* Topology: every node filtered out (K119) */
 .topo-no-match {

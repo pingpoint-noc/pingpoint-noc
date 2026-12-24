@@ -10,6 +10,9 @@ security notes for each release are also in [SECURITY.md](SECURITY.md).
 - "Board only" (`B`, the "..." menu, the command palette or `#/overview?board=1`): the global status line and the table of machines, fitted to the window. On a narrow window it is a list without the history. The room left under the table shows recent alerts, the busiest machines, the latest logs and shortcuts to the other views.
 - Between 701 and 1000 px the Overview keeps the CPU, memory, disk and ping figures (CPU and memory below 850 px).
 
+### Fixed (phone header)
+- On a phone the header buttons sit in three aligned rows instead of being scattered, and the "..." menu opens inside the screen.
+
 ### Fixed (Proxmox)
 - A virtual machine no longer shows more than 100 % of memory: the figure was what its process takes on the hypervisor. It is now the memory the guest reports (balloon driver), and "–" when the guest reports none.
 

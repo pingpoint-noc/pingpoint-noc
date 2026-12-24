@@ -73,6 +73,27 @@ class PulseBoardTest(BrowserTestCase):
             else:
                 self.assertGreaterEqual(metrics["cell"], 12, "cells too narrow at %d px" % width)
 
+    def test_the_phone_header_is_three_tidy_rows_and_its_menu_stays_on_screen(self):
+        for width in (320, 356, 386, 390, 412, 600, 700):
+            page = self.page_at(width)
+            edge = page.evaluate("(h => h.getBoundingClientRect().right - parseFloat(getComputedStyle(h).paddingRight))(document.querySelector('header.noc-navbar'))")  # a scrollbar gutter may be reserved
+            page.evaluate("document.querySelector('.alert-strip').classList.add('hidden');"
+                          " document.getElementById('global-status-text').textContent = 'All Systems Operational'")  # the widest usual badge
+            box = lambda selector: page.locator(selector).first.bounding_box()
+            middle = lambda b: b["y"] + b["height"] / 2
+            right = lambda b: b["x"] + b["width"]
+            rows = (("#brand-home", "#theme-toggle", "#tools-menu"),
+                    ("#global-status-badge", "#refresh-btn", ".clock-display" if width > 385 else "#pause-btn"),  # a narrow phone hides the clock
+                    (".time-range-toggle", "#nav-menu-btn"))
+            for row in rows:
+                middles = [middle(box(s)) for s in row]
+                self.assertLess(max(middles) - min(middles), 6, "%s not on one row at %d px: %s" % (row, width, middles))
+                self.assertAlmostEqual(right(box(row[-1])), edge, delta=2, msg="%s not at the edge at %d px" % (row[-1], width))
+            page.click("#tools-menu summary")
+            menu = box("#tools-menu .tools-list")
+            self.assertGreaterEqual(menu["x"], 0, "menu leaves the screen at %d px" % width)
+            self.assertLessEqual(right(menu), width, "menu leaves the screen at %d px" % width)
+
     def test_each_machine_shows_its_figures_beside_its_history(self):
         page = self.page_at(1400)
         figures = page.eval_on_selector_all(
