@@ -105,6 +105,16 @@ class DiskFullForecastTest(unittest.TestCase):
         self.assertIsNone(forecast["days_to_target"])
         self.assertEqual(self.run_rule(), [])
 
+    def test_a_batch_of_more_than_a_day_ago_inside_the_recent_window_does_not_forecast_a_full_disk(self):
+        used = [600e9] * 138 + [850e9] * 31  # one step 30 hours ago, flat since
+        self.add_samples(used, used[-1])
+        self.assertEqual(self.run_rule(), [])
+
+    def test_growth_that_arrives_in_one_step_a_day_still_warns(self):
+        used = [600e9 + (i // 24) * 30e9 for i in range(169)]  # a nightly job adds 30 GB: about 7 days left
+        self.add_samples(used, used[-1])
+        self.assertEqual(len(self.run_rule()), 1)
+
     def test_recent_growth_sets_the_estimate_when_it_slows_after_a_large_batch(self):
         from api import services
 

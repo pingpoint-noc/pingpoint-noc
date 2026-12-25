@@ -236,7 +236,21 @@ def project_growth(xs, ys, target, current, min_points, min_span_days, unit_note
 
 
 def project_disk_growth(xs, ys, total, used, min_points, min_span_days):
-    """Keep the weekly estimate only when the last 48 hours support that rate of growth."""
+    """Keep the weekly estimate only when the last 48 hours support that rate of growth.
+
+    A line through a single step (a one-off batch of copies) still slopes upwards, so the estimate is also dropped when the last
+    24 hours added less than a quarter of the daily rate it predicts. A net difference, not a second fit: a job that writes once
+    a day is in every 24 hour window, wherever in it the step falls.
+    """
+    estimate = _disk_trend(xs, ys, total, used, min_points, min_span_days)
+    if estimate["reason"] is None and estimate["days_to_target"] is not None:
+        day_ago = next((y for x, y in sorted(zip(xs, ys), reverse=True) if x <= -1), min(zip(xs, ys))[1])
+        if used - day_ago < estimate["slope_per_day"] / 4:
+            estimate.update(reason="no_growth", days_to_target=None, days_low=None, days_high=None, beyond_horizon=False)
+    return estimate
+
+
+def _disk_trend(xs, ys, total, used, min_points, min_span_days):
     weekly = project_growth(xs, ys, total, used, min_points, min_span_days)
     if weekly["reason"] == "reached":
         return weekly
